@@ -4,9 +4,9 @@ import { s } from "./styles.js";
 import PigeonLogo from "./PigeonLogo.jsx";
 
 // Paste your 3 free keys from emailjs.com below to send real 6-digit Email OTPs
-const EMAILJS_SERVICE_ID = "PASTE_SERVICE_ID";
-const EMAILJS_TEMPLATE_ID = "PASTE_TEMPLATE_ID";
-const EMAILJS_PUBLIC_KEY = "PASTE_PUBLIC_KEY";
+const EMAILJS_SERVICE_ID = "service_s2m1xaf";
+const EMAILJS_TEMPLATE_ID = "template_cbkwzvn";
+const EMAILJS_PUBLIC_KEY = "f5-_hqgKBMHPvfz2L";
 
 export default function AuthScreen({ auth }) {
   const [installPrompt, setInstallPrompt] = useState(null);
