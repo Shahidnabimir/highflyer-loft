@@ -165,7 +165,7 @@ export default function App() {
   }
 
   const isAdmin = userProfile?.role === 'admin';
-  const pedigreeMatches = findPigeonDetails(search, savedPairs);
+  const pedigreeMatches = findPigeonDetails(search, savedPairs, loftBirds);
   const relationAlert = checkMatingRelation(maleName, femaleName, savedPairs);
   const allOffspring = savedPairs.flatMap((p) =>
     getBabies(p).map((b) => ({
@@ -314,31 +314,25 @@ export default function App() {
                 onChange={(e) => setSearch(e.target.value)}
                 style={s.input}
               />
-              {pedigreeMatches.map((m, idx) => (
-                <div key={idx} style={{ ...s.pedigreeBox, marginTop: 10 }}>
-                  <div
-                    style={{ display: 'flex', justifyContent: 'space-between' }}
-                  >
-                    <strong style={{ color: '#064e3b' }}>
-                      Pigeon: {m.name}
-                    </strong>
-                    <span style={s.ageBadge}>{m.age}</span>
+                            {pedigreeMatches.map((m, idx) => (
+                <div key={m.uniqueKey || idx} style={{ ...s.pedigreeBox, marginTop: 10, borderColor: m.isBreeding ? "#ef4444" : "#059669" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+                    <strong style={{ color: "#064e3b" }}>{m.name} ({m.gender})</strong>
+                    <span style={{ ...s.ageBadge, background: m.isBreeding ? "#dc2626" : "#059669" }}>{m.statusBadge}</span>
                   </div>
-                  <div style={{ fontSize: 13, marginTop: 6 }}>
-                    <strong>Father:</strong> {m.father} |{' '}
-                    <strong>Mother:</strong> {m.mother} | <strong>Date:</strong>{' '}
-                    {m.comeDate || 'N/A'}
-                  </div>
-                  <div style={{ fontSize: 13, marginTop: 4, color: '#065f46' }}>
-                    <strong>Full Siblings:</strong>{' '}
-                    {m.fullSiblings.join(', ') || 'None'}
-                  </div>
-                  <div style={{ fontSize: 13, marginTop: 4, color: '#b45309' }}>
-                    <strong>Half Siblings:</strong>{' '}
-                    {m.halfSiblings.join(' | ') || 'None'}
-                  </div>
+                  <div style={{ fontSize: 13, marginTop: 6 }}><strong>Father:</strong> {m.father} | <strong>Mother:</strong> {m.mother} | <strong>Date:</strong> {m.comeDate || "N/A"}</div>
+                  {m.children && m.children.length > 0 && (
+                    <div style={{ fontSize: 13, marginTop: 4, color: "#0369a1" }}><strong>Offspring / Babies:</strong> {m.children.join(", ")}</div>
+                  )}
+                  {m.fullSiblings.length > 0 && (
+                    <div style={{ fontSize: 13, marginTop: 4, color: "#065f46" }}><strong>Full Siblings:</strong> {m.fullSiblings.join(", ")}</div>
+                  )}
+                  {m.halfSiblings.length > 0 && (
+                    <div style={{ fontSize: 13, marginTop: 4, color: "#b45309" }}><strong>Half Siblings:</strong> {m.halfSiblings.join(" | ")}</div>
+                  )}
                 </div>
               ))}
+
             </section>
 
             <section style={s.card}>
