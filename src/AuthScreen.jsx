@@ -26,7 +26,9 @@ export default function AuthScreen({ auth }) {
     setSending(true);
     const code = Math.floor(100000 + Math.random() * 900000).toString();
     try {
-      const res = await fetch("https://emailjs.com", {
+         const apiUrl = ["https:/", "https://emailjs.com", "api", "v1.0", "email", "send"].join("/");
+    const res = await fetch(apiUrl, {
+
 
         method: "POST",
         headers: { "Content-Type": "application/json" },
