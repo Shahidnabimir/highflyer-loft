@@ -113,18 +113,32 @@ export default function App() {
     setBabyDate('');
   };
 
-  const handleSavePair = async (e) => {
+    const handleSavePair = async (e) => {
     e.preventDefault();
-    if (!maleName || !femaleName || !pairingDate)
-      return alert('Fill Male, Female, and Date/Time');
-    await addDoc(collection(db, 'breeding_pairs'), {
+    if (!maleName.trim() || !femaleName.trim()) {
+      return alert("Please enter both Male and Female names.");
+    }
+    const finalDate = pairingDate || new Date().toISOString().slice(0, 16);
+    const finalBabies = babyInput.trim()
+      ? [...babyList, { name: babyInput.trim(), comeDate: babyDate || "" }]
+      : babyList;
+
+    await addDoc(collection(db, "breeding_pairs"), {
       loftId: user.uid,
       maleName: maleName.trim(),
       femaleName: femaleName.trim(),
-      pairingDate,
-      babyNames: babyList,
-      createdAt: serverTimestamp(),
+      pairingDate: finalDate,
+      babyNames: finalBabies,
+      createdAt: serverTimestamp()
     });
+    setMaleName("");
+    setFemaleName("");
+    setPairingDate("");
+    setBabyInput("");
+    setBabyDate("");
+    setBabyList([]);
+  };
+
     setMaleName('');
     setFemaleName('');
     setPairingDate('');
