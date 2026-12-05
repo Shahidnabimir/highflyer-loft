@@ -1,20 +1,26 @@
 {
+  "id": "/",
   "name": "High-Flyer Loft Pro",
   "short_name": "High-Flyer",
+  "description": "High-flyer pigeon breeding, pedigree, 500+ flight logs, and 60-loft live tournament manager.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#064e3b",
   "theme_color": "#064e3b",
   "icons": [
     {
-      "src": "/my-pigeon.jpg",
+      "src": "/my-pigeon.png",
       "sizes": "192x192",
-      "type": "image/jpeg"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "/my-pigeon.jpg",
+      "src": "/my-pigeon.png",
       "sizes": "512x512",
-      "type": "image/jpeg"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }
