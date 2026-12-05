@@ -26,8 +26,20 @@ export default function AuthScreen({ auth }) {
     setSending(true);
     const code = Math.floor(100000 + Math.random() * 900000).toString();
     try {
-         const apiUrl = ["https:/", "https://emailjs.com", "api", "v1.0", "email", "send"].join("/");
-    const res = await fetch(apiUrl, {
+             const res = await fetch("https://emailjs.com", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          service_id: EMAILJS_SERVICE_ID,
+          template_id: EMAILJS_TEMPLATE_ID,
+          user_id: EMAILJS_PUBLIC_KEY,
+          template_params: { to_email: email.trim(), otp_code: code }
+        })
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(errText || "Failed to send OTP");
+      }
 
 
         method: "POST",
