@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.highflyer_loft_skax.twa",
+        "sha256_cert_fingerprints": ["CF:47:8B:B6:A3:FA:40:A2:5B:E5:9C:1E:29:65:D7:59:8F:D0:08:8C:4B:2C:B3:11:D4:58:84:97:0C:A0:0E:94"]
+      }
+    }]
