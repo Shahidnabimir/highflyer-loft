@@ -24,7 +24,8 @@ export default function AuthScreen({ auth }) {
     if (password !== confirmPassword) return alert("Password and Confirm Password do not match!");
 
     setSending(true);
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
+   const endpoint = "https://emailjs.com";
+
     try {
       const endpoint = ["https:", "", "https://emailjs.com", "api", "v1.0", "email", "send"].join("/");
       const res = await fetch(endpoint, {
