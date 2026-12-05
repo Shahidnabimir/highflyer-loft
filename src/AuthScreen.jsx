@@ -26,7 +26,8 @@ export default function AuthScreen({ auth }) {
     setSending(true);
     const code = Math.floor(100000 + Math.random() * 900000).toString();
     try {
-             const res = await fetch("https://emailjs.com", {
+      const endpoint = ["https:", "", "https://emailjs.com", "api", "v1.0", "email", "send"].join("/");
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -38,20 +39,8 @@ export default function AuthScreen({ auth }) {
       });
       if (!res.ok) {
         const errText = await res.text();
-        throw new Error(errText || "Failed to send OTP");
+        throw new Error(errText || "Failed to send OTP.");
       }
-
-
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          service_id: EMAILJS_SERVICE_ID,
-          template_id: EMAILJS_TEMPLATE_ID,
-          user_id: EMAILJS_PUBLIC_KEY,
-          template_params: { to_email: email.trim(), otp_code: code }
-        })
-      });
-      if (!res.ok) throw new Error("Failed to send OTP. Check your EmailJS keys.");
       setGeneratedOtp(code);
       setOtpSent(true);
       alert("6-Digit OTP sent to " + email);
