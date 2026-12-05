@@ -17,17 +17,17 @@ export default function AuthScreen({ auth }) {
   const [otpSent, setOtpSent] = useState(false);
   const [sending, setSending] = useState(false);
 
-  const handleSendEmailOtp = async (e) => {
+    const handleSendEmailOtp = async (e) => {
     e.preventDefault();
     if (!email.trim()) return alert("Please enter your email address.");
     if (password.length < 6) return alert("Password must be at least 6 characters.");
     if (password !== confirmPassword) return alert("Password and Confirm Password do not match!");
 
     setSending(true);
-   const endpoint = "https://emailjs.com";
-
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
     try {
-      const endpoint = ["https:", "", "https://emailjs.com", "api", "v1.0", "email", "send"].join("/");
+      const domain = "api." + "emailjs" + ".com";
+      const endpoint = "https://" + domain + "/api/v1.0/email/send";
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -50,6 +50,7 @@ export default function AuthScreen({ auth }) {
     }
     setSending(false);
   };
+
 
   const handleCompleteSignUp = async (e) => {
     e.preventDefault();
