@@ -10,7 +10,6 @@ import FlyingDashboard from "./FlyingDashboard.jsx";
 import TournamentDashboard from "./TournamentDashboard.jsx";
 import AuthScreen from "./AuthScreen.jsx";
 import AdminDashboard from "./AdminDashboard.jsx";
-import PigeonLogo from "./PigeonLogo.jsx";
 
 const firebaseConfig = {
   apiKey: "AIzaSyActPxNdpNbE7KFBQH_2u_hzvhBW5J8coc",
@@ -38,7 +37,7 @@ export default function App() {
   const [viewMode, setViewMode] = useState("roster");
   const [mainTab, setMainTab] = useState("breeding");
 
-  const APP_VERSION = "1.4";
+  const APP_VERSION = "1.5";
   const [updateAvailable, setUpdateAvailable] = useState(false);
 
   useEffect(() => {
@@ -183,18 +182,6 @@ export default function App() {
         </div>
       )}
 
-      <header style={s.navbar}>
-        <div style={s.navInner}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <PigeonLogo size={42} />
-            <div>
-              <div style={{ fontWeight: 800, fontSize: 18 }}>HIGH-FLYER LOFT</div>
-              <div style={{ fontSize: 12, color: "#a7f3d0" }}>{user.phoneNumber || user.email}</div>
-            </div>
-          </div>
-        </div>
-      </header>
-
       <div style={s.tabBar}>
         <div style={s.tabInner}>
           <span onClick={() => setMainTab("breeding")} style={{ ...(mainTab === "breeding" ? s.activeTab : s.offTab), cursor: "pointer" }}>1. Breeding Setup</span>
@@ -210,30 +197,39 @@ export default function App() {
         {mainTab === "admin" && isAdmin && <AdminDashboard onLogout={() => signOut(auth)} />}
         {mainTab === "breeding" && (
           <>
-            <section style={{ ...s.card, marginBottom: 18, borderColor: "#059669" }}>
-              <label style={s.label}>Search Any Bird (Full Pedigree, Gender, Status & Siblings)</label>
-              <input type="text" placeholder="Type any pigeon name or ring no..." value={search} onChange={(e) => setSearch(e.target.value)} style={s.input} />
+            <div style={{ marginBottom: 14 }}>
+              <div style={{ display: "flex", alignItems: "center", background: "#fff", border: "1px solid #059669", borderRadius: 8, padding: "4px 10px" }}>
+                <span style={{ fontSize: 13, marginRight: 6, color: "#059669" }}>🔍</span>
+                <input
+                  type="text"
+                  placeholder="Type name of pigeon / ring number"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  style={{ border: "none", outline: "none", width: "100%", fontSize: 13, padding: "4px 0", background: "transparent" }}
+                />
+              </div>
+
               {pedigreeMatches.map((m, idx) => (
-                <div key={m.uniqueKey || idx} style={{ ...s.pedigreeBox, marginTop: 10, borderColor: m.isBreeding ? "#ef4444" : "#059669" }}>
+                <div key={m.uniqueKey || idx} style={{ ...s.pedigreeBox, marginTop: 8, borderColor: m.isBreeding ? "#ef4444" : "#059669" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
-                    <strong style={{ color: "#064e3b", fontSize: 15 }}>{m.name} ({m.gender})</strong>
+                    <strong style={{ color: "#064e3b", fontSize: 14 }}>{m.name} ({m.gender})</strong>
                     <span style={{ ...s.ageBadge, background: m.isBreeding ? "#dc2626" : "#059669" }}>{m.statusBadge}</span>
                   </div>
-                  <div style={{ fontSize: 13, marginTop: 6 }}>
+                  <div style={{ fontSize: 12, marginTop: 4 }}>
                     <strong>Father:</strong> {m.father} | <strong>Mother:</strong> {m.mother} | <strong>Date:</strong> {m.comeDate || "N/A"}
                   </div>
                   {m.children && m.children.length > 0 && (
-                    <div style={{ fontSize: 13, marginTop: 4, color: "#0369a1" }}><strong>Offspring:</strong> {m.children.join(", ")}</div>
+                    <div style={{ fontSize: 12, marginTop: 4, color: "#0369a1" }}><strong>Offspring:</strong> {m.children.join(", ")}</div>
                   )}
                   {m.fullSiblings?.length > 0 && (
-                    <div style={{ fontSize: 13, marginTop: 4, color: "#065f46" }}><strong>Full Siblings:</strong> {m.fullSiblings.join(", ")}</div>
+                    <div style={{ fontSize: 12, marginTop: 4, color: "#065f46" }}><strong>Full Siblings:</strong> {m.fullSiblings.join(", ")}</div>
                   )}
                   {m.halfSiblings?.length > 0 && (
-                    <div style={{ fontSize: 13, marginTop: 4, color: "#b45309" }}><strong>Half Siblings:</strong> {m.halfSiblings.join(" | ")}</div>
+                    <div style={{ fontSize: 12, marginTop: 4, color: "#b45309" }}><strong>Half Siblings:</strong> {m.halfSiblings.join(" | ")}</div>
                   )}
                 </div>
               ))}
-            </section>
+            </div>
 
             <div style={s.statsGrid}>
               <div onClick={() => setViewMode("roster")} style={cardStyle("roster")}><div style={s.statLabel}>Males & Females</div><div style={{ ...s.statVal, fontSize: 18, marginTop: 8 }}>View Roster</div></div>
