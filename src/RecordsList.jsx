@@ -3,12 +3,15 @@ import { doc, updateDoc, getFirestore } from "firebase/firestore";
 import { s } from "./styles.js";
 import { getBabies } from "./pedigree.js";
 
-export default function RecordsList({ viewMode, savedPairs, moultingBabies, adultPigeons, onDelete, onAssignAdultGender }) {
+export default function RecordsList({ viewMode, savedPairs, moultingBabies, adultPigeons, onDelete, onSaveAdult }) {
   const db = getFirestore();
   const [editingId, setEditingId] = useState(null);
   const [newBabyName, setNewBabyName] = useState("");
   const [newBabyDate, setNewBabyDate] = useState("");
   const [adultFilter, setAdultFilter] = useState("all");
+  const [editingAdultKey, setEditingAdultKey] = useState(null);
+  const [editGender, setEditGender] = useState("Male");
+  const [makeBreederChecked, setMakeBreederChecked] = useState(false);
 
   const handleAddConsecutiveBaby = async (pair) => {
     if (!newBabyName.trim()) return alert("Enter baby name or ring no.");
@@ -74,7 +77,7 @@ export default function RecordsList({ viewMode, savedPairs, moultingBabies, adul
     return (
       <section style={{ ...s.card, marginTop: 18 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
-          <h3 style={{ margin: 0 }}>Adult Stage (&gt;104 Days) ({adultPigeons.length})</h3>
+          <h3 style={{ margin: 0 }}>Adult Pigeons (&gt;104 Days) ({adultPigeons.length})</h3>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             <button type="button" onClick={() => setAdultFilter("all")} style={slicerBtn("all")}>All ({adultPigeons.length})</button>
             <button type="button" onClick={() => setAdultFilter("Male")} style={slicerBtn("Male")}>Males ({malesCount})</button>
@@ -87,55 +90,71 @@ export default function RecordsList({ viewMode, savedPairs, moultingBabies, adul
           <p style={{ color: "#64748b", fontSize: 13 }}>No adult pigeons in this filter.</p>
         ) : (
           <div style={{ display: "grid", gap: 8 }}>
-            {filteredAdults.map((b, i) => (
-              <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, padding: "10px 12px", borderRadius: 8, border: "1px solid #bbf7d0", background: "#f0fdf4" }}>
-                <div>
-                  <strong style={{ color: "#065f46" }}>{b.name}</strong>{" "}
-                  <span style={{ fontSize: 12, fontWeight: 700, color: b.gender === "Male" ? "#0284c7" : b.gender === "Female" ? "#db2777" : "#b45309" }}>
-                    ({b.gender || "Select Gender"})
-                  </span>{" "}
-                  • <span style={{ fontSize: 12 }}>{b.ageDays} days old</span>
-                  <div style={{ fontSize: 12, color: "#475569", marginTop: 4 }}>
-                    Parents: <strong>{b.father}</strong> × <strong>{b.mother}</strong>
-                  </div>
-                </div>
+            {filteredAdults.map((b, i) => {
+              const rowKey = `${b.pairId}_${b.babyIndex}`;
+              const isEditing = editingAdultKey === rowKey;
+              return (
+                <div key={rowKey || i} style={{ padding: "10px 12px", borderRadius: 8, border: "1px solid #bbf7d0", background: "#f0fdf4" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                    <div style={{ color: "#0f172a", fontSize: 14 }}>
+                      <strong style={{ color: "#065f46" }}>{b.name}</strong>{" "}
+                      <span style={{ fontWeight: 700, fontSize: 12, color: b.gender === "Male" ? "#0284c7" : b.gender === "Female" ? "#db2777" : "#b45309" }}>
+                        ({b.gender || "Not Set"})
+                      </span>
+                    </div>
 
-                <div style={{ display: "flex", gap: 6 }}>
-                  <button
-                    type="button"
-                    onClick={() => onAssignAdultGender(b, "Male")}
-                    style={{
-                      padding: "6px 12px",
-                      borderRadius: 6,
-                      border: "1px solid #0284c7",
-                      background: b.gender === "Male" ? "#0284c7" : "#fff",
-                      color: b.gender === "Male" ? "#fff" : "#0284c7",
-                      fontWeight: 700,
-                      fontSize: 12,
-                      cursor: "pointer"
-                    }}
-                  >
-                    Male
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onAssignAdultGender(b, "Female")}
-                    style={{
-                      padding: "6px 12px",
-                      borderRadius: 6,
-                      border: "1px solid #db2777",
-                      background: b.gender === "Female" ? "#db2777" : "#fff",
-                      color: b.gender === "Female" ? "#fff" : "#db2777",
-                      fontWeight: 700,
-                      fontSize: 12,
-                      cursor: "pointer"
-                    }}
-                  >
-                    Female
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isEditing) {
+                          setEditingAdultKey(null);
+                        } else {
+                          setEditingAdultKey(rowKey);
+                          setEditGender(b.gender || "Male");
+                          setMakeBreederChecked(false);
+                        }
+                      }}
+                      style={{ padding: "3px 10px", borderRadius: 6, border: "1px solid #059669", background: "#fff", color: "#065f46", fontWeight: 700, fontSize: 11, cursor: "pointer" }}
+                    >
+                      {isEditing ? "Close" : "Edit"}
+                    </button>
+                  </div>
+
+                  {isEditing && (
+                    <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid #bbf7d0", display: "grid", gap: 8 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <label style={{ fontSize: 12, fontWeight: 700, color: "#0f172a" }}>Gender:</label>
+                        <select value={editGender} onChange={(e) => setEditGender(e.target.value)} style={{ ...s.input, padding: "6px 8px", fontSize: 13 }}>
+                          <option value="Male">Male</option>
+                          <option value="Female">Female</option>
+                        </select>
+                      </div>
+
+                      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 700, color: "#0369a1", cursor: "pointer" }}>
+                        <input
+                          type="checkbox"
+                          checked={makeBreederChecked}
+                          onChange={(e) => setMakeBreederChecked(e.target.checked)}
+                        />
+                        Make this pigeon as a breeder ({editGender})
+                      </label>
+
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await onSaveAdult(b, editGender, makeBreederChecked);
+                          setEditingAdultKey(null);
+                          setMakeBreederChecked(false);
+                        }}
+                        style={{ ...s.greenBtn, padding: "7px 14px", fontSize: 13 }}
+                      >
+                        Save
+                      </button>
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
@@ -156,7 +175,7 @@ export default function RecordsList({ viewMode, savedPairs, moultingBabies, adul
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
                   <div>
                     <strong style={{ fontSize: 15, color: "#064e3b" }}>{p.maleName} × {p.femaleName}</strong>
-                    <div style={{ fontSize: 12, color: "#64748b" }}>Paired: {p.pairingDate} {p.endedDate && `• Ended: ${p.endedDate}`}</div>
+                    <div style={{ fontSize: 12, color: "#64748b" }}>Paired: {p.pairingDate?.slice(0, 10)} {p.endedDate && `• Ended: ${p.endedDate}`}</div>
                   </div>
                   <div style={{ display: "flex", gap: 6 }}>
                     <button type="button" onClick={() => setEditingId(editingId === p.id ? null : p.id)} style={{ ...s.darkBtn, padding: "5px 10px", fontSize: 12 }}>
