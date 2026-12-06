@@ -32,16 +32,13 @@ export default function App() {
   const [maleName, setMaleName] = useState("");
   const [femaleName, setFemaleName] = useState("");
   const [pairingDate, setPairingDate] = useState("");
-  const [babyInput, setBabyInput] = useState("");
-  const [babyDate, setBabyDate] = useState("");
-  const [babyList, setBabyList] = useState([]);
   const [savedPairs, setSavedPairs] = useState([]);
   const [loftBirds, setLoftBirds] = useState([]);
   const [search, setSearch] = useState("");
   const [viewMode, setViewMode] = useState("roster");
   const [mainTab, setMainTab] = useState("breeding");
 
-  const APP_VERSION = "1.1";
+  const APP_VERSION = "1.2";
   const [updateAvailable, setUpdateAvailable] = useState(false);
 
   useEffect(() => {
@@ -86,32 +83,24 @@ export default function App() {
     return () => { u1(); u2(); };
   }, [user]);
 
-  const handleAddBaby = () => {
-    if (!babyInput.trim()) return alert("Enter baby name or ring no.");
-    setBabyList([...babyList, { name: babyInput.trim(), comeDate: babyDate || "" }]);
-    setBabyInput("");
-    setBabyDate("");
-  };
-
   const handleSavePair = async (e) => {
     e.preventDefault();
-    if (!maleName.trim() || !femaleName.trim()) return alert("Please enter both Male and Female names.");
-    const finalDate = pairingDate || new Date().toISOString().slice(0, 16);
-    const finalBabies = babyInput.trim() ? [...babyList, { name: babyInput.trim(), comeDate: babyDate || "" }] : babyList;
+    if (!maleName.trim() || !femaleName.trim()) {
+      return alert("Please enter both Male (Father) and Female (Mother) names.");
+    }
+    const finalDate = pairingDate || new Date().toISOString().slice(0, 10);
     await addDoc(collection(db, "breeding_pairs"), {
       loftId: user.uid,
       maleName: maleName.trim(),
       femaleName: femaleName.trim(),
       pairingDate: finalDate,
-      babyNames: finalBabies,
+      babyNames: [],
       createdAt: serverTimestamp()
     });
     setMaleName("");
     setFemaleName("");
     setPairingDate("");
-    setBabyInput("");
-    setBabyDate("");
-    setBabyList([]);
+    setViewMode("all");
   };
 
   const handleDelete = async (id) => {
@@ -160,6 +149,8 @@ export default function App() {
 
   const isAdmin = userProfile?.role === "admin";
   const activePairs = savedPairs.filter((p) => !p.archived);
+  const rosterMales = loftBirds.filter((b) => b.gender === "Male");
+  const rosterFemales = loftBirds.filter((b) => b.gender === "Female");
   const pedigreeMatches = findPigeonDetails(search, savedPairs, loftBirds);
   const relationAlert = checkMatingRelation(maleName, femaleName, savedPairs);
   const allOffspring = savedPairs.flatMap((p) =>
@@ -243,30 +234,42 @@ export default function App() {
               <h3 style={{ margin: "0 0 12px" }}>+ New Breeding Pair</h3>
               <form onSubmit={handleSavePair} style={s.col}>
                 <div style={s.row}>
-                  <input type="text" placeholder="Male (Father) Name / Ring" value={maleName} onChange={(e) => setMaleName(e.target.value)} style={s.input} />
-                  <input type="text" placeholder="Female (Mother) Name / Ring" value={femaleName} onChange={(e) => setFemaleName(e.target.value)} style={s.input} />
+                  <input
+                    type="text"
+                    list="male-roster-list"
+                    placeholder="Male (Father) Name / Ring"
+                    value={maleName}
+                    onChange={(e) => setMaleName(e.target.value)}
+                    style={s.input}
+                  />
+                  <datalist id="male-roster-list">
+                    {rosterMales.map((b, i) => <option key={b.id || i} value={b.name} />)}
+                  </datalist>
+
+                  <input
+                    type="text"
+                    list="female-roster-list"
+                    placeholder="Female (Mother) Name / Ring"
+                    value={femaleName}
+                    onChange={(e) => setFemaleName(e.target.value)}
+                    style={s.input}
+                  />
+                  <datalist id="female-roster-list">
+                    {rosterFemales.map((b, i) => <option key={b.id || i} value={b.name} />)}
+                  </datalist>
                 </div>
+
                 {relationAlert && (
                   <div style={{ padding: "8px 12px", borderRadius: 8, fontSize: 13, fontWeight: 700, background: relationAlert.startsWith("SAFE") ? "#ecfdf5" : "#fef3c7", color: relationAlert.startsWith("SAFE") ? "#065f46" : "#b45309" }}>
                     {relationAlert}
                   </div>
                 )}
-                <input type="datetime-local" value={pairingDate} onChange={(e) => setPairingDate(e.target.value)} style={s.input} />
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  <input type="text" placeholder="Baby Name / Ring (Optional)" value={babyInput} onChange={(e) => setBabyInput(e.target.value)} style={{ ...s.input, flex: 2 }} />
-                  <input type="date" value={babyDate} onChange={(e) => setBabyDate(e.target.value)} style={{ ...s.input, flex: 1 }} />
-                  <button type="button" onClick={handleAddBaby} style={s.darkBtn}>+ Add Baby</button>
+
+                <div>
+                  <label style={s.label}>Pairing Date</label>
+                  <input type="date" value={pairingDate} onChange={(e) => setPairingDate(e.target.value)} style={s.input} />
                 </div>
-                {babyList.length > 0 && (
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                    {babyList.map((b, i) => (
-                      <span key={i} style={s.chip}>
-                        {b.name} ({b.comeDate || "No date"})
-                        <button type="button" onClick={() => setBabyList(babyList.filter((_, idx) => idx !== i))} style={s.chipX}>x</button>
-                      </span>
-                    ))}
-                  </div>
-                )}
+
                 <button type="submit" style={s.greenBtn}>Save Breeding Pair</button>
               </form>
             </section>
