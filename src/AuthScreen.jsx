@@ -23,7 +23,7 @@ export default function AuthScreen({ auth }) {
     e.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail || !cleanEmail.includes("@")) {
-      return alert("Please enter a valid Gmail or email address.");
+      return alert("Please enter a valid Gmail address.");
     }
 
     setSending(true);
@@ -54,7 +54,7 @@ export default function AuthScreen({ auth }) {
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
     if (enteredOtp.trim() !== generatedOtp) {
-      return alert("Wrong OTP! Please check your email.");
+      return alert("Wrong OTP! Please check your Gmail.");
     }
 
     setVerifying(true);
@@ -85,7 +85,7 @@ export default function AuthScreen({ auth }) {
       const cred = await signInWithEmailAndPassword(auth, cleanEmail, oldPass);
       await updatePassword(cred.user, getAutoKey(cleanEmail));
     } catch {
-      alert("Incorrect old password. Please try again.");
+      alert("Incorrect previous password.");
     }
     setVerifying(false);
   };
@@ -96,25 +96,25 @@ export default function AuthScreen({ auth }) {
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", marginBottom: 18 }}>
           <PigeonLogo size={80} />
           <span style={{ ...s.badge, marginTop: 10 }}>HIGH-FLYER LOFT PRO</span>
-          <h2 style={{ margin: "8px 0 4px", color: "#0f172a" }}>Loft Owner Login</h2>
+          <h2 style={{ margin: "8px 0 4px", color: "#0f172a" }}>Loft Owner Login / Sign Up</h2>
           <p style={{ margin: 0, fontSize: 13, color: "#64748b" }}>
-            Enter your email to receive a 6-digit login code
+            Enter your Gmail to receive a 6-digit login code
           </p>
         </div>
 
         {needsOldPass ? (
           <form onSubmit={handleLinkOldAccount} style={s.col}>
-            <label style={s.label}>Enter your previous password once to switch this account to OTP-only login:</label>
+            <label style={s.label}>Enter your previous password once to link OTP login:</label>
             <input type="password" placeholder="Previous Password" value={oldPass} onChange={(e) => setOldPass(e.target.value)} required style={s.input} />
             <button type="submit" disabled={verifying} style={s.greenBtn}>
-              {verifying ? "Linking..." : "Link OTP Login & Enter"}
+              {verifying ? "Linking..." : "Link & Enter"}
             </button>
           </form>
         ) : !otpSent ? (
           <form onSubmit={handleSendOtp} style={s.col}>
-            <input type="email" placeholder="Enter Your Email Address" value={email} onChange={(e) => setEmail(e.target.value)} required style={s.input} />
+            <input type="email" placeholder="Enter Your Gmail Address" value={email} onChange={(e) => setEmail(e.target.value)} required style={s.input} />
             <button type="submit" disabled={sending} style={s.greenBtn}>
-              {sending ? "Sending 6-Digit OTP..." : "Send OTP"}
+              {sending ? "Sending 6-Digit OTP..." : "Send 6-Digit OTP"}
             </button>
           </form>
         ) : (
@@ -122,10 +122,10 @@ export default function AuthScreen({ auth }) {
             <label style={s.label}>Enter 6-Digit OTP sent to {email}</label>
             <input type="text" placeholder="Enter 6-Digit OTP" value={enteredOtp} onChange={(e) => setEnteredOtp(e.target.value)} required style={s.input} />
             <button type="submit" disabled={verifying} style={s.greenBtn}>
-              {verifying ? "Verifying..." : "Verify OTP & Enter App"}
+              {verifying ? "Verifying..." : "Verify OTP & Continue"}
             </button>
             <button type="button" onClick={() => { setOtpSent(false); setEnteredOtp(""); }} style={s.linkBtn}>
-              Change Email Address
+              Change Gmail Address
             </button>
           </form>
         )}
