@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { initializeApp } from "firebase/app";
 import { getAuth, signOut, onAuthStateChanged } from "firebase/auth";
-import { getFirestore, collection, addDoc, deleteDoc, doc, getDoc, setDoc, query, where, onSnapshot, serverTimestamp } from "firebase/firestore";
+import { getFirestore, collection, addDoc, updateDoc, doc, getDoc, setDoc, query, where, onSnapshot, serverTimestamp } from "firebase/firestore";
 import { s } from "./styles.js";
 import { getBabies, getAgeDays, findPigeonDetails, checkMatingRelation } from "./pedigree.js";
 import RecordsList from "./RecordsList.jsx";
@@ -41,16 +41,14 @@ export default function App() {
   const [viewMode, setViewMode] = useState("roster");
   const [mainTab, setMainTab] = useState("breeding");
 
-  const APP_VERSION = "1.0";
+  const APP_VERSION = "1.1";
   const [updateAvailable, setUpdateAvailable] = useState(false);
 
   useEffect(() => {
     fetch("/version.json?t=" + Date.now())
       .then((res) => res.json())
       .then((data) => {
-        if (data.version && data.version !== APP_VERSION) {
-          setUpdateAvailable(true);
-        }
+        if (data.version && data.version !== APP_VERSION) setUpdateAvailable(true);
       })
       .catch(() => {});
   }, []);
@@ -117,7 +115,34 @@ export default function App() {
   };
 
   const handleDelete = async (id) => {
-    if (window.confirm("Delete this pair?")) await deleteDoc(doc(db, "breeding_pairs", id));
+    if (window.confirm("Remove this pair from Active Pairs? All baby pigeons and adult birds from this pair will stay safely saved!")) {
+      await updateDoc(doc(db, "breeding_pairs", id), {
+        archived: true,
+        endedDate: new Date().toISOString().slice(0, 10)
+      });
+    }
+  };
+
+  const handleAssignAdultGender = async (adultBird, selectedGender) => {
+    const parentPair = savedPairs.find((p) => p.id === adultBird.pairId);
+    if (parentPair) {
+      const updatedBabies = getBabies(parentPair).map((b, idx) =>
+        idx === adultBird.babyIndex ? { ...b, gender: selectedGender } : b
+      );
+      await updateDoc(doc(db, "breeding_pairs", parentPair.id), { babyNames: updatedBabies });
+    }
+    const existingRosterBird = loftBirds.find((lb) => lb.name.toLowerCase() === adultBird.name.toLowerCase());
+    if (existingRosterBird) {
+      await updateDoc(doc(db, "loft_birds", existingRosterBird.id), { gender: selectedGender });
+    } else {
+      await addDoc(collection(db, "loft_birds"), {
+        loftId: user.uid,
+        name: adultBird.name,
+        gender: selectedGender,
+        addedDate: adultBird.comeDate || new Date().toISOString().slice(0, 10),
+        createdAt: serverTimestamp()
+      });
+    }
   };
 
   if (!user) return <AuthScreen auth={auth} />;
@@ -134,9 +159,19 @@ export default function App() {
 
 
   const isAdmin = userProfile?.role === "admin";
+  const activePairs = savedPairs.filter((p) => !p.archived);
   const pedigreeMatches = findPigeonDetails(search, savedPairs, loftBirds);
   const relationAlert = checkMatingRelation(maleName, femaleName, savedPairs);
-  const allOffspring = savedPairs.flatMap((p) => getBabies(p).map((b) => ({ ...b, father: p.maleName, mother: p.femaleName, ageDays: getAgeDays(b.comeDate) })));
+  const allOffspring = savedPairs.flatMap((p) =>
+    getBabies(p).map((b, idx) => ({
+      ...b,
+      pairId: p.id,
+      babyIndex: idx,
+      father: p.maleName,
+      mother: p.femaleName,
+      ageDays: getAgeDays(b.comeDate)
+    }))
+  );
   const moultingBabies = allOffspring.filter((b) => b.ageDays === null || b.ageDays <= 104);
   const adultPigeons = allOffspring.filter((b) => b.ageDays !== null && b.ageDays > 104);
   const cardStyle = (mode) => ({ ...s.statCard, cursor: "pointer", border: viewMode === mode ? "2px solid #059669" : "1px solid #e2e8f0", background: viewMode === mode ? "#ecfdf5" : "#fff" });
@@ -182,8 +217,8 @@ export default function App() {
           <>
             <div style={s.statsGrid}>
               <div onClick={() => setViewMode("roster")} style={cardStyle("roster")}><div style={s.statLabel}>Males & Females</div><div style={{ ...s.statVal, fontSize: 18, marginTop: 8 }}>View Roster</div></div>
-              <div onClick={() => setViewMode("all")} style={cardStyle("all")}><div style={s.statLabel}>Active Pairs</div><div style={s.statVal}>{savedPairs.length}</div></div>
-              <div onClick={() => setViewMode("babies")} style={cardStyle("babies")}><div style={s.statLabel}>Moulting (0-104d)</div><div style={{ ...s.statVal, color: "#0284c7" }}>{moultingBabies.length}</div></div>
+              <div onClick={() => setViewMode("all")} style={cardStyle("all")}><div style={s.statLabel}>Active Pairs</div><div style={s.statVal}>{activePairs.length}</div></div>
+              <div onClick={() => setViewMode("babies")} style={cardStyle("babies")}><div style={s.statLabel}>Baby Pigeons (0-104d)</div><div style={{ ...s.statVal, color: "#0284c7" }}>{moultingBabies.length}</div></div>
               <div onClick={() => setViewMode("adults")} style={cardStyle("adults")}><div style={s.statLabel}>Adult Stage (&gt;104d)</div><div style={{ ...s.statVal, color: "#059669" }}>{adultPigeons.length}</div></div>
             </div>
 
@@ -239,7 +274,7 @@ export default function App() {
             {viewMode === "roster" ? (
               <BirdsRoster userId={user.uid} loftBirds={loftBirds} savedPairs={savedPairs} />
             ) : (
-              <RecordsList viewMode={viewMode} savedPairs={savedPairs} moultingBabies={moultingBabies} adultPigeons={adultPigeons} onDelete={handleDelete} />
+              <RecordsList viewMode={viewMode} savedPairs={activePairs} moultingBabies={moultingBabies} adultPigeons={adultPigeons} onDelete={handleDelete} onAssignAdultGender={handleAssignAdultGender} />
             )}
           </>
         )}
