@@ -10,6 +10,7 @@ import FlyingDashboard from "./FlyingDashboard.jsx";
 import TournamentDashboard from "./TournamentDashboard.jsx";
 import AuthScreen from "./AuthScreen.jsx";
 import AdminDashboard from "./AdminDashboard.jsx";
+import SubscriptionGate from "./SubscriptionGate.jsx";
 
 const firebaseConfig = {
   apiKey: "AIzaSyActPxNdpNbE7KFBQH_2u_hzvhBW5J8coc",
@@ -37,7 +38,7 @@ export default function App() {
   const [viewMode, setViewMode] = useState("roster");
   const [mainTab, setMainTab] = useState("breeding");
 
-  const APP_VERSION = "1.5";
+  const APP_VERSION = "1.6";
   const [updateAvailable, setUpdateAvailable] = useState(false);
 
   useEffect(() => {
@@ -57,6 +58,7 @@ export default function App() {
     window.location.reload(true);
   };
 
+
   useEffect(() => {
     return onAuthStateChanged(auth, async (u) => {
       setUser(u);
@@ -64,7 +66,7 @@ export default function App() {
       const userRef = doc(db, "users", u.uid);
       const snap = await getDoc(userRef);
       if (!snap.exists()) {
-        const profile = { email: u.email || "", phone: u.phoneNumber || "", role: "user", status: "active", createdAt: serverTimestamp() };
+        const profile = { email: u.email || "", phone: u.phoneNumber || "", role: "user", status: "active", paymentStatus: "unpaid", createdAt: serverTimestamp() };
         await setDoc(userRef, profile);
         setUserProfile(profile);
       } else {
@@ -121,7 +123,6 @@ export default function App() {
       );
       await updateDoc(doc(db, "breeding_pairs", parentPair.id), { babyNames: updatedBabies });
     }
-
     const existingRosterBird = loftBirds.find((lb) => lb.name.toLowerCase() === adultBird.name.toLowerCase());
     if (existingRosterBird) {
       await updateDoc(doc(db, "loft_birds", existingRosterBird.id), { gender: selectedGender });
@@ -134,11 +135,11 @@ export default function App() {
         createdAt: serverTimestamp()
       });
     }
-
     if (makeBreeder) setViewMode("roster");
   };
 
   if (!user) return <AuthScreen auth={auth} />;
+  if (!userProfile) return <div style={{ padding: 40, textAlign: "center" }}>Loading Loft Profile...</div>;
   if (userProfile?.status === "banned") {
     return (
       <div style={s.authBg}>
@@ -150,8 +151,16 @@ export default function App() {
     );
   }
 
-
   const isAdmin = userProfile?.role === "admin";
+  const expiryMs = userProfile?.subscriptionExpiry ? new Date(userProfile.subscriptionExpiry).getTime() : 0;
+  const daysRemaining = expiryMs > Date.now() ? Math.ceil((expiryMs - Date.now()) / (1000 * 60 * 60 * 24)) : 0;
+  const hasActivePlan = isAdmin || daysRemaining > 0;
+
+  if (!hasActivePlan) {
+    return <SubscriptionGate user={user} userProfile={userProfile} onLogout={() => signOut(auth)} />;
+  }
+
+
   const activePairs = savedPairs.filter((p) => !p.archived);
   const rosterMales = loftBirds.filter((b) => b.gender === "Male");
   const rosterFemales = loftBirds.filter((b) => b.gender === "Female");
@@ -195,24 +204,24 @@ export default function App() {
         {mainTab === "flying" && <FlyingDashboard userId={user.uid} />}
         {mainTab === "tourney" && <TournamentDashboard user={{ ...user, email: user.phoneNumber || user.email }} />}
         {mainTab === "admin" && (
-  <AdminDashboard
-    user={user}
-    userProfile={userProfile}
-    onLogout={() => signOut(auth)}
-    appVersion={APP_VERSION}
-    onCheckUpdate={handleAppUpdate}
-    stats={{
-      rosterCount: loftBirds.length,
-      pairsCount: activePairs.length,
-      babiesCount: moultingBabies.length,
-      adultsCount: adultPigeons.length
-    }}
-  />
-)}
-
+          <AdminDashboard
+            user={user}
+            userProfile={userProfile}
+            onLogout={() => signOut(auth)}
+            appVersion={APP_VERSION}
+            onCheckUpdate={handleAppUpdate}
+            daysRemaining={daysRemaining}
+            stats={{
+              rosterCount: loftBirds.length,
+              pairsCount: activePairs.length,
+              babiesCount: moultingBabies.length,
+              adultsCount: adultPigeons.length
+            }}
+          />
+        )}
         {mainTab === "breeding" && (
           <>
-                        <div style={{ marginBottom: 14 }}>
+            <div style={{ marginBottom: 14 }}>
               <div style={{ display: "flex", alignItems: "center", background: "#fff", border: "1px solid #059669", borderRadius: 8, padding: "4px 10px" }}>
                 <span style={{ fontSize: 13, marginRight: 6, color: "#059669" }}>🔍</span>
                 <input
