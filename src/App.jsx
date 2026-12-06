@@ -197,7 +197,7 @@ export default function App() {
         {mainTab === "admin" && isAdmin && <AdminDashboard onLogout={() => signOut(auth)} />}
         {mainTab === "breeding" && (
           <>
-            <div style={{ marginBottom: 14 }}>
+                        <div style={{ marginBottom: 14 }}>
               <div style={{ display: "flex", alignItems: "center", background: "#fff", border: "1px solid #059669", borderRadius: 8, padding: "4px 10px" }}>
                 <span style={{ fontSize: 13, marginRight: 6, color: "#059669" }}>🔍</span>
                 <input
@@ -205,12 +205,23 @@ export default function App() {
                   placeholder="Type name of pigeon / ring number"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  style={{ border: "none", outline: "none", width: "100%", fontSize: 13, padding: "4px 0", background: "transparent" }}
+                  style={{ border: "none", outline: "none", width: "100%", fontSize: 13, padding: "4px 0", background: "transparent", color: "#0f172a" }}
                 />
+                {search && (
+                  <button type="button" onClick={() => setSearch("")} style={{ border: "none", background: "transparent", color: "#64748b", fontWeight: 700, cursor: "pointer" }}>
+                    ✕
+                  </button>
+                )}
               </div>
 
+              {search.trim() !== "" && pedigreeMatches.length === 0 && (
+                <div style={{ marginTop: 6, padding: 8, background: "#fff", borderRadius: 8, fontSize: 12, color: "#64748b", border: "1px solid #e2e8f0" }}>
+                  No pigeon found matching "{search}".
+                </div>
+              )}
+
               {pedigreeMatches.map((m, idx) => (
-                <div key={m.uniqueKey || idx} style={{ ...s.pedigreeBox, marginTop: 8, borderColor: m.isBreeding ? "#ef4444" : "#059669" }}>
+                <div key={m.uniqueKey || idx} style={{ ...s.pedigreeBox, marginTop: 8, borderColor: m.isBreeding ? "#ef4444" : "#059669", color: "#0f172a" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
                     <strong style={{ color: "#064e3b", fontSize: 14 }}>{m.name} ({m.gender})</strong>
                     <span style={{ ...s.ageBadge, background: m.isBreeding ? "#dc2626" : "#059669" }}>{m.statusBadge}</span>
