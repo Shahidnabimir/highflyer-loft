@@ -12,7 +12,7 @@ function formatDuration(ms) {
 
 function formatClock(ms) {
   if (!ms) return "--:--";
-  return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
 function combineDateAndTime(dateStr, timeStr) {
@@ -37,10 +37,11 @@ export default function TournamentDashboard({ user }) {
   const [tournaments, setTournaments] = useState([]);
   const [selectedId, setSelectedId] = useState("");
   const [viewTab, setViewTab] = useState("board");
+  const [expandedLoftId, setExpandedLoftId] = useState("");
 
   const [tName, setTName] = useState("");
   const [tDate, setTDate] = useState(new Date().toISOString().slice(0, 10));
-  const [birdsPerLoft, setBirdsPerLoft] = useState(7);
+  const [birdsPerLoft, setBirdsPerLoft] = useState(9);
   const [borderTime, setBorderTime] = useState("13:00");
   const [endTime, setEndTime] = useState("18:00");
 
@@ -67,7 +68,7 @@ export default function TournamentDashboard({ user }) {
   const handleCreateTourney = async (e) => {
     e.preventDefault();
     if (!tName.trim()) return alert("Enter tournament name.");
-    const count = Math.max(1, Number(birdsPerLoft) || 7);
+    const count = Math.max(1, Number(birdsPerLoft) || 9);
     const docRef = await addDoc(collection(db, "tournaments"), {
       name: tName.trim(),
       date: tDate,
@@ -89,11 +90,11 @@ export default function TournamentDashboard({ user }) {
     e.preventDefault();
     if (!activeTourney) return;
     if (!loftName.trim() || !refereePin.trim()) return alert("Enter Loft Name and a 4-digit Referee PIN.");
-    const count = activeTourney.birdsPerLoft || 7;
+    const count = activeTourney.birdsPerLoft || 9;
     const rawRings = birdRingsInput.split(",").map((r) => r.trim()).filter(Boolean);
     const birds = Array.from({ length: count }, (_, idx) => ({
       slot: idx + 1,
-      ring: rawRings[idx] || `Bird #${idx + 1}`,
+      ring: rawRings[idx] || `Pigeon ${idx + 1}`,
       landedMs: null,
       status: "waiting"
     }));
@@ -206,10 +207,6 @@ export default function TournamentDashboard({ user }) {
         .sort((a, b) => b.totalMs - a.totalMs)
     : [];
 
-  const handlePrintPdf = () => {
-    window.print();
-  };
-
   const subTabStyle = (tab) => ({
     flex: 1,
     padding: "8px 6px",
@@ -220,8 +217,11 @@ export default function TournamentDashboard({ user }) {
     fontWeight: 700,
     fontSize: 12,
     cursor: "pointer"
-  });
+  });  const birdSlots = activeTourney
+    ? Array.from({ length: activeTourney.birdsPerLoft || 9 }, (_, i) => i + 1)
+    : [];
 
+  const selectedLoftDetail = rankedLofts.find((l) => l.id === expandedLoftId) || null;
 
   return (
     <div>
@@ -230,7 +230,15 @@ export default function TournamentDashboard({ user }) {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <div style={{ flex: 1 }}>
               <label style={s.label}>Select Live Tournament</label>
-              <select value={activeTourney?.id || ""} onChange={(e) => { setSelectedId(e.target.value); setUnlockedLoftId(""); }} style={s.input}>
+              <select
+                value={activeTourney?.id || ""}
+                onChange={(e) => {
+                  setSelectedId(e.target.value);
+                  setUnlockedLoftId("");
+                  setExpandedLoftId("");
+                }}
+                style={s.input}
+              >
                 {tournaments.map((t) => (
                   <option key={t.id} value={t.id}>{t.name} ({t.date} • {t.birdsPerLoft} Birds)</option>
                 ))}
@@ -251,76 +259,159 @@ export default function TournamentDashboard({ user }) {
 
           {activeTourney && (
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10, padding: "8px 10px", background: "#ecfdf5", borderRadius: 8, fontSize: 12, color: "#064e3b" }}>
-              <span><strong>Birds/Loft:</strong> {activeTourney.birdsPerLoft}</span>
-              <span>• <strong>Release:</strong> Individual Loft Time</span>
+              <span><strong>Participating Birds:</strong> {activeTourney.birdsPerLoft}</span>
               <span>• <strong>Border Time:</strong> {activeTourney.borderTime}</span>
               <span>• <strong>End Time:</strong> {activeTourney.endTime}</span>
             </div>
           )}
 
           <div style={{ display: "flex", gap: 6, marginTop: 12 }}>
-            <button type="button" onClick={() => setViewTab("board")} style={subTabStyle("board")}>Leaderboard ({rankedLofts.length})</button>
+            <button type="button" onClick={() => setViewTab("board")} style={subTabStyle("board")}>Live Table ({rankedLofts.length})</button>
             <button type="button" onClick={() => setViewTab("lofts")} style={subTabStyle("lofts")}>Referee & Lofts</button>
             <button type="button" onClick={() => setViewTab("audit")} style={subTabStyle("audit")}>Match Log ({activeTourney?.auditLogs?.length || 0})</button>
           </div>
         </section>
       )}
 
-      {activeTourney && viewTab === "board" && (
+
+            {activeTourney && viewTab === "board" && (
         <section style={{ ...s.card, marginBottom: 16 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
-            <h3 style={{ margin: 0 }}>Official Standings — {activeTourney.name}</h3>
-            <button type="button" onClick={handlePrintPdf} style={{ ...s.darkBtn, padding: "6px 12px", fontSize: 12 }}>
-              Print / Save PDF Result
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
+            <div>
+              <h3 style={{ margin: 0 }}>Live Standings — {activeTourney.name}</h3>
+              <span style={{ fontSize: 11, color: "#64748b" }}>Tap any Loft Name to view line-by-line pigeon details</span>
+            </div>
+            <button type="button" onClick={() => window.print()} style={{ ...s.darkBtn, padding: "6px 12px", fontSize: 12 }}>
+              Print / Save PDF
             </button>
           </div>
 
           {rankedLofts.length === 0 ? (
             <p style={{ color: "#64748b", fontSize: 13 }}>No lofts added yet. Go to "Referee & Lofts" to register lofts.</p>
           ) : (
-            <div style={{ display: "grid", gap: 10 }}>
-              {rankedLofts.map((loft, idx) => (
-                <div key={loft.id} style={{ padding: 12, borderRadius: 8, border: idx === 0 ? "2px solid #059669" : "1px solid #cbd5e1", background: idx === 0 ? "#f0fdf4" : "#fff" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <div>
-                      <strong style={{ fontSize: 15, color: "#064e3b" }}>#{idx + 1} {loft.loftName}</strong>
-                      <div style={{ fontSize: 12, color: "#64748b" }}>
-                        Release: <strong>{formatClock(loft.releaseMs)}</strong> • Munsif: {loft.refereeName}
-                        {loft.releaseGps && ` • GPS Verified`}
-                      </div>
-                    </div>
-                    <div style={{ textAlign: "right" }}>
-                      <div style={{ fontWeight: 800, fontSize: 17, color: "#059669" }}>{formatDuration(loft.totalMs)}</div>
-                      <div style={{ fontSize: 11, color: "#475569" }}>{loft.countedBirds}/{activeTourney.birdsPerLoft} Counted</div>
-                    </div>
-                  </div>
+            <div style={{ overflowX: "auto", border: "1px solid #cbd5e1", borderRadius: 8 }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, minWidth: 650 }}>
+                <thead>
+                  <tr style={{ background: "#064e3b", color: "#fff", textAlign: "left" }}>
+                    <th style={{ padding: "8px 10px", position: "sticky", left: 0, background: "#064e3b", zIndex: 2 }}>Loft Name</th>
+                    {birdSlots.map((slot) => (
+                      <th key={slot} style={{ padding: "8px 10px", textAlign: "center", whiteSpace: "nowrap" }}>{slot}</th>
+                    ))}
+                    <th style={{ padding: "8px 10px", textAlign: "right", whiteSpace: "nowrap" }}>Total Time</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rankedLofts.map((loft, idx) => {
+                    const isSelected = expandedLoftId === loft.id;
+                    const birdsByArrival = [...(loft.birds || [])].sort((a, b) => {
+                      if (a.landedMs && b.landedMs) return a.landedMs - b.landedMs;
+                      if (a.landedMs) return -1;
+                      if (b.landedMs) return 1;
+                      return a.slot - b.slot;
+                    });
 
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-                    {(loft.birds || []).map((b) => {
-                      const flightMs = b.landedMs && loft.releaseMs ? b.landedMs - loft.releaseMs : 0;
-                      const bg = b.status === "counted" ? "#dcfce7" : b.status === "early" || b.status === "late" || b.status === "missing" ? "#fee2e2" : "#f1f5f9";
-                      const col = b.status === "counted" ? "#166534" : b.status === "early" || b.status === "late" || b.status === "missing" ? "#991b1b" : "#334155";
-                      return (
-                        <span key={b.slot} style={{ fontSize: 11, padding: "4px 8px", borderRadius: 6, background: bg, color: col, fontWeight: 700 }}>
-                          {b.ring}:{" "}
-                          {b.status === "counted" && `${formatClock(b.landedMs)} (${formatDuration(flightMs)})`}
-                          {b.status === "early" && `EARLY (${formatClock(b.landedMs)})`}
-                          {b.status === "late" && `LATE (${formatClock(b.landedMs)})`}
-                          {b.status === "missing" && "MISSING"}
-                          {b.status === "flying" && "FLYING..."}
-                          {b.status === "waiting" && "WAITING"}
-                        </span>
-                      );
-                    })}
+                    return (
+                      <tr
+                        key={loft.id}
+                        style={{
+                          borderBottom: "1px solid #e2e8f0",
+                          background: isSelected ? "#ecfdf5" : idx % 2 === 0 ? "#fff" : "#f8fafc"
+                        }}
+                      >
+                        <td
+                          onClick={() => setExpandedLoftId(isSelected ? "" : loft.id)}
+                          style={{
+                            padding: "8px 10px",
+                            fontWeight: 700,
+                            color: "#064e3b",
+                            cursor: "pointer",
+                            position: "sticky",
+                            left: 0,
+                            background: isSelected ? "#ecfdf5" : idx % 2 === 0 ? "#fff" : "#f8fafc",
+                            textDecoration: "underline",
+                            whiteSpace: "nowrap"
+                          }}
+                        >
+                          #{idx + 1} {loft.loftName}
+                        </td>
+
+                        {birdSlots.map((slot, colIdx) => {
+                          const b = birdsByArrival[colIdx];
+                          if (!b) return <td key={slot} style={{ padding: "8px", textAlign: "center" }}>--</td>;
+                          const flightMs = b.landedMs && loft.releaseMs ? b.landedMs - loft.releaseMs : 0;
+                          return (
+                            <td key={slot} style={{ padding: "6px 10px", textAlign: "center", whiteSpace: "nowrap" }}>
+                              {b.landedMs ? (
+                                <>
+                                  <div style={{ fontWeight: 800, color: b.status === "counted" ? "#059669" : "#dc2626" }}>
+                                    {formatDuration(flightMs)}
+                                  </div>
+                                  <div style={{ fontSize: 10, color: "#475569" }}>
+                                    {b.ring} • {formatClock(b.landedMs)} {b.status !== "counted" ? `(${b.status.toUpperCase()})` : ""}
+                                  </div>
+                                </>
+                              ) : (
+                                <div style={{ fontSize: 11, color: b.status === "missing" ? "#dc2626" : "#64748b", fontWeight: 600 }}>
+                                  {b.status === "missing" ? `${b.ring} (Missing)` : b.status === "flying" ? "Flying..." : "--"}
+                                </div>
+                              )}
+                            </td>
+                          );
+                        })}
+
+                        <td style={{ padding: "8px 10px", textAlign: "right", fontWeight: 800, color: "#059669", whiteSpace: "nowrap" }}>
+                          {formatDuration(loft.totalMs)}
+                          <div style={{ fontSize: 10, color: "#64748b", fontWeight: 600 }}>
+                            {loft.countedBirds}/{activeTourney.birdsPerLoft} Counted
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {selectedLoftDetail && (
+            <div style={{ marginTop: 14, padding: 12, borderRadius: 8, border: "2px solid #059669", background: "#f0fdf4" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                <div>
+                  <strong style={{ fontSize: 15, color: "#064e3b" }}>{selectedLoftDetail.loftName} — Full Pigeon Breakdown</strong>
+                  <div style={{ fontSize: 12, color: "#475569" }}>
+                    Release Time: <strong>{formatClock(selectedLoftDetail.releaseMs)}</strong> • Munsif: {selectedLoftDetail.refereeName} • Total: <strong>{formatDuration(selectedLoftDetail.totalMs)}</strong>
                   </div>
                 </div>
-              ))}
+                <button type="button" onClick={() => setExpandedLoftId("")} style={{ ...s.logoutBtn, padding: "4px 10px", fontSize: 12 }}>
+                  Close
+                </button>
+              </div>
+
+              <div style={{ display: "grid", gap: 6 }}>
+                {(selectedLoftDetail.birds || []).map((b) => {
+                  const flightMs = b.landedMs && selectedLoftDetail.releaseMs ? b.landedMs - selectedLoftDetail.releaseMs : 0;
+                  return (
+                    <div key={b.slot} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 10px", background: "#fff", borderRadius: 6, border: "1px solid #bbf7d0", fontSize: 13 }}>
+                      <div>
+                        <strong>{b.slot}. {b.ring}</strong>
+                        <div style={{ fontSize: 11, color: "#64748b" }}>
+                          Release: {formatClock(selectedLoftDetail.releaseMs)} → Landed: {b.landedMs ? formatClock(b.landedMs) : b.status.toUpperCase()}
+                        </div>
+                      </div>
+                      <div style={{ textAlign: "right", fontWeight: 800, color: b.status === "counted" ? "#059669" : "#dc2626" }}>
+                        {b.status === "counted" ? formatDuration(flightMs) : b.status.toUpperCase()}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
         </section>
       )}
 
-      {activeTourney && viewTab === "lofts" && (
+
+            {activeTourney && viewTab === "lofts" && (
         <>
           {isOrganizer && (
             <section style={{ ...s.card, marginBottom: 16 }}>
@@ -332,7 +423,7 @@ export default function TournamentDashboard({ user }) {
                 </div>
                 <div style={s.row}>
                   <input type="text" placeholder="Secret 4-Digit Referee PIN" value={refereePin} onChange={(e) => setRefereePin(e.target.value)} required style={s.input} />
-                  <input type="text" placeholder={`Ring/Stamp IDs comma-separated (${activeTourney.birdsPerLoft} birds)`} value={birdRingsInput} onChange={(e) => setBirdRingsInput(e.target.value)} style={s.input} />
+                  <input type="text" placeholder={`Pigeon Names comma-separated (${activeTourney.birdsPerLoft} birds)`} value={birdRingsInput} onChange={(e) => setBirdRingsInput(e.target.value)} style={s.input} />
                 </div>
                 <button type="submit" style={s.greenBtn}>Add Loft to Tournament</button>
               </form>
@@ -392,3 +483,87 @@ export default function TournamentDashboard({ user }) {
                     {isUnlocked && loft.releaseMs && (
                       <div style={{ display: "grid", gap: 6, marginTop: 10, paddingTop: 10, borderTop: "1px solid #e2e8f0" }}>
                         {(loft.birds || []).map((b) => {
+                          const isDone = Boolean(b.landedMs) || b.status === "missing";
+                          return (
+                            <div key={b.slot} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#fff", padding: "6px 10px", borderRadius: 6, border: "1px solid #e2e8f0" }}>
+                              <strong style={{ fontSize: 13 }}>{b.slot}. {b.ring}</strong>
+                              {isDone ? (
+                                <span style={{ fontSize: 12, fontWeight: 700, color: b.status === "counted" ? "#059669" : "#dc2626" }}>
+                                  {b.status.toUpperCase()} {b.landedMs ? `at ${formatClock(b.landedMs)}` : ""}
+                                </span>
+                              ) : (
+                                <div style={{ display: "flex", gap: 6 }}>
+                                  <button type="button" disabled={busy} onClick={() => handleLandBird(loft, b.slot, false)} style={{ ...s.greenBtn, padding: "4px 10px", fontSize: 11 }}>
+                                    Landed Now
+                                  </button>
+                                  <button type="button" disabled={busy} onClick={() => handleLandBird(loft, b.slot, true)} style={{ ...s.logoutBtn, color: "#dc2626", borderColor: "#fecaca", padding: "4px 8px", fontSize: 11 }}>
+                                    Missing
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </section>
+        </>
+      )}
+
+      {activeTourney && viewTab === "audit" && (
+        <section style={{ ...s.card, marginBottom: 16 }}>
+          <h3 style={{ margin: "0 0 10px" }}>Tamper-Proof Match Activity & GPS Log</h3>
+          {(activeTourney.auditLogs || []).length === 0 ? (
+            <p style={{ color: "#64748b", fontSize: 13 }}>No releases or landings logged yet.</p>
+          ) : (
+            <div style={{ display: "grid", gap: 6 }}>
+              {activeTourney.auditLogs.map((log, i) => (
+                <div key={i} style={{ fontSize: 12, padding: "8px 10px", background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0", color: "#0f172a" }}>
+                  {log}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      <section style={s.card}>
+        <h3 style={{ margin: "0 0 12px" }}>+ Create New Flying Tournament</h3>
+        <form onSubmit={handleCreateTourney} style={s.col}>
+          <input type="text" placeholder="Tournament Name (e.g. Tral High-Flyer Cup 2026)" value={tName} onChange={(e) => setTName(e.target.value)} required style={s.input} />
+
+          <div style={s.row}>
+            <div style={{ flex: 1 }}>
+              <label style={s.label}>Match Date</label>
+              <input type="date" value={tDate} onChange={(e) => setTDate(e.target.value)} required style={s.input} />
+            </div>
+            <div style={{ flex: 1 }}>
+              <label style={s.label}>Birds Participating (Default 9)</label>
+              <input type="number" min="1" max="50" value={birdsPerLoft} onChange={(e) => setBirdsPerLoft(e.target.value)} required style={s.input} />
+            </div>
+          </div>
+
+          <div style={s.row}>
+            <div style={{ flex: 1 }}>
+              <label style={s.label}>Border Time (Min Cutoff)</label>
+              <input type="time" value={borderTime} onChange={(e) => setBorderTime(e.target.value)} required style={s.input} />
+            </div>
+            <div style={{ flex: 1 }}>
+              <label style={s.label}>End Time (Final Cutoff)</label>
+              <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} required style={s.input} />
+            </div>
+          </div>
+
+          <button type="submit" style={s.greenBtn}>Create Tournament</button>
+        </form>
+      </section>
+    </div>
+  );
+}
+
+
+
