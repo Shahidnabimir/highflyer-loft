@@ -194,7 +194,22 @@ export default function App() {
       <main style={s.container}>
         {mainTab === "flying" && <FlyingDashboard userId={user.uid} />}
         {mainTab === "tourney" && <TournamentDashboard user={{ ...user, email: user.phoneNumber || user.email }} />}
-        {mainTab === "admin" && isAdmin && <AdminDashboard onLogout={() => signOut(auth)} />}
+        {mainTab === "admin" && (
+  <AdminDashboard
+    user={user}
+    userProfile={userProfile}
+    onLogout={() => signOut(auth)}
+    appVersion={APP_VERSION}
+    onCheckUpdate={handleAppUpdate}
+    stats={{
+      rosterCount: loftBirds.length,
+      pairsCount: activePairs.length,
+      babiesCount: moultingBabies.length,
+      adultsCount: adultPigeons.length
+    }}
+  />
+)}
+
         {mainTab === "breeding" && (
           <>
                         <div style={{ marginBottom: 14 }}>
