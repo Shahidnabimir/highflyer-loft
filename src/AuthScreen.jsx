@@ -8,6 +8,7 @@ const EMAILJS_TEMPLATE_ID = "template_cbkwzvn";
 const EMAILJS_PUBLIC_KEY = "f5-_hqgKBMHPvfz2L";
 
 export default function AuthScreen({ auth }) {
+  const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState("");
   const [generatedOtp, setGeneratedOtp] = useState("");
   const [enteredOtp, setEnteredOtp] = useState("");
@@ -90,16 +91,48 @@ export default function AuthScreen({ auth }) {
     setVerifying(false);
   };
 
+
+  const tabBtnStyle = (active) => ({
+    flex: 1,
+    padding: "10px 8px",
+    borderRadius: 8,
+    border: active ? "2px solid #059669" : "1px solid #cbd5e1",
+    background: active ? "#059669" : "#f8fafc",
+    color: active ? "#fff" : "#0f172a",
+    fontWeight: 700,
+    fontSize: 13,
+    cursor: "pointer",
+    userSelect: "none",
+    WebkitUserSelect: "none",
+    touchAction: "manipulation"
+  });
+
   return (
     <div style={s.authBg}>
       <div style={s.authCard}>
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", marginBottom: 18 }}>
-          <PigeonLogo size={80} />
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", marginBottom: 14 }}>
+          <PigeonLogo size={76} />
           <span style={{ ...s.badge, marginTop: 10 }}>HIGH-FLYER LOFT PRO</span>
-          <h2 style={{ margin: "8px 0 4px", color: "#0f172a" }}>Loft Owner Login / Sign Up</h2>
-          <p style={{ margin: 0, fontSize: 13, color: "#64748b" }}>
-            Enter your Gmail to receive a 6-digit login code
-          </p>
+          <h2 style={{ margin: "8px 0 4px", color: "#0f172a", userSelect: "none" }}>
+            {isSignUp ? "Create New Account" : "Loft Owner Login"}
+          </h2>
+        </div>
+
+        <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+          <button
+            type="button"
+            onClick={() => { setIsSignUp(false); setOtpSent(false); setEnteredOtp(""); }}
+            style={tabBtnStyle(!isSignUp)}
+          >
+            Login
+          </button>
+          <button
+            type="button"
+            onClick={() => { setIsSignUp(true); setOtpSent(false); setEnteredOtp(""); }}
+            style={tabBtnStyle(isSignUp)}
+          >
+            New User Sign Up
+          </button>
         </div>
 
         {needsOldPass ? (
@@ -112,19 +145,24 @@ export default function AuthScreen({ auth }) {
           </form>
         ) : !otpSent ? (
           <form onSubmit={handleSendOtp} style={s.col}>
+            <p style={{ margin: "0 0 6px", fontSize: 12, color: "#64748b", textAlign: "center" }}>
+              {isSignUp
+                ? "Verify your Gmail with OTP, then activate your ₹100 / 365-day plan."
+                : "Enter your registered Gmail to receive a 6-digit login code."}
+            </p>
             <input type="email" placeholder="Enter Your Gmail Address" value={email} onChange={(e) => setEmail(e.target.value)} required style={s.input} />
-            <button type="submit" disabled={sending} style={s.greenBtn}>
-              {sending ? "Sending 6-Digit OTP..." : "Send 6-Digit OTP"}
+            <button type="submit" disabled={sending} style={{ ...s.greenBtn, userSelect: "none" }}>
+              {sending ? "Sending 6-Digit OTP..." : isSignUp ? "Send Sign Up OTP" : "Send Login OTP"}
             </button>
           </form>
         ) : (
           <form onSubmit={handleVerifyOtp} style={s.col}>
             <label style={s.label}>Enter 6-Digit OTP sent to {email}</label>
             <input type="text" placeholder="Enter 6-Digit OTP" value={enteredOtp} onChange={(e) => setEnteredOtp(e.target.value)} required style={s.input} />
-            <button type="submit" disabled={verifying} style={s.greenBtn}>
-              {verifying ? "Verifying..." : "Verify OTP & Continue"}
+            <button type="submit" disabled={verifying} style={{ ...s.greenBtn, userSelect: "none" }}>
+              {verifying ? "Verifying..." : isSignUp ? "Verify OTP & Continue to Payment" : "Verify OTP & Login"}
             </button>
-            <button type="button" onClick={() => { setOtpSent(false); setEnteredOtp(""); }} style={s.linkBtn}>
+            <button type="button" onClick={() => { setOtpSent(false); setEnteredOtp(""); }} style={{ ...s.linkBtn, userSelect: "none" }}>
               Change Gmail Address
             </button>
           </form>
