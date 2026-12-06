@@ -187,7 +187,7 @@ export default function App() {
           <span onClick={() => setMainTab("breeding")} style={{ ...(mainTab === "breeding" ? s.activeTab : s.offTab), cursor: "pointer" }}>1. Breeding Setup</span>
           <span onClick={() => setMainTab("flying")} style={{ ...(mainTab === "flying" ? s.activeTab : s.offTab), cursor: "pointer" }}>2. Pigeon Flying (500+)</span>
           <span onClick={() => setMainTab("tourney")} style={{ ...(mainTab === "tourney" ? s.activeTab : s.offTab), cursor: "pointer" }}>3. Tournaments (60 Lofts)</span>
-          {isAdmin && <span onClick={() => setMainTab("admin")} style={{ ...(mainTab === "admin" ? s.activeTab : s.offTab), cursor: "pointer", color: "#dc2626" }}>4. Admin Panel</span>}
+          <span onClick={() => setMainTab("admin")} style={{ ...(mainTab === "admin" ? s.activeTab : s.offTab), cursor: "pointer" }}>4. My Profile</span>
         </div>
       </div>
 
