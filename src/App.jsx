@@ -38,7 +38,7 @@ export default function App() {
   const [viewMode, setViewMode] = useState("roster");
   const [mainTab, setMainTab] = useState("breeding");
 
-  const APP_VERSION = "1.2";
+  const APP_VERSION = "1.4";
   const [updateAvailable, setUpdateAvailable] = useState(false);
 
   useEffect(() => {
@@ -112,26 +112,31 @@ export default function App() {
     }
   };
 
-  const handleAssignAdultGender = async (adultBird, selectedGender) => {
+  const handleSaveAdult = async (adultBird, selectedGender, makeBreeder) => {
     const parentPair = savedPairs.find((p) => p.id === adultBird.pairId);
     if (parentPair) {
       const updatedBabies = getBabies(parentPair).map((b, idx) =>
-        idx === adultBird.babyIndex ? { ...b, gender: selectedGender } : b
+        idx === adultBird.babyIndex
+          ? { ...b, gender: selectedGender, promotedToBreeder: makeBreeder ? true : Boolean(b.promotedToBreeder) }
+          : b
       );
       await updateDoc(doc(db, "breeding_pairs", parentPair.id), { babyNames: updatedBabies });
     }
+
     const existingRosterBird = loftBirds.find((lb) => lb.name.toLowerCase() === adultBird.name.toLowerCase());
     if (existingRosterBird) {
       await updateDoc(doc(db, "loft_birds", existingRosterBird.id), { gender: selectedGender });
-    } else {
+    } else if (makeBreeder) {
       await addDoc(collection(db, "loft_birds"), {
         loftId: user.uid,
         name: adultBird.name,
         gender: selectedGender,
-        addedDate: adultBird.comeDate || new Date().toISOString().slice(0, 10),
+        addedDate: new Date().toISOString().slice(0, 10),
         createdAt: serverTimestamp()
       });
     }
+
+    if (makeBreeder) setViewMode("roster");
   };
 
   if (!user) return <AuthScreen auth={auth} />;
@@ -164,7 +169,7 @@ export default function App() {
     }))
   );
   const moultingBabies = allOffspring.filter((b) => b.ageDays === null || b.ageDays <= 104);
-  const adultPigeons = allOffspring.filter((b) => b.ageDays !== null && b.ageDays > 104);
+  const adultPigeons = allOffspring.filter((b) => b.ageDays !== null && b.ageDays > 104 && !b.promotedToBreeder);
   const cardStyle = (mode) => ({ ...s.statCard, cursor: "pointer", border: viewMode === mode ? "2px solid #059669" : "1px solid #e2e8f0", background: viewMode === mode ? "#ecfdf5" : "#fff" });
 
   return (
@@ -183,11 +188,10 @@ export default function App() {
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <PigeonLogo size={42} />
             <div>
-              <div style={{ fontWeight: 800, fontSize: 18 }}>HIGH-FLYER LOFT {isAdmin && "(ADMIN)"}</div>
+              <div style={{ fontWeight: 800, fontSize: 18 }}>HIGH-FLYER LOFT</div>
               <div style={{ fontSize: 12, color: "#a7f3d0" }}>{user.phoneNumber || user.email}</div>
             </div>
           </div>
-          <button type="button" onClick={() => signOut(auth)} style={s.logoutBtn}>Logout</button>
         </div>
       </header>
 
@@ -203,60 +207,50 @@ export default function App() {
       <main style={s.container}>
         {mainTab === "flying" && <FlyingDashboard userId={user.uid} />}
         {mainTab === "tourney" && <TournamentDashboard user={{ ...user, email: user.phoneNumber || user.email }} />}
-        {mainTab === "admin" && isAdmin && <AdminDashboard />}
+        {mainTab === "admin" && isAdmin && <AdminDashboard onLogout={() => signOut(auth)} />}
         {mainTab === "breeding" && (
           <>
+            <section style={{ ...s.card, marginBottom: 18, borderColor: "#059669" }}>
+              <label style={s.label}>Search Any Bird (Full Pedigree, Gender, Status & Siblings)</label>
+              <input type="text" placeholder="Type any pigeon name or ring no..." value={search} onChange={(e) => setSearch(e.target.value)} style={s.input} />
+              {pedigreeMatches.map((m, idx) => (
+                <div key={m.uniqueKey || idx} style={{ ...s.pedigreeBox, marginTop: 10, borderColor: m.isBreeding ? "#ef4444" : "#059669" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+                    <strong style={{ color: "#064e3b", fontSize: 15 }}>{m.name} ({m.gender})</strong>
+                    <span style={{ ...s.ageBadge, background: m.isBreeding ? "#dc2626" : "#059669" }}>{m.statusBadge}</span>
+                  </div>
+                  <div style={{ fontSize: 13, marginTop: 6 }}>
+                    <strong>Father:</strong> {m.father} | <strong>Mother:</strong> {m.mother} | <strong>Date:</strong> {m.comeDate || "N/A"}
+                  </div>
+                  {m.children && m.children.length > 0 && (
+                    <div style={{ fontSize: 13, marginTop: 4, color: "#0369a1" }}><strong>Offspring:</strong> {m.children.join(", ")}</div>
+                  )}
+                  {m.fullSiblings?.length > 0 && (
+                    <div style={{ fontSize: 13, marginTop: 4, color: "#065f46" }}><strong>Full Siblings:</strong> {m.fullSiblings.join(", ")}</div>
+                  )}
+                  {m.halfSiblings?.length > 0 && (
+                    <div style={{ fontSize: 13, marginTop: 4, color: "#b45309" }}><strong>Half Siblings:</strong> {m.halfSiblings.join(" | ")}</div>
+                  )}
+                </div>
+              ))}
+            </section>
+
             <div style={s.statsGrid}>
               <div onClick={() => setViewMode("roster")} style={cardStyle("roster")}><div style={s.statLabel}>Males & Females</div><div style={{ ...s.statVal, fontSize: 18, marginTop: 8 }}>View Roster</div></div>
               <div onClick={() => setViewMode("all")} style={cardStyle("all")}><div style={s.statLabel}>Active Pairs</div><div style={s.statVal}>{activePairs.length}</div></div>
               <div onClick={() => setViewMode("babies")} style={cardStyle("babies")}><div style={s.statLabel}>Baby Pigeons (0-104d)</div><div style={{ ...s.statVal, color: "#0284c7" }}>{moultingBabies.length}</div></div>
-              <div onClick={() => setViewMode("adults")} style={cardStyle("adults")}><div style={s.statLabel}>Adult Stage (&gt;104d)</div><div style={{ ...s.statVal, color: "#059669" }}>{adultPigeons.length}</div></div>
+              <div onClick={() => setViewMode("adults")} style={cardStyle("adults")}><div style={s.statLabel}>Adult Pigeons (&gt;104d)</div><div style={{ ...s.statVal, color: "#059669" }}>{adultPigeons.length}</div></div>
             </div>
-
-            <section style={{ ...s.card, marginBottom: 18, borderColor: "#059669" }}>
-              <label style={s.label}>Search Any Pigeon (Roster Birds, Parents & Offspring)</label>
-              <input type="text" placeholder="Enter pigeon name or ring no..." value={search} onChange={(e) => setSearch(e.target.value)} style={s.input} />
-              {pedigreeMatches.map((m, idx) => (
-                <div key={m.uniqueKey || idx} style={{ ...s.pedigreeBox, marginTop: 10, borderColor: m.isBreeding ? "#ef4444" : "#059669" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
-                    <strong style={{ color: "#064e3b" }}>{m.name} ({m.gender || "Pigeon"})</strong>
-                    <span style={{ ...s.ageBadge, background: m.isBreeding ? "#dc2626" : "#059669" }}>{m.statusBadge || m.age}</span>
-                  </div>
-                  <div style={{ fontSize: 13, marginTop: 6 }}><strong>Father:</strong> {m.father} | <strong>Mother:</strong> {m.mother} | <strong>Date:</strong> {m.comeDate || "N/A"}</div>
-                  {m.children && m.children.length > 0 && <div style={{ fontSize: 13, marginTop: 4, color: "#0369a1" }}><strong>Offspring:</strong> {m.children.join(", ")}</div>}
-                  {m.fullSiblings?.length > 0 && <div style={{ fontSize: 13, marginTop: 4, color: "#065f46" }}><strong>Full Siblings:</strong> {m.fullSiblings.join(", ")}</div>}
-                  {m.halfSiblings?.length > 0 && <div style={{ fontSize: 13, marginTop: 4, color: "#b45309" }}><strong>Half Siblings:</strong> {m.halfSiblings.join(" | ")}</div>}
-                </div>
-              ))}
-            </section>
 
             <section style={s.card}>
               <h3 style={{ margin: "0 0 12px" }}>+ New Breeding Pair</h3>
               <form onSubmit={handleSavePair} style={s.col}>
                 <div style={s.row}>
-                  <input
-                    type="text"
-                    list="male-roster-list"
-                    placeholder="Male (Father) Name / Ring"
-                    value={maleName}
-                    onChange={(e) => setMaleName(e.target.value)}
-                    style={s.input}
-                  />
-                  <datalist id="male-roster-list">
-                    {rosterMales.map((b, i) => <option key={b.id || i} value={b.name} />)}
-                  </datalist>
+                  <input type="text" list="male-roster-list" placeholder="Male (Father) Name / Ring" value={maleName} onChange={(e) => setMaleName(e.target.value)} style={s.input} />
+                  <datalist id="male-roster-list">{rosterMales.map((b, i) => <option key={b.id || i} value={b.name} />)}</datalist>
 
-                  <input
-                    type="text"
-                    list="female-roster-list"
-                    placeholder="Female (Mother) Name / Ring"
-                    value={femaleName}
-                    onChange={(e) => setFemaleName(e.target.value)}
-                    style={s.input}
-                  />
-                  <datalist id="female-roster-list">
-                    {rosterFemales.map((b, i) => <option key={b.id || i} value={b.name} />)}
-                  </datalist>
+                  <input type="text" list="female-roster-list" placeholder="Female (Mother) Name / Ring" value={femaleName} onChange={(e) => setFemaleName(e.target.value)} style={s.input} />
+                  <datalist id="female-roster-list">{rosterFemales.map((b, i) => <option key={b.id || i} value={b.name} />)}</datalist>
                 </div>
 
                 {relationAlert && (
@@ -277,7 +271,7 @@ export default function App() {
             {viewMode === "roster" ? (
               <BirdsRoster userId={user.uid} loftBirds={loftBirds} savedPairs={savedPairs} />
             ) : (
-              <RecordsList viewMode={viewMode} savedPairs={activePairs} moultingBabies={moultingBabies} adultPigeons={adultPigeons} onDelete={handleDelete} onAssignAdultGender={handleAssignAdultGender} />
+              <RecordsList viewMode={viewMode} savedPairs={activePairs} moultingBabies={moultingBabies} adultPigeons={adultPigeons} onDelete={handleDelete} onSaveAdult={handleSaveAdult} />
             )}
           </>
         )}
