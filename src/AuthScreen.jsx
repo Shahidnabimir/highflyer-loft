@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail } from "firebase/auth";
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, updatePassword } from "firebase/auth";
 import { s } from "./styles.js";
 import PigeonLogo from "./PigeonLogo.jsx";
 
@@ -8,21 +8,22 @@ const EMAILJS_TEMPLATE_ID = "template_cbkwzvn";
 const EMAILJS_PUBLIC_KEY = "f5-_hqgKBMHPvfz2L";
 
 export default function AuthScreen({ auth }) {
-  const [mode, setMode] = useState("login"); // "login", "signup", or "reset"
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [generatedOtp, setGeneratedOtp] = useState("");
   const [enteredOtp, setEnteredOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [sending, setSending] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [needsOldPass, setNeedsOldPass] = useState(false);
+  const [oldPass, setOldPass] = useState("");
+
+  const getAutoKey = (mail) => "HFLP#" + btoa(mail).slice(0, 16) + "!99";
 
   const handleSendOtp = async (e) => {
     e.preventDefault();
-    if (!email.trim()) return alert("Please enter your email address.");
-    if (password.length < 6) return alert("Password must be at least 6 characters.");
-    if (mode === "signup" && password !== confirmPassword) {
-      return alert("Password and Confirm Password do not match!");
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes("@")) {
+      return alert("Please enter a valid Gmail or email address.");
     }
 
     setSending(true);
@@ -37,115 +38,96 @@ export default function AuthScreen({ auth }) {
           service_id: EMAILJS_SERVICE_ID,
           template_id: EMAILJS_TEMPLATE_ID,
           user_id: EMAILJS_PUBLIC_KEY,
-          template_params: { to_email: email.trim(), otp_code: code }
+          template_params: { to_email: cleanEmail, otp_code: code }
         })
       });
-      if (!res.ok) {
-        const errText = await res.text();
-        throw new Error(errText || "Failed to send OTP.");
-      }
+      if (!res.ok) throw new Error("Failed to send OTP.");
       setGeneratedOtp(code);
       setOtpSent(true);
-      alert("6-Digit OTP sent to " + email);
+      alert("6-Digit OTP sent to " + cleanEmail);
     } catch (err) {
       alert(err.message);
     }
     setSending(false);
   };
 
-  const handleVerifyAndEnter = async (e) => {
+  const handleVerifyOtp = async (e) => {
     e.preventDefault();
     if (enteredOtp.trim() !== generatedOtp) {
       return alert("Wrong OTP! Please check your email.");
     }
+
+    setVerifying(true);
+    const cleanEmail = email.trim().toLowerCase();
+    const autoSecret = getAutoKey(cleanEmail);
+
     try {
-      if (mode === "signup") {
-        await createUserWithEmailAndPassword(auth, email.trim(), password);
-      } else {
-        await signInWithEmailAndPassword(auth, email.trim(), password);
+      await signInWithEmailAndPassword(auth, cleanEmail, autoSecret);
+    } catch {
+      try {
+        await createUserWithEmailAndPassword(auth, cleanEmail, autoSecret);
+      } catch (createErr) {
+        if (createErr.code === "auth/email-already-in-use") {
+          setNeedsOldPass(true);
+        } else {
+          alert(createErr.message);
+        }
       }
-    } catch (err) {
-      alert(err.message);
     }
+    setVerifying(false);
   };
 
-  const handleResetPassword = async (e) => {
+  const handleLinkOldAccount = async (e) => {
     e.preventDefault();
-    if (!email.trim()) return alert("Enter your registered email address first.");
-    setSending(true);
+    setVerifying(true);
+    const cleanEmail = email.trim().toLowerCase();
     try {
-      await sendPasswordResetEmail(auth, email.trim());
-      alert("Password reset link sent to " + email + "! Check your inbox or spam folder.");
-      setMode("login");
-    } catch (err) {
-      alert(err.message);
+      const cred = await signInWithEmailAndPassword(auth, cleanEmail, oldPass);
+      await updatePassword(cred.user, getAutoKey(cleanEmail));
+    } catch {
+      alert("Incorrect old password. Please try again.");
     }
-    setSending(false);
+    setVerifying(false);
   };
 
   return (
     <div style={s.authBg}>
       <div style={s.authCard}>
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", marginBottom: 16 }}>
-          <PigeonLogo size={76} />
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", marginBottom: 18 }}>
+          <PigeonLogo size={80} />
           <span style={{ ...s.badge, marginTop: 10 }}>HIGH-FLYER LOFT PRO</span>
-          <h2 style={{ margin: "8px 0 2px", color: "#0f172a" }}>
-            {mode === "signup" && "Create Loft Account"}
-            {mode === "login" && "Loft Owner Login"}
-            {mode === "reset" && "Reset Password"}
-          </h2>
+          <h2 style={{ margin: "8px 0 4px", color: "#0f172a" }}>Loft Owner Login</h2>
+          <p style={{ margin: 0, fontSize: 13, color: "#64748b" }}>
+            Enter your email to receive a 6-digit login code
+          </p>
         </div>
 
-        {mode === "reset" ? (
-          <form onSubmit={handleResetPassword} style={s.col}>
-            <label style={s.label}>Enter your registered Gmail to receive a reset link</label>
-            <input type="email" placeholder="Email Address" value={email} onChange={(e) => setEmail(e.target.value)} required style={s.input} />
-            <button type="submit" disabled={sending} style={s.greenBtn}>
-              {sending ? "Sending Link..." : "Send Password Reset Link"}
-            </button>
-            <button type="button" onClick={() => setMode("login")} style={s.linkBtn}>
-              Back to Login
+        {needsOldPass ? (
+          <form onSubmit={handleLinkOldAccount} style={s.col}>
+            <label style={s.label}>Enter your previous password once to switch this account to OTP-only login:</label>
+            <input type="password" placeholder="Previous Password" value={oldPass} onChange={(e) => setOldPass(e.target.value)} required style={s.input} />
+            <button type="submit" disabled={verifying} style={s.greenBtn}>
+              {verifying ? "Linking..." : "Link OTP Login & Enter"}
             </button>
           </form>
         ) : !otpSent ? (
           <form onSubmit={handleSendOtp} style={s.col}>
-            <input type="email" placeholder="Email Address" value={email} onChange={(e) => setEmail(e.target.value)} required style={s.input} />
-            <input type="password" placeholder="Password (min 6 chars)" value={password} onChange={(e) => setPassword(e.target.value)} required style={s.input} />
-            {mode === "signup" && (
-              <input type="password" placeholder="Confirm Password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required style={s.input} />
-            )}
+            <input type="email" placeholder="Enter Your Email Address" value={email} onChange={(e) => setEmail(e.target.value)} required style={s.input} />
             <button type="submit" disabled={sending} style={s.greenBtn}>
-              {sending ? "Sending OTP..." : "Send 6-Digit OTP"}
+              {sending ? "Sending 6-Digit OTP..." : "Send OTP"}
             </button>
-            {mode === "login" && (
-              <button type="button" onClick={() => setMode("reset")} style={{ ...s.linkBtn, fontSize: 12, marginTop: 4 }}>
-                Forgot Password?
-              </button>
-            )}
           </form>
         ) : (
-          <form onSubmit={handleVerifyAndEnter} style={s.col}>
+          <form onSubmit={handleVerifyOtp} style={s.col}>
             <label style={s.label}>Enter 6-Digit OTP sent to {email}</label>
             <input type="text" placeholder="Enter 6-Digit OTP" value={enteredOtp} onChange={(e) => setEnteredOtp(e.target.value)} required style={s.input} />
-            <button type="submit" style={s.greenBtn}>
-              {mode === "signup" ? "Verify OTP & Sign Up" : "Verify OTP & Login"}
+            <button type="submit" disabled={verifying} style={s.greenBtn}>
+              {verifying ? "Verifying..." : "Verify OTP & Enter App"}
             </button>
             <button type="button" onClick={() => { setOtpSent(false); setEnteredOtp(""); }} style={s.linkBtn}>
-              Back / Edit Email
+              Change Email Address
             </button>
           </form>
-        )}
-
-        {mode !== "reset" && (
-          <p style={{ marginTop: 16, fontSize: 13, textAlign: "center" }}>
-            <button
-              type="button"
-              onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setOtpSent(false); setEnteredOtp(""); setConfirmPassword(""); }}
-              style={s.linkBtn}
-            >
-              {mode === "signup" ? "Already have an account? Login" : "New user? Sign Up"}
-            </button>
-          </p>
         )}
       </div>
     </div>
