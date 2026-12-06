@@ -79,10 +79,19 @@ export default function App() {
     const finalDate = pairingDate || new Date().toISOString().slice(0, 16);
     const finalBabies = babyInput.trim() ? [...babyList, { name: babyInput.trim(), comeDate: babyDate || "" }] : babyList;
     await addDoc(collection(db, "breeding_pairs"), {
-      loftId: user.uid, maleName: maleName.trim(), femaleName: femaleName.trim(),
-      pairingDate: finalDate, babyNames: finalBabies, createdAt: serverTimestamp()
+      loftId: user.uid,
+      maleName: maleName.trim(),
+      femaleName: femaleName.trim(),
+      pairingDate: finalDate,
+      babyNames: finalBabies,
+      createdAt: serverTimestamp()
     });
-    setMaleName(""); setFemaleName(""); setPairingDate(""); setBabyInput(""); setBabyDate(""); setBabyList([]);
+    setMaleName("");
+    setFemaleName("");
+    setPairingDate("");
+    setBabyInput("");
+    setBabyDate("");
+    setBabyList([]);
   };
 
   const handleDelete = async (id) => {
@@ -100,6 +109,7 @@ export default function App() {
       </div>
     );
   }
+
 
   const isAdmin = userProfile?.role === "admin";
   const pedigreeMatches = findPigeonDetails(search, savedPairs, loftBirds);
@@ -166,4 +176,43 @@ export default function App() {
             <section style={s.card}>
               <h3 style={{ margin: "0 0 12px" }}>+ New Breeding Pair</h3>
               <form onSubmit={handleSavePair} style={s.col}>
-                <div style={s.row}><input type="text" placeholder="Male (Father) Name / Ring" value={maleName} onChange={(e) => setMaleName(e.target.value)} style={s.input} /><input type="text" placeholder="Female (Mother) Name / Ring" value={femaleName} onChange={(e) => setFemaleName(e.target.value)} style={s.input} /></div>
+                <div style={s.row}>
+                  <input type="text" placeholder="Male (Father) Name / Ring" value={maleName} onChange={(e) => setMaleName(e.target.value)} style={s.input} />
+                  <input type="text" placeholder="Female (Mother) Name / Ring" value={femaleName} onChange={(e) => setFemaleName(e.target.value)} style={s.input} />
+                </div>
+                {relationAlert && (
+                  <div style={{ padding: "8px 12px", borderRadius: 8, fontSize: 13, fontWeight: 700, background: relationAlert.startsWith("SAFE") ? "#ecfdf5" : "#fef3c7", color: relationAlert.startsWith("SAFE") ? "#065f46" : "#b45309" }}>
+                    {relationAlert}
+                  </div>
+                )}
+                <input type="datetime-local" value={pairingDate} onChange={(e) => setPairingDate(e.target.value)} style={s.input} />
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <input type="text" placeholder="Baby Name / Ring (Optional)" value={babyInput} onChange={(e) => setBabyInput(e.target.value)} style={{ ...s.input, flex: 2 }} />
+                  <input type="date" value={babyDate} onChange={(e) => setBabyDate(e.target.value)} style={{ ...s.input, flex: 1 }} />
+                  <button type="button" onClick={handleAddBaby} style={s.darkBtn}>+ Add Baby</button>
+                </div>
+                {babyList.length > 0 && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {babyList.map((b, i) => (
+                      <span key={i} style={s.chip}>
+                        {b.name} ({b.comeDate || "No date"})
+                        <button type="button" onClick={() => setBabyList(babyList.filter((_, idx) => idx !== i))} style={s.chipX}>x</button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <button type="submit" style={s.greenBtn}>Save Breeding Pair</button>
+              </form>
+            </section>
+
+            {viewMode === "roster" ? (
+              <BirdsRoster userId={user.uid} loftBirds={loftBirds} savedPairs={savedPairs} />
+            ) : (
+              <RecordsList viewMode={viewMode} savedPairs={savedPairs} moultingBabies={moultingBabies} adultPigeons={adultPigeons} onDelete={handleDelete} />
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
