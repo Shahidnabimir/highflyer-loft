@@ -1,0 +1,95 @@
+import React, { useState, useMemo } from "react";
+import { getFirestore, doc, updateDoc } from "firebase/firestore";
+import { s } from "./styles.js";
+import PigeonLogo from "./PigeonLogo.jsx";
+
+const YOUR_UPI_ID = "shahidsoob5780@okhdfcbank"; // Put your GPay / PhonePe / Paytm UPI ID here
+const YOUR_NAME = "Shahid Mir";       // Name displayed inside user's UPI app
+const PLAN_AMOUNT = 100;
+const PLAN_DAYS = 365;
+
+export default function SubscriptionGate({ user, userProfile, onLogout }) {
+  const db = getFirestore();
+  const [utr, setUtr] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const isPending = userProfile?.paymentStatus === "pending";
+
+  // Auto-generated payment reference ID for every payment
+  const autoRef = useMemo(() => "HFLP" + Math.floor(100000 + Math.random() * 900000), []);
+  const upiLink = `upi://pay?pa=${encodeURIComponent(YOUR_UPI_ID)}&pn=${encodeURIComponent(YOUR_NAME)}&am=${PLAN_AMOUNT}&cu=INR&tn=${encodeURIComponent(autoRef + " 365 Days")}`;
+
+  const handleSubmitUtr = async (e) => {
+    e.preventDefault();
+    if (utr.trim().length < 6) return alert("Please enter a valid 12-digit UPI UTR / Transaction ID.");
+    setSubmitting(true);
+    try {
+      await updateDoc(doc(db, "users", user.uid), {
+        paymentStatus: "pending",
+        lastUtr: utr.trim(),
+        paymentRef: autoRef,
+        paymentSubmittedAt: new Date().toISOString()
+      });
+      alert("Payment submitted! Your 365-day plan will unlock once verified.");
+    } catch (err) {
+      alert(err.message);
+    }
+    setSubmitting(false);
+  };
+
+  return (
+    <div style={s.authBg}>
+      <div style={s.authCard}>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", marginBottom: 14 }}>
+          <PigeonLogo size={72} />
+          <span style={{ ...s.badge, marginTop: 10 }}>365-DAY MEMBERSHIP</span>
+          <h2 style={{ margin: "8px 0 4px", color: "#0f172a" }}>₹{PLAN_AMOUNT} / {PLAN_DAYS} Days</h2>
+          <p style={{ margin: 0, fontSize: 12, color: "#64748b" }}>
+            Pay to <strong>{YOUR_NAME}</strong> • Ref: <strong>{autoRef}</strong>
+          </p>
+        </div>
+
+        {isPending ? (
+          <div style={{ padding: 14, borderRadius: 10, background: "#fef3c7", border: "1px solid #f59e0b", textAlign: "center", marginBottom: 14 }}>
+            <strong style={{ color: "#b45309", display: "block", marginBottom: 4 }}>Payment Verification Pending</strong>
+            <span style={{ fontSize: 12, color: "#78350f" }}>
+              UTR: <strong>{userProfile.lastUtr}</strong> submitted for <strong>{user.email}</strong>. Your 365-day access will unlock shortly.
+            </span>
+          </div>
+        ) : (
+          <div style={{ display: "grid", gap: 10, marginBottom: 14 }}>
+            <a
+              href={upiLink}
+              style={{ ...s.greenBtn, textAlign: "center", textDecoration: "none", display: "block", padding: 12 }}
+            >
+              Pay ₹{PLAN_AMOUNT} via Any UPI App
+            </a>
+
+            <div style={{ padding: 10, borderRadius: 8, background: "#f8fafc", border: "1px solid #cbd5e1", textAlign: "center", fontSize: 12 }}>
+              UPI ID: <strong style={{ color: "#064e3b", userSelect: "all" }}>{YOUR_UPI_ID}</strong>
+            </div>
+
+            <form onSubmit={handleSubmitUtr} style={s.col}>
+              <label style={s.label}>Enter 12-Digit UPI UTR / Transaction ID after payment</label>
+              <input
+                type="text"
+                placeholder="e.g. 432198765432"
+                value={utr}
+                onChange={(e) => setUtr(e.target.value)}
+                required
+                style={s.input}
+              />
+              <button type="submit" disabled={submitting} style={s.darkBtn}>
+                {submitting ? "Submitting..." : "Submit Payment & Unlock 365 Days"}
+              </button>
+            </form>
+          </div>
+        )}
+
+        <button type="button" onClick={onLogout} style={{ ...s.linkBtn, width: "100%", textAlign: "center", fontSize: 12 }}>
+          Logout ({user.email})
+        </button>
+      </div>
+    </div>
+  );
+}
