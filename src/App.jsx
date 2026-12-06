@@ -41,6 +41,28 @@ export default function App() {
   const [viewMode, setViewMode] = useState("roster");
   const [mainTab, setMainTab] = useState("breeding");
 
+  const APP_VERSION = "1.0";
+  const [updateAvailable, setUpdateAvailable] = useState(false);
+
+  useEffect(() => {
+    fetch("/version.json?t=" + Date.now())
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.version && data.version !== APP_VERSION) {
+          setUpdateAvailable(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleAppUpdate = async () => {
+    if ("caches" in window) {
+      const names = await caches.keys();
+      await Promise.all(names.map((n) => caches.delete(n)));
+    }
+    window.location.reload(true);
+  };
+
   useEffect(() => {
     return onAuthStateChanged(auth, async (u) => {
       setUser(u);
@@ -121,6 +143,15 @@ export default function App() {
 
   return (
     <div style={s.pageBg}>
+      {updateAvailable && (
+        <div style={{ background: "#f59e0b", color: "#fff", padding: "10px 16px", textAlign: "center", fontWeight: 700, fontSize: 14, display: "flex", justifyContent: "center", alignItems: "center", gap: 12 }}>
+          <span>New App Version Available!</span>
+          <button type="button" onClick={handleAppUpdate} style={{ background: "#064e3b", color: "#fff", border: "none", padding: "6px 14px", borderRadius: 6, fontWeight: 700, cursor: "pointer" }}>
+            Update Now
+          </button>
+        </div>
+      )}
+
       <header style={s.navbar}>
         <div style={s.navInner}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
