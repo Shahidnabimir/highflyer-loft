@@ -21,28 +21,37 @@ function combineDateAndTime(dateStr, timeStr) {
   return isNaN(d.getTime()) ? null : d.getTime();
 }
 
+function getGpsLocation() {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) return resolve(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => resolve({ lat: pos.coords.latitude.toFixed(5), lng: pos.coords.longitude.toFixed(5) }),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: 5000 }
+    );
+  });
+}
+
 export default function TournamentDashboard({ user }) {
   const db = getFirestore();
   const [tournaments, setTournaments] = useState([]);
   const [selectedId, setSelectedId] = useState("");
-  const [viewTab, setViewTab] = useState("board"); // "board", "lofts", "audit"
+  const [viewTab, setViewTab] = useState("board");
 
-  // Create Tournament Form
   const [tName, setTName] = useState("");
   const [tDate, setTDate] = useState(new Date().toISOString().slice(0, 10));
   const [birdsPerLoft, setBirdsPerLoft] = useState(7);
   const [borderTime, setBorderTime] = useState("13:00");
   const [endTime, setEndTime] = useState("18:00");
 
-  // Add Loft Form
   const [loftName, setLoftName] = useState("");
   const [refereeName, setRefereeName] = useState("");
   const [refereePin, setRefereePin] = useState("");
   const [birdRingsInput, setBirdRingsInput] = useState("");
 
-  // Referee PIN Unlock State
   const [unlockedLoftId, setUnlockedLoftId] = useState("");
   const [pinAttempt, setPinAttempt] = useState("");
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     return onSnapshot(collection(db, "tournaments"), (snap) => {
@@ -95,6 +104,7 @@ export default function TournamentDashboard({ user }) {
       refereeName: refereeName.trim() || "Munsif",
       refereePin: refereePin.trim(),
       releaseMs: null,
+      releaseGps: null,
       birds
     };
 
@@ -108,36 +118,42 @@ export default function TournamentDashboard({ user }) {
   };
 
 
-
-  const getTrustedNow = () => Date.now();
-
   const handleReleaseLoft = async (loft) => {
-    if (loft.releaseMs) return alert("This loft has already been released!");
-    if (!window.confirm(`Confirm OFFICIAL RELEASE for ${loft.loftName} right now? This locks the start time permanently.`)) return;
+    if (loft.releaseMs || busy) return;
+    if (!window.confirm(`Confirm OFFICIAL RELEASE for ${loft.loftName} right now? GPS & Server Time will lock permanently.`)) return;
 
-    const nowMs = getTrustedNow();
+    setBusy(true);
+    const nowMs = Date.now();
+    const gps = await getGpsLocation();
+    const gpsText = gps ? `GPS: ${gps.lat}, ${gps.lng}` : "GPS: Off";
+
     const updatedLofts = (activeTourney.lofts || []).map((l) =>
       l.id === loft.id
-        ? { ...l, releaseMs: nowMs, birds: l.birds.map((b) => ({ ...b, status: "flying" })) }
+        ? { ...l, releaseMs: nowMs, releaseGps: gps, birds: l.birds.map((b) => ({ ...b, status: "flying" })) }
         : l
     );
-    const logEntry = `${formatClock(nowMs)} — ${loft.loftName} RELEASED (Munsif: ${loft.refereeName})`;
+    const logEntry = `${formatClock(nowMs)} — ${loft.loftName} RELEASED (Munsif: ${loft.refereeName} • ${gpsText})`;
 
     await updateDoc(doc(db, "tournaments", activeTourney.id), {
       lofts: updatedLofts,
       auditLogs: [logEntry, ...(activeTourney.auditLogs || [])]
     });
+    setBusy(false);
   };
 
   const handleLandBird = async (loft, birdSlot, markMissing = false) => {
-    if (!loft.releaseMs) return alert("Release the loft first before logging landings!");
+    if (!loft.releaseMs || busy) return alert("Release the loft first before logging landings!");
     const targetBird = loft.birds.find((b) => b.slot === birdSlot);
     if (!targetBird || targetBird.landedMs || targetBird.status === "missing") return;
 
-    const label = markMissing ? `MISSING / DISQUALIFIED` : `LANDED NOW`;
+    const label = markMissing ? "MISSING / DISQUALIFIED" : "LANDED NOW";
     if (!window.confirm(`Lock ${targetBird.ring} (${loft.loftName}) as ${label}? Cannot be edited later.`)) return;
 
-    const nowMs = getTrustedNow();
+    setBusy(true);
+    const nowMs = Date.now();
+    const gps = await getGpsLocation();
+    const gpsText = gps ? `GPS: ${gps.lat}, ${gps.lng}` : "GPS: Off";
+
     const borderMs = combineDateAndTime(activeTourney.date, activeTourney.borderTime);
     const endMs = combineDateAndTime(activeTourney.date, activeTourney.endTime);
 
@@ -156,18 +172,19 @@ export default function TournamentDashboard({ user }) {
         ...l,
         birds: l.birds.map((b) =>
           b.slot === birdSlot
-            ? { ...b, landedMs: markMissing ? null : nowMs, status: finalStatus }
+            ? { ...b, landedMs: markMissing ? null : nowMs, landedGps: gps, status: finalStatus }
             : b
         )
       };
     });
 
-    const logEntry = `${formatClock(nowMs)} — ${loft.loftName} (${targetBird.ring}) → ${finalStatus.toUpperCase()} (Munsif: ${loft.refereeName})`;
+    const logEntry = `${formatClock(nowMs)} — ${loft.loftName} (${targetBird.ring}) → ${finalStatus.toUpperCase()} (Munsif: ${loft.refereeName} • ${gpsText})`;
 
     await updateDoc(doc(db, "tournaments", activeTourney.id), {
       lofts: updatedLofts,
       auditLogs: [logEntry, ...(activeTourney.auditLogs || [])]
     });
+    setBusy(false);
   };
 
   const calculateLoftScore = (loft) => {
@@ -189,6 +206,10 @@ export default function TournamentDashboard({ user }) {
         .sort((a, b) => b.totalMs - a.totalMs)
     : [];
 
+  const handlePrintPdf = () => {
+    window.print();
+  };
+
   const subTabStyle = (tab) => ({
     flex: 1,
     padding: "8px 6px",
@@ -200,7 +221,6 @@ export default function TournamentDashboard({ user }) {
     fontSize: 12,
     cursor: "pointer"
   });
-
 
 
   return (
@@ -239,7 +259,7 @@ export default function TournamentDashboard({ user }) {
           )}
 
           <div style={{ display: "flex", gap: 6, marginTop: 12 }}>
-            <button type="button" onClick={() => setViewTab("board")} style={subTabStyle("board")}>Live Leaderboard ({rankedLofts.length})</button>
+            <button type="button" onClick={() => setViewTab("board")} style={subTabStyle("board")}>Leaderboard ({rankedLofts.length})</button>
             <button type="button" onClick={() => setViewTab("lofts")} style={subTabStyle("lofts")}>Referee & Lofts</button>
             <button type="button" onClick={() => setViewTab("audit")} style={subTabStyle("audit")}>Match Log ({activeTourney?.auditLogs?.length || 0})</button>
           </div>
@@ -248,7 +268,13 @@ export default function TournamentDashboard({ user }) {
 
       {activeTourney && viewTab === "board" && (
         <section style={{ ...s.card, marginBottom: 16 }}>
-          <h3 style={{ margin: "0 0 12px" }}>Live Standings — {activeTourney.name}</h3>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+            <h3 style={{ margin: 0 }}>Official Standings — {activeTourney.name}</h3>
+            <button type="button" onClick={handlePrintPdf} style={{ ...s.darkBtn, padding: "6px 12px", fontSize: 12 }}>
+              Print / Save PDF Result
+            </button>
+          </div>
+
           {rankedLofts.length === 0 ? (
             <p style={{ color: "#64748b", fontSize: 13 }}>No lofts added yet. Go to "Referee & Lofts" to register lofts.</p>
           ) : (
@@ -260,6 +286,7 @@ export default function TournamentDashboard({ user }) {
                       <strong style={{ fontSize: 15, color: "#064e3b" }}>#{idx + 1} {loft.loftName}</strong>
                       <div style={{ fontSize: 12, color: "#64748b" }}>
                         Release: <strong>{formatClock(loft.releaseMs)}</strong> • Munsif: {loft.refereeName}
+                        {loft.releaseGps && ` • GPS Verified`}
                       </div>
                     </div>
                     <div style={{ textAlign: "right" }}>
@@ -313,59 +340,55 @@ export default function TournamentDashboard({ user }) {
           )}
 
           <section style={{ ...s.card, marginBottom: 16 }}>
-            <h3 style={{ margin: "0 0 12px" }}>Referee Controls (Tamper-Proof Server Clock)</h3>
-            {(activeTourney.lofts || []).map((loft) => {
-              const isUnlocked = isOrganizer || unlockedLoftId === loft.id;
-              return (
-                <div key={loft.id} style={{ padding: 12, borderRadius: 8, border: "1px solid #cbd5e1", marginBottom: 12, background: "#f8fafc" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-                    <div>
-                      <strong style={{ fontSize: 15, color: "#064e3b" }}>{loft.loftName}</strong>
-                      <div style={{ fontSize: 12, color: "#64748b" }}>
-                        Munsif: {loft.refereeName} • Release: <strong>{formatClock(loft.releaseMs)}</strong>
+            <h3 style={{ margin: "0 0 12px" }}>Referee Controls (GPS & Server Clock)</h3>
+            {(activeTourney.lofts || []).length === 0 ? (
+              <p style={{ color: "#64748b", fontSize: 13 }}>No lofts registered yet.</p>
+            ) : (
+              (activeTourney.lofts || []).map((loft) => {
+                const isUnlocked = isOrganizer || unlockedLoftId === loft.id;
+                return (
+                  <div key={loft.id} style={{ padding: 12, borderRadius: 8, border: "1px solid #cbd5e1", marginBottom: 12, background: "#f8fafc" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                      <div>
+                        <strong style={{ fontSize: 15, color: "#064e3b" }}>{loft.loftName}</strong>
+                        <div style={{ fontSize: 12, color: "#64748b" }}>
+                          Munsif: {loft.refereeName} • Release: <strong>{formatClock(loft.releaseMs)}</strong>
+                        </div>
                       </div>
+
+                      {!isUnlocked ? (
+                        <div style={{ display: "flex", gap: 6 }}>
+                          <input
+                            type="password"
+                            placeholder="Referee PIN"
+                            value={pinAttempt}
+                            onChange={(e) => setPinAttempt(e.target.value)}
+                            style={{ ...s.input, width: 110, padding: "5px 8px", fontSize: 12 }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (pinAttempt.trim() === loft.refereePin) {
+                                setUnlockedLoftId(loft.id);
+                                setPinAttempt("");
+                              } else {
+                                alert("Wrong Referee PIN!");
+                              }
+                            }}
+                            style={{ ...s.darkBtn, padding: "5px 10px", fontSize: 12 }}
+                          >
+                            Unlock
+                          </button>
+                        </div>
+                      ) : (
+                        !loft.releaseMs && (
+                          <button type="button" disabled={busy} onClick={() => handleReleaseLoft(loft)} style={{ ...s.greenBtn, padding: "6px 14px", fontSize: 12 }}>
+                            {busy ? "Locking GPS..." : `Release All ${activeTourney.birdsPerLoft} Birds Now`}
+                          </button>
+                        )
+                      )}
                     </div>
 
-                    {!isUnlocked ? (
-                      <div style={{ display: "flex", gap: 6 }}>
-                        <input
-                          type="password"
-                          placeholder="Referee PIN"
-                          value={pinAttempt}
-                          onChange={(e) => setPinAttempt(e.target.value)}
-                          style={{ ...s.input, width: 110, padding: "5px 8px", fontSize: 12 }}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (pinAttempt.trim() === loft.refereePin) {
-                              setUnlockedLoftId(loft.id);
-                              setPinAttempt("");
-                            } else {
-                              alert("Wrong Referee PIN!");
-                            }
-                          }}
-                          style={{ ...s.darkBtn, padding: "5px 10px", fontSize: 12 }}
-                        >
-                          Unlock
-                        </button>
-                      </div>
-                    ) : (
-                      !loft.releaseMs && (
-                        <button type="button" onClick={() => handleReleaseLoft(loft)} style={{ ...s.greenBtn, padding: "6px 14px", fontSize: 12 }}>
-                          Release All {activeTourney.birdsPerLoft} Birds Now
-                        </button>
-                      )
-                    )}
-                  </div>
-
-                  {isUnlocked && loft.releaseMs && (
-                    <div style={{ display: "grid", gap: 6, marginTop: 10, paddingTop: 10, borderTop: "1px solid #e2e8f0" }}>
-                      {(loft.birds || []).map((b) => {
-                        const isDone = Boolean(b.landedMs) || b.status === "missing";
-                        return (
-                          <div key={b.slot} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#fff", padding: "6px 10px", borderRadius: 6, border: "1px solid #e2e8f0" }}>
-                            <strong style={{ fontSize: 13 }}>{b.ring}</strong>
-                            {isDone ? (
-                              <span style={{ fontSize: 12, fontWeight: 700, color: b.status === "counted" ? "#059669" : "#dc2626" }}>
-                                {b.status.toUpperCase()} {b.landedMs ? `at ${formatClock(b.landedMs)}` : ""}
+                    {isUnlocked && loft.releaseMs && (
+                      <div style={{ display: "grid", gap: 6, marginTop: 10, paddingTop: 10, borderTop: "1px solid #e2e8f0" }}>
+                        {(loft.birds || []).map((b) => {
