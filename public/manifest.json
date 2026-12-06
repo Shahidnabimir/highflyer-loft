@@ -2,7 +2,7 @@
   "id": "/",
   "name": "High-Flyer Loft Pro",
   "short_name": "High-Flyer",
-  "description": "High-flyer pigeon breeding, pedigree, 500+ flight logs, and 60-loft live tournament manager.",
+  "description": "High-flyer pigeon breeding, pedigree tracker, 500+ flight logs, and 60-loft live tournament manager.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -23,4 +23,4 @@
       "purpose": "any maskable"
     }
   ]
-
+}
