@@ -143,7 +143,7 @@ export default function TournamentControls({
                   </div>
                 )}
 
-                {isUnlocked && loft.releaseMs && (
+              {isUnlocked && loft.releaseMs && (
                   <div style={{ display: "grid", gap: 6, marginTop: 10, paddingTop: 10, borderTop: "1px solid #e2e8f0" }}>
                     {(loft.birds || []).map((b) => {
                       const isDone = Boolean(b.landedMs) || b.status === "missing";
@@ -155,5 +155,23 @@ export default function TournamentControls({
                               {b.status.toUpperCase()} {b.landedMs ? `at ${formatClock(b.landedMs)}` : ""} {b.gpsMismatch ? "(GPS MISMATCH)" : ""}
                             </span>
                           ) : (
+                            <div style={{ display: "flex", gap: 6 }}>
+                              <button type="button" disabled={busy} onClick={() => onLandBird(loft, b.slot, false)} style={{ ...s.greenBtn, padding: "4px 10px", fontSize: 11 }}>Landed Now</button>
+                              <button type="button" disabled={busy} onClick={() => onLandBird(loft, b.slot, true)} style={{ ...s.logoutBtn, color: "#dc2626", borderColor: "#fecaca", padding: "4px 8px", fontSize: 11 }}>Missing</button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </section>
+    </div>
+  );
+}
                             <div style={{ display: "flex", gap: 6 }}>
                               <button type="button" disabled={busy} onClick={() => onLandBird(loft, b.slot, false)} style={{ ...s.greenBtn, padding: "4px 10px", fontSize: 11 }}>Landed Now</button>
