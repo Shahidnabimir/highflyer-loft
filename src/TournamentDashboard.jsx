@@ -33,8 +33,7 @@ function getGpsLocation() {
 }
 
 function isTournamentLive(t) {
-  if (!t) return false;
-  if (t.status === "completed") return false;
+  if (!t || t.status === "completed") return false;
   const todayStr = new Date().toISOString().slice(0, 10);
   const endMs = combineDateAndTime(t.date, t.endTime);
   if (endMs && Date.now() > endMs + 2 * 60 * 60 * 1000) return false;
@@ -70,8 +69,7 @@ export default function TournamentDashboard({ user }) {
 
   useEffect(() => {
     return onSnapshot(collection(db, "tournaments"), (snap) => {
-      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      setTournaments(list);
+      setTournaments(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     });
   }, [db]);
 
@@ -132,7 +130,6 @@ export default function TournamentDashboard({ user }) {
       landedMs: null,
       status: "waiting"
     }));
-
     const newLoft = {
       id: "loft_" + Date.now(),
       loftName: loftName.trim(),
@@ -142,7 +139,6 @@ export default function TournamentDashboard({ user }) {
       releaseGps: null,
       birds
     };
-
     await updateDoc(doc(db, "tournaments", activeTourney.id), {
       lofts: [...(activeTourney.lofts || []), newLoft]
     });
@@ -155,19 +151,14 @@ export default function TournamentDashboard({ user }) {
   const handleReleaseLoft = async (loft) => {
     if (loft.releaseMs || busy) return;
     if (!window.confirm(`Confirm OFFICIAL RELEASE for ${loft.loftName} right now? GPS & Server Time will lock permanently.`)) return;
-
     setBusy(true);
     const nowMs = Date.now();
     const gps = await getGpsLocation();
     const gpsText = gps ? `GPS: ${gps.lat}, ${gps.lng}` : "GPS: Off";
-
     const updatedLofts = (activeTourney.lofts || []).map((l) =>
-      l.id === loft.id
-        ? { ...l, releaseMs: nowMs, releaseGps: gps, birds: l.birds.map((b) => ({ ...b, status: "flying" })) }
-        : l
+      l.id === loft.id ? { ...l, releaseMs: nowMs, releaseGps: gps, birds: l.birds.map((b) => ({ ...b, status: "flying" })) } : l
     );
     const logEntry = `${formatClock(nowMs)} — ${loft.loftName} RELEASED (Munsif: ${loft.refereeName} • ${gpsText})`;
-
     await updateDoc(doc(db, "tournaments", activeTourney.id), {
       lofts: updatedLofts,
       auditLogs: [logEntry, ...(activeTourney.auditLogs || [])]
@@ -179,41 +170,30 @@ export default function TournamentDashboard({ user }) {
     if (!loft.releaseMs || busy) return alert("Release the loft first before logging landings!");
     const targetBird = loft.birds.find((b) => b.slot === birdSlot);
     if (!targetBird || targetBird.landedMs || targetBird.status === "missing") return;
-
     const label = markMissing ? "MISSING / DISQUALIFIED" : "LANDED NOW";
     if (!window.confirm(`Lock ${targetBird.ring} (${loft.loftName}) as ${label}? Cannot be edited later.`)) return;
-
     setBusy(true);
     const nowMs = Date.now();
     const gps = await getGpsLocation();
     const gpsText = gps ? `GPS: ${gps.lat}, ${gps.lng}` : "GPS: Off";
-
     const borderMs = combineDateAndTime(activeTourney.date, activeTourney.borderTime);
     const endMs = combineDateAndTime(activeTourney.date, activeTourney.endTime);
-
     let finalStatus = "counted";
-    if (markMissing) {
-      finalStatus = "missing";
-    } else if (borderMs && nowMs < borderMs) {
-      finalStatus = "early";
-    } else if (endMs && nowMs > endMs) {
-      finalStatus = "late";
-    }
+    if (markMissing) finalStatus = "missing";
+    else if (borderMs && nowMs < borderMs) finalStatus = "early";
+    else if (endMs && nowMs > endMs) finalStatus = "late";
 
-    const updatedLofts = (activeTourney.lofts || []).map((l) => {
-      if (l.id !== loft.id) return l;
-      return {
-        ...l,
-        birds: l.birds.map((b) =>
-          b.slot === birdSlot
-            ? { ...b, landedMs: markMissing ? null : nowMs, landedGps: gps, status: finalStatus }
-            : b
-        )
-      };
-    });
-
+    const updatedLofts = (activeTourney.lofts || []).map((l) =>
+      l.id !== loft.id
+        ? l
+        : {
+            ...l,
+            birds: l.birds.map((b) =>
+              b.slot === birdSlot ? { ...b, landedMs: markMissing ? null : nowMs, landedGps: gps, status: finalStatus } : b
+            )
+          }
+    );
     const logEntry = `${formatClock(nowMs)} — ${loft.loftName} (${targetBird.ring}) → ${finalStatus.toUpperCase()} (Munsif: ${loft.refereeName} • ${gpsText})`;
-
     await updateDoc(doc(db, "tournaments", activeTourney.id), {
       lofts: updatedLofts,
       auditLogs: [logEntry, ...(activeTourney.auditLogs || [])]
@@ -237,13 +217,10 @@ export default function TournamentDashboard({ user }) {
   };
 
   const rankedLofts = activeTourney
-    ? [...(activeTourney.lofts || [])]
-        .map((l) => ({ ...l, ...calculateLoftScore(l) }))
-        .sort((a, b) => b.totalMs - a.totalMs)
+    ? [...(activeTourney.lofts || [])].map((l) => ({ ...l, ...calculateLoftScore(l) })).sort((a, b) => b.totalMs - a.totalMs)
     : [];
 
   const topThreeLofts = rankedLofts.slice(0, 3);
-
   const subTabStyle = (tab) => ({
     flex: 1,
     padding: "8px 6px",
@@ -255,17 +232,12 @@ export default function TournamentDashboard({ user }) {
     fontSize: 12,
     cursor: "pointer"
   });
-
-  const birdSlots = activeTourney
-    ? Array.from({ length: activeTourney.birdsPerLoft || 9 }, (_, i) => i + 1)
-    : [];
-
+  const birdSlots = activeTourney ? Array.from({ length: activeTourney.birdsPerLoft || 9 }, (_, i) => i + 1) : [];
   const selectedLoftDetail = rankedLofts.find((l) => l.id === expandedLoftId) || null;
 
 
   return (
     <div>
-      {/* HEADER: LIVE TOURNAMENT + ORGANISE OPTION BOX + YEAR SLICER */}
       <section style={{ ...s.card, marginBottom: 14, borderColor: "#059669" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
           <div>
@@ -279,18 +251,12 @@ export default function TournamentDashboard({ user }) {
           <button
             type="button"
             onClick={() => setShowOrganiseBox((prev) => !prev)}
-            style={{
-              ...s.greenBtn,
-              padding: "8px 14px",
-              fontSize: 12,
-              background: showOrganiseBox ? "#0f172a" : "#059669"
-            }}
+            style={{ ...s.greenBtn, padding: "8px 14px", fontSize: 12, background: showOrganiseBox ? "#0f172a" : "#059669" }}
           >
             {showOrganiseBox ? "Close Form" : "+ Organise New Tournament"}
           </button>
         </div>
 
-        {/* YEAR SLICER */}
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: 12, paddingTop: 10, borderTop: "1px solid #e2e8f0" }}>
           <span style={{ fontSize: 12, fontWeight: 700, color: "#475569", marginRight: 4 }}>Year:</span>
           {availableYears.map((yr) => {
@@ -322,20 +288,11 @@ export default function TournamentDashboard({ user }) {
           })}
         </div>
 
-        {/* ORGANISE NEW TOURNAMENT OPTION BOX (COLLAPSIBLE) */}
         {showOrganiseBox && (
           <div style={{ marginTop: 12, padding: 12, background: "#f0fdf4", border: "1px solid #86efac", borderRadius: 10 }}>
             <h3 style={{ margin: "0 0 10px", fontSize: 15, color: "#064e3b" }}>Organise New Flying Tournament</h3>
             <form onSubmit={handleCreateTourney} style={s.col}>
-              <input
-                type="text"
-                placeholder="Tournament Name (e.g. Tral High-Flyer Cup 2026)"
-                value={tName}
-                onChange={(e) => setTName(e.target.value)}
-                required
-                style={s.input}
-              />
-
+              <input type="text" placeholder="Tournament Name (e.g. Tral High-Flyer Cup 2026)" value={tName} onChange={(e) => setTName(e.target.value)} required style={s.input} />
               <div style={s.row}>
                 <div style={{ flex: 1 }}>
                   <label style={s.label}>Match Date</label>
@@ -346,7 +303,6 @@ export default function TournamentDashboard({ user }) {
                   <input type="number" min="1" max="50" value={birdsPerLoft} onChange={(e) => setBirdsPerLoft(e.target.value)} required style={s.input} />
                 </div>
               </div>
-
               <div style={s.row}>
                 <div style={{ flex: 1 }}>
                   <label style={s.label}>Border Time (Min Cutoff)</label>
@@ -357,13 +313,11 @@ export default function TournamentDashboard({ user }) {
                   <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} required style={s.input} />
                 </div>
               </div>
-
               <button type="submit" style={s.greenBtn}>Launch Live Tournament</button>
             </form>
           </div>
         )}
 
-        {/* TAP-TO-SELECT LIVE TOURNAMENT CARDS */}
         {visibleTournaments.length === 0 ? (
           <p style={{ color: "#64748b", fontSize: 13, marginTop: 12, marginBottom: 0 }}>
             No live tournaments underway for <strong>{selectedYear}</strong>.
@@ -391,9 +345,7 @@ export default function TournamentDashboard({ user }) {
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 4 }}>
                     <strong style={{ fontSize: 13, color: "#064e3b" }}>{t.name}</strong>
-                    <span style={{ fontSize: 10, fontWeight: 800, padding: "2px 6px", borderRadius: 4, background: "#dcfce7", color: "#166534" }}>
-                      LIVE
-                    </span>
+                    <span style={{ fontSize: 10, fontWeight: 800, padding: "2px 6px", borderRadius: 4, background: "#dcfce7", color: "#166534" }}>LIVE</span>
                   </div>
                   <div style={{ fontSize: 11, color: "#475569", marginTop: 4 }}>
                     {t.date} • {(t.lofts || []).length} Lofts • {t.birdsPerLoft} Birds
@@ -405,8 +357,8 @@ export default function TournamentDashboard({ user }) {
         )}
       </section>
 
-      {/* ACTIVE TOURNAMENT DETAILS & LIVE TOP 3 PODIUM */}
-      {activeTourney && (
+
+            {activeTourney && (
         <section style={{ ...s.card, marginBottom: 14 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
             <div>
@@ -415,7 +367,6 @@ export default function TournamentDashboard({ user }) {
                 <strong>Participating Birds:</strong> {activeTourney.birdsPerLoft} • <strong>Border:</strong> {activeTourney.borderTime} • <strong>End:</strong> {activeTourney.endTime}
               </div>
             </div>
-
             {isOrganizer && (
               <button
                 type="button"
@@ -429,7 +380,6 @@ export default function TournamentDashboard({ user }) {
             )}
           </div>
 
-          {/* AUTO-UPDATING TOP 3 POSITION HOLDERS BANNER */}
           <div style={{ marginTop: 12, padding: 10, borderRadius: 10, background: "linear-gradient(135deg, #064e3b 0%, #047857 100%)", color: "#fff" }}>
             <div style={{ fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: 0.5, color: "#a7f3d0", marginBottom: 8 }}>
               Live Top 3 Position Holders
@@ -473,9 +423,157 @@ export default function TournamentDashboard({ user }) {
           </div>
 
           <div style={{ display: "flex", gap: 6, marginTop: 12 }}>
+            <button type="button" onClick={() => setViewTab("board")} style={subTabStyle("board")}>
+              Live Standings ({rankedLofts.length})
+            </button>
+            <button type="button" onClick={() => setViewTab("lofts")} style={subTabStyle("lofts")}>
+              {isOrganizer ? "Manage Lofts & Referee" : "Referee Login"}
+            </button>
+            <button type="button" onClick={() => setViewTab("audit")} style={subTabStyle("audit")}>
+              Match Log ({activeTourney?.auditLogs?.length || 0})
+            </button>
+          </div>
+        </section>
+      )}
 
-                  {/* REFEREE & LOFT MANAGEMENT TAB */}
-      {activeTourney && viewTab === "lofts" && (
+
+            {activeTourney && viewTab === "board" && (
+        <section style={{ ...s.card, marginBottom: 16 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
+            <div>
+              <h3 style={{ margin: 0 }}>Live Standings — {activeTourney.name}</h3>
+              <span style={{ fontSize: 11, color: "#64748b" }}>
+                Automatically ranked by highest Line Total • Tap any Loft Name to inspect bird details
+              </span>
+            </div>
+            <button type="button" onClick={() => window.print()} style={{ ...s.darkBtn, padding: "6px 12px", fontSize: 12 }}>
+              Print / Save PDF
+            </button>
+          </div>
+
+          {rankedLofts.length === 0 ? (
+            <p style={{ color: "#64748b", fontSize: 13 }}>No lofts participating yet.</p>
+          ) : (
+            <div style={{ overflowX: "auto", border: "1px solid #cbd5e1", borderRadius: 8 }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, minWidth: 720 }}>
+                <thead>
+                  <tr style={{ background: "#064e3b", color: "#fff", textAlign: "left" }}>
+                    <th style={{ padding: "8px 10px", position: "sticky", left: 0, background: "#064e3b", zIndex: 2 }}>
+                      Rank & Loft
+                    </th>
+                    {birdSlots.map((slot) => (
+                      <th key={slot} style={{ padding: "8px 10px", textAlign: "center", whiteSpace: "nowrap" }}>
+                        Pigeon {slot}
+                      </th>
+                    ))}
+                    <th style={{ padding: "8px 10px", textAlign: "center", whiteSpace: "nowrap", background: "#047857" }}>
+                      Arrived
+                    </th>
+                    <th style={{ padding: "8px 10px", textAlign: "right", whiteSpace: "nowrap", background: "#065f46" }}>
+                      Line Total
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rankedLofts.map((loft, idx) => {
+                    const isSelected = expandedLoftId === loft.id;
+                    const birdsByArrival = [...(loft.birds || [])].sort((a, b) => {
+                      if (a.landedMs && b.landedMs) return a.landedMs - b.landedMs;
+                      if (a.landedMs) return -1;
+                      if (b.landedMs) return 1;
+                      return a.slot - b.slot;
+                    });
+
+                    return (
+                      <React.Fragment key={loft.id}>
+                        <tr
+                          style={{
+                            borderBottom: "1px solid #e2e8f0",
+                            background: idx === 0 ? "#fefce8" : isSelected ? "#ecfdf5" : idx % 2 === 0 ? "#fff" : "#f8fafc"
+                          }}
+                        >
+                          <td
+                            onClick={() => setExpandedLoftId(isSelected ? "" : loft.id)}
+                            style={{
+                              padding: "8px 10px",
+                              fontWeight: 700,
+                              color: "#064e3b",
+                              cursor: "pointer",
+                              position: "sticky",
+                              left: 0,
+                              background: idx === 0 ? "#fefce8" : isSelected ? "#ecfdf5" : idx % 2 === 0 ? "#fff" : "#f8fafc",
+                              textDecoration: "underline",
+                              whiteSpace: "nowrap"
+                            }}
+                          >
+                            #{idx + 1} {loft.loftName}
+                          </td>
+
+                          {birdSlots.map((slot, colIdx) => {
+                            const b = birdsByArrival[colIdx];
+                            if (!b) return <td key={slot} style={{ padding: "8px", textAlign: "center" }}>--</td>;
+                            const flightMs = b.landedMs && loft.releaseMs ? b.landedMs - loft.releaseMs : 0;
+                            return (
+                              <td key={slot} style={{ padding: "6px 10px", textAlign: "center", whiteSpace: "nowrap" }}>
+                                {b.landedMs ? (
+                                  <>
+                                    <div style={{ fontWeight: 800, color: b.status === "counted" ? "#059669" : "#dc2626" }}>
+                                      {formatDuration(flightMs)}
+                                    </div>
+                                    <div style={{ fontSize: 10, color: "#475569" }}>
+                                      {b.ring} • {formatClock(b.landedMs)} {b.status !== "counted" ? `(${b.status.toUpperCase()})` : ""}
+                                    </div>
+                                  </>
+                                ) : (
+                                  <span style={{ color: b.status === "missing" ? "#dc2626" : "#94a3b8", fontSize: 11 }}>
+                                    {b.status === "missing" ? "MISSING" : b.status === "flying" ? "Flying..." : "--"}
+                                  </span>
+                                )}
+                              </td>
+                            );
+                          })}
+
+                          <td style={{ padding: "8px 10px", textAlign: "center", fontWeight: 700, color: "#0f172a", whiteSpace: "nowrap" }}>
+                            {loft.arrivedBirds} / {activeTourney.birdsPerLoft}
+                          </td>
+
+                          <td style={{ padding: "8px 10px", textAlign: "right", fontWeight: 800, fontSize: 13, color: "#064e3b", whiteSpace: "nowrap" }}>
+                            {formatDuration(loft.totalMs)}
+                          </td>
+                        </tr>
+
+                        {isSelected && selectedLoftDetail && (
+                          <tr style={{ background: "#f0fdf4" }}>
+                            <td colSpan={birdSlots.length + 3} style={{ padding: "10px 12px" }}>
+                              <div style={{ fontSize: 12, fontWeight: 700, color: "#064e3b", marginBottom: 6 }}>
+                                {selectedLoftDetail.loftName} — Release: {formatClock(selectedLoftDetail.releaseMs)} • Munsif: {selectedLoftDetail.refereeName}
+                              </div>
+                              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                                {(selectedLoftDetail.birds || []).map((b) => (
+                                  <div key={b.slot} style={{ background: "#fff", border: "1px solid #bbf7d0", borderRadius: 6, padding: "4px 8px", fontSize: 11 }}>
+                                    <strong>#{b.slot} {b.ring}:</strong>{" "}
+                                    {b.landedMs
+                                      ? `${formatClock(b.landedMs)} (${formatDuration(b.landedMs - selectedLoftDetail.releaseMs)}) [${b.status.toUpperCase()}]`
+                                      : b.status.toUpperCase()}
+                                  </div>
+                                ))}
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+
+
+            {activeTourney && viewTab === "lofts" && (
         <>
           {isOrganizer && (
             <section style={{ ...s.card, marginBottom: 16 }}>
@@ -578,7 +676,6 @@ export default function TournamentDashboard({ user }) {
         </>
       )}
 
-      {/* TAMPER-PROOF AUDIT LOG TAB */}
       {activeTourney && viewTab === "audit" && (
         <section style={{ ...s.card, marginBottom: 16 }}>
           <h3 style={{ margin: "0 0 10px" }}>Tamper-Proof Match Activity & GPS Log</h3>
@@ -598,7 +695,3 @@ export default function TournamentDashboard({ user }) {
     </div>
   );
 }
-
-
-
-                        
