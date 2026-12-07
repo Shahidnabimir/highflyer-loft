@@ -38,7 +38,7 @@ export default function App() {
   const [viewMode, setViewMode] = useState("roster");
   const [mainTab, setMainTab] = useState("breeding");
 
-  const APP_VERSION = "1.6";
+  const APP_VERSION = "1.7";
   const [updateAvailable, setUpdateAvailable] = useState(false);
 
   useEffect(() => {
@@ -60,19 +60,32 @@ export default function App() {
 
 
   useEffect(() => {
-    return onAuthStateChanged(auth, async (u) => {
+    let unsubProfile = null;
+    const unsubAuth = onAuthStateChanged(auth, async (u) => {
       setUser(u);
+      if (unsubProfile) unsubProfile();
       if (!u) return setUserProfile(null);
+
       const userRef = doc(db, "users", u.uid);
       const snap = await getDoc(userRef);
       if (!snap.exists()) {
-        const profile = { email: u.email || "", phone: u.phoneNumber || "", role: "user", status: "active", paymentStatus: "unpaid", createdAt: serverTimestamp() };
-        await setDoc(userRef, profile);
-        setUserProfile(profile);
-      } else {
-        setUserProfile(snap.data());
+        await setDoc(userRef, {
+          email: (u.email || "").toLowerCase(),
+          phone: u.phoneNumber || "",
+          role: "user",
+          status: "active",
+          paymentStatus: "unpaid",
+          createdAt: serverTimestamp()
+        });
       }
+      unsubProfile = onSnapshot(userRef, (docSnap) => {
+        if (docSnap.exists()) setUserProfile(docSnap.data());
+      });
     });
+    return () => {
+      unsubAuth();
+      if (unsubProfile) unsubProfile();
+    };
   }, []);
 
   useEffect(() => {
@@ -152,9 +165,14 @@ export default function App() {
   }
 
   const isAdmin = userProfile?.role === "admin";
-  const expiryMs = userProfile?.subscriptionExpiry ? new Date(userProfile.subscriptionExpiry).getTime() : 0;
+  const expiryMs = userProfile?.subscriptionExpiryMs
+    ? Number(userProfile.subscriptionExpiryMs)
+    : userProfile?.subscriptionExpiry
+    ? new Date(userProfile.subscriptionExpiry).getTime()
+    : 0;
   const daysRemaining = expiryMs > Date.now() ? Math.ceil((expiryMs - Date.now()) / (1000 * 60 * 60 * 24)) : 0;
-  const hasActivePlan = isAdmin || daysRemaining > 0;
+  const isGiftOrPaid = userProfile?.paymentStatus === "free_admin_gift" || userProfile?.paymentStatus === "paid";
+  const hasActivePlan = isAdmin || daysRemaining > 0 || (isGiftOrPaid && !expiryMs);
 
   if (!hasActivePlan) {
     return <SubscriptionGate user={user} userProfile={userProfile} onLogout={() => signOut(auth)} />;
