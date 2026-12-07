@@ -3,8 +3,8 @@ import { getFirestore, doc, updateDoc } from "firebase/firestore";
 import { s } from "./styles.js";
 import PigeonLogo from "./PigeonLogo.jsx";
 
-const YOUR_UPI_ID = "shahidsoob5780@okhdfcbank"; // Put your GPay / PhonePe / Paytm UPI ID here
-const YOUR_NAME = "Shahid Mir";       // Name displayed inside user's UPI app
+const YOUR_UPI_ID = "YOUR_UPI_ID@okicici"; // Put your GPay / PhonePe / Paytm UPI ID here
+const YOUR_NAME = "Shahid Nabi Mir";
 const PLAN_AMOUNT = 100;
 const PLAN_DAYS = 365;
 
@@ -14,8 +14,6 @@ export default function SubscriptionGate({ user, userProfile, onLogout }) {
   const [submitting, setSubmitting] = useState(false);
 
   const isPending = userProfile?.paymentStatus === "pending";
-
-  // Auto-generated payment reference ID for every payment
   const autoRef = useMemo(() => "HFLP" + Math.floor(100000 + Math.random() * 900000), []);
   const upiLink = `upi://pay?pa=${encodeURIComponent(YOUR_UPI_ID)}&pn=${encodeURIComponent(YOUR_NAME)}&am=${PLAN_AMOUNT}&cu=INR&tn=${encodeURIComponent(autoRef + " 365 Days")}`;
 
@@ -37,6 +35,14 @@ export default function SubscriptionGate({ user, userProfile, onLogout }) {
     setSubmitting(false);
   };
 
+  const handleRefreshAccess = async () => {
+    if ("caches" in window) {
+      const names = await caches.keys();
+      await Promise.all(names.map((n) => caches.delete(n)));
+    }
+    window.location.reload(true);
+  };
+
   return (
     <div style={s.authBg}>
       <div style={s.authCard}>
@@ -45,7 +51,7 @@ export default function SubscriptionGate({ user, userProfile, onLogout }) {
           <span style={{ ...s.badge, marginTop: 10 }}>365-DAY MEMBERSHIP</span>
           <h2 style={{ margin: "8px 0 4px", color: "#0f172a" }}>₹{PLAN_AMOUNT} / {PLAN_DAYS} Days</h2>
           <p style={{ margin: 0, fontSize: 12, color: "#64748b" }}>
-            Pay to <strong>{YOUR_NAME}</strong> • Ref: <strong>{autoRef}</strong>
+            Account: <strong>{user.email}</strong>
           </p>
         </div>
 
@@ -53,15 +59,12 @@ export default function SubscriptionGate({ user, userProfile, onLogout }) {
           <div style={{ padding: 14, borderRadius: 10, background: "#fef3c7", border: "1px solid #f59e0b", textAlign: "center", marginBottom: 14 }}>
             <strong style={{ color: "#b45309", display: "block", marginBottom: 4 }}>Payment Verification Pending</strong>
             <span style={{ fontSize: 12, color: "#78350f" }}>
-              UTR: <strong>{userProfile.lastUtr}</strong> submitted for <strong>{user.email}</strong>. Your 365-day access will unlock shortly.
+              UTR: <strong>{userProfile.lastUtr}</strong> submitted. Tap Refresh below once approved.
             </span>
           </div>
         ) : (
           <div style={{ display: "grid", gap: 10, marginBottom: 14 }}>
-            <a
-              href={upiLink}
-              style={{ ...s.greenBtn, textAlign: "center", textDecoration: "none", display: "block", padding: 12 }}
-            >
+            <a href={upiLink} style={{ ...s.greenBtn, textAlign: "center", textDecoration: "none", display: "block", padding: 12 }}>
               Pay ₹{PLAN_AMOUNT} via Any UPI App
             </a>
 
@@ -71,20 +74,21 @@ export default function SubscriptionGate({ user, userProfile, onLogout }) {
 
             <form onSubmit={handleSubmitUtr} style={s.col}>
               <label style={s.label}>Enter 12-Digit UPI UTR / Transaction ID after payment</label>
-              <input
-                type="text"
-                placeholder="e.g. 432198765432"
-                value={utr}
-                onChange={(e) => setUtr(e.target.value)}
-                required
-                style={s.input}
-              />
+              <input type="text" placeholder="e.g. 432198765432" value={utr} onChange={(e) => setUtr(e.target.value)} required style={s.input} />
               <button type="submit" disabled={submitting} style={s.darkBtn}>
                 {submitting ? "Submitting..." : "Submit Payment & Unlock 365 Days"}
               </button>
             </form>
           </div>
         )}
+
+        <button
+          type="button"
+          onClick={handleRefreshAccess}
+          style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #059669", background: "#ecfdf5", color: "#064e3b", fontWeight: 700, fontSize: 13, cursor: "pointer", marginBottom: 8 }}
+        >
+          Already Approved / Free Access? Tap to Refresh
+        </button>
 
         <button type="button" onClick={onLogout} style={{ ...s.linkBtn, width: "100%", textAlign: "center", fontSize: 12 }}>
           Logout ({user.email})
