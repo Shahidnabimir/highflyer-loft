@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, serverTimestamp } from "firebase/firestore";
 import { s } from "./styles.js";
 
@@ -32,10 +32,24 @@ function getGpsLocation() {
   });
 }
 
+function isTournamentLive(t) {
+  if (!t) return false;
+  if (t.status === "completed") return false;
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const endMs = combineDateAndTime(t.date, t.endTime);
+  if (endMs && Date.now() > endMs + 2 * 60 * 60 * 1000) return false;
+  if (t.date && t.date < todayStr) return false;
+  return true;
+}
+
 export default function TournamentDashboard({ user }) {
   const db = getFirestore();
+  const currentYear = String(new Date().getFullYear());
+
   const [tournaments, setTournaments] = useState([]);
+  const [selectedYear, setSelectedYear] = useState(currentYear);
   const [selectedId, setSelectedId] = useState("");
+  const [showOrganiseBox, setShowOrganiseBox] = useState(false);
   const [viewTab, setViewTab] = useState("board");
   const [expandedLoftId, setExpandedLoftId] = useState("");
 
@@ -58,12 +72,29 @@ export default function TournamentDashboard({ user }) {
     return onSnapshot(collection(db, "tournaments"), (snap) => {
       const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       setTournaments(list);
-      if (!selectedId && list.length > 0) setSelectedId(list[0].id);
     });
-  }, [db, selectedId]);
+  }, [db]);
 
-  const activeTourney = tournaments.find((t) => t.id === selectedId) || tournaments[0] || null;
+  const availableYears = useMemo(() => {
+    const years = new Set([currentYear, String(Number(currentYear) + 1)]);
+    tournaments.forEach((t) => {
+      if (t.date && t.date.length >= 4) years.add(t.date.slice(0, 4));
+    });
+    return Array.from(years).sort((a, b) => Number(b) - Number(a));
+  }, [tournaments, currentYear]);
+
+  const visibleTournaments = useMemo(() => {
+    return tournaments.filter((t) => {
+      const tYear = t.date ? t.date.slice(0, 4) : currentYear;
+      if (tYear !== selectedYear) return false;
+      const isOwner = t.organizerUid === user?.uid;
+      return isOwner || isTournamentLive(t);
+    });
+  }, [tournaments, selectedYear, user?.uid, currentYear]);
+
+  const activeTourney = visibleTournaments.find((t) => t.id === selectedId) || visibleTournaments[0] || null;
   const isOrganizer = activeTourney?.organizerUid === user?.uid;
+
 
   const handleCreateTourney = async (e) => {
     e.preventDefault();
@@ -75,14 +106,17 @@ export default function TournamentDashboard({ user }) {
       birdsPerLoft: count,
       borderTime,
       endTime,
+      status: "live",
       organizerUid: user.uid,
       organizerEmail: user.email || "",
       lofts: [],
       auditLogs: [],
       createdAt: serverTimestamp()
     });
+    setSelectedYear(tDate.slice(0, 4));
     setSelectedId(docRef.id);
     setTName("");
+    setShowOrganiseBox(false);
     setViewTab("lofts");
   };
 
@@ -117,7 +151,6 @@ export default function TournamentDashboard({ user }) {
     setRefereePin("");
     setBirdRingsInput("");
   };
-
 
   const handleReleaseLoft = async (loft) => {
     if (loft.releaseMs || busy) return;
@@ -189,16 +222,18 @@ export default function TournamentDashboard({ user }) {
   };
 
   const calculateLoftScore = (loft) => {
-    if (!loft.releaseMs) return { totalMs: 0, countedBirds: 0 };
+    if (!loft.releaseMs) return { totalMs: 0, countedBirds: 0, arrivedBirds: 0 };
     let totalMs = 0;
     let countedBirds = 0;
+    let arrivedBirds = 0;
     (loft.birds || []).forEach((b) => {
+      if (b.landedMs) arrivedBirds += 1;
       if (b.status === "counted" && b.landedMs && b.landedMs > loft.releaseMs) {
         totalMs += b.landedMs - loft.releaseMs;
         countedBirds += 1;
       }
     });
-    return { totalMs, countedBirds };
+    return { totalMs, countedBirds, arrivedBirds };
   };
 
   const rankedLofts = activeTourney
@@ -206,6 +241,8 @@ export default function TournamentDashboard({ user }) {
         .map((l) => ({ ...l, ...calculateLoftScore(l) }))
         .sort((a, b) => b.totalMs - a.totalMs)
     : [];
+
+  const topThreeLofts = rankedLofts.slice(0, 3);
 
   const subTabStyle = (tab) => ({
     flex: 1,
@@ -217,201 +254,228 @@ export default function TournamentDashboard({ user }) {
     fontWeight: 700,
     fontSize: 12,
     cursor: "pointer"
-  });  const birdSlots = activeTourney
+  });
+
+  const birdSlots = activeTourney
     ? Array.from({ length: activeTourney.birdsPerLoft || 9 }, (_, i) => i + 1)
     : [];
 
   const selectedLoftDetail = rankedLofts.find((l) => l.id === expandedLoftId) || null;
 
+
   return (
     <div>
-      {tournaments.length > 0 && (
-        <section style={{ ...s.card, marginBottom: 14, borderColor: "#059669" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <div style={{ flex: 1 }}>
-              <label style={s.label}>Select Live Tournament</label>
-              <select
-                value={activeTourney?.id || ""}
-                onChange={(e) => {
-                  setSelectedId(e.target.value);
+      {/* HEADER: LIVE TOURNAMENT + ORGANISE OPTION BOX + YEAR SLICER */}
+      <section style={{ ...s.card, marginBottom: 14, borderColor: "#059669" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#ef4444", display: "inline-block" }} />
+              <h2 style={{ margin: 0, fontSize: 18, color: "#064e3b" }}>Live Tournament</h2>
+            </div>
+            <span style={{ fontSize: 12, color: "#64748b" }}>Tap any tournament below to view live loft standings</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowOrganiseBox((prev) => !prev)}
+            style={{
+              ...s.greenBtn,
+              padding: "8px 14px",
+              fontSize: 12,
+              background: showOrganiseBox ? "#0f172a" : "#059669"
+            }}
+          >
+            {showOrganiseBox ? "Close Form" : "+ Organise New Tournament"}
+          </button>
+        </div>
+
+        {/* YEAR SLICER */}
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: 12, paddingTop: 10, borderTop: "1px solid #e2e8f0" }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: "#475569", marginRight: 4 }}>Year:</span>
+          {availableYears.map((yr) => {
+            const active = selectedYear === yr;
+            return (
+              <button
+                key={yr}
+                type="button"
+                onClick={() => {
+                  setSelectedYear(yr);
+                  setSelectedId("");
                   setUnlockedLoftId("");
                   setExpandedLoftId("");
                 }}
-                style={s.input}
+                style={{
+                  padding: "5px 12px",
+                  borderRadius: 999,
+                  border: active ? "2px solid #059669" : "1px solid #cbd5e1",
+                  background: active ? "#059669" : "#f8fafc",
+                  color: active ? "#fff" : "#0f172a",
+                  fontWeight: 700,
+                  fontSize: 12,
+                  cursor: "pointer"
+                }}
               >
-                {tournaments.map((t) => (
-                  <option key={t.id} value={t.id}>{t.name} ({t.date} • {t.birdsPerLoft} Birds)</option>
-                ))}
-              </select>
+                {yr}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* ORGANISE NEW TOURNAMENT OPTION BOX (COLLAPSIBLE) */}
+        {showOrganiseBox && (
+          <div style={{ marginTop: 12, padding: 12, background: "#f0fdf4", border: "1px solid #86efac", borderRadius: 10 }}>
+            <h3 style={{ margin: "0 0 10px", fontSize: 15, color: "#064e3b" }}>Organise New Flying Tournament</h3>
+            <form onSubmit={handleCreateTourney} style={s.col}>
+              <input
+                type="text"
+                placeholder="Tournament Name (e.g. Tral High-Flyer Cup 2026)"
+                value={tName}
+                onChange={(e) => setTName(e.target.value)}
+                required
+                style={s.input}
+              />
+
+              <div style={s.row}>
+                <div style={{ flex: 1 }}>
+                  <label style={s.label}>Match Date</label>
+                  <input type="date" value={tDate} onChange={(e) => setTDate(e.target.value)} required style={s.input} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label style={s.label}>Birds Participating (Default 9)</label>
+                  <input type="number" min="1" max="50" value={birdsPerLoft} onChange={(e) => setBirdsPerLoft(e.target.value)} required style={s.input} />
+                </div>
+              </div>
+
+              <div style={s.row}>
+                <div style={{ flex: 1 }}>
+                  <label style={s.label}>Border Time (Min Cutoff)</label>
+                  <input type="time" value={borderTime} onChange={(e) => setBorderTime(e.target.value)} required style={s.input} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label style={s.label}>End Time (Final Cutoff)</label>
+                  <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} required style={s.input} />
+                </div>
+              </div>
+
+              <button type="submit" style={s.greenBtn}>Launch Live Tournament</button>
+            </form>
+          </div>
+        )}
+
+        {/* TAP-TO-SELECT LIVE TOURNAMENT CARDS */}
+        {visibleTournaments.length === 0 ? (
+          <p style={{ color: "#64748b", fontSize: 13, marginTop: 12, marginBottom: 0 }}>
+            No live tournaments underway for <strong>{selectedYear}</strong>.
+          </p>
+        ) : (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 8, marginTop: 12 }}>
+            {visibleTournaments.map((t) => {
+              const isSelected = activeTourney?.id === t.id;
+              return (
+                <div
+                  key={t.id}
+                  onClick={() => {
+                    setSelectedId(t.id);
+                    setUnlockedLoftId("");
+                    setExpandedLoftId("");
+                    setViewTab("board");
+                  }}
+                  style={{
+                    padding: "10px 12px",
+                    borderRadius: 8,
+                    border: isSelected ? "2px solid #059669" : "1px solid #cbd5e1",
+                    background: isSelected ? "#ecfdf5" : "#fff",
+                    cursor: "pointer"
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 4 }}>
+                    <strong style={{ fontSize: 13, color: "#064e3b" }}>{t.name}</strong>
+                    <span style={{ fontSize: 10, fontWeight: 800, padding: "2px 6px", borderRadius: 4, background: "#dcfce7", color: "#166534" }}>
+                      LIVE
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 11, color: "#475569", marginTop: 4 }}>
+                    {t.date} • {(t.lofts || []).length} Lofts • {t.birdsPerLoft} Birds
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* ACTIVE TOURNAMENT DETAILS & LIVE TOP 3 PODIUM */}
+      {activeTourney && (
+        <section style={{ ...s.card, marginBottom: 14 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+            <div>
+              <h3 style={{ margin: 0, color: "#064e3b" }}>{activeTourney.name}</h3>
+              <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>
+                <strong>Participating Birds:</strong> {activeTourney.birdsPerLoft} • <strong>Border:</strong> {activeTourney.borderTime} • <strong>End:</strong> {activeTourney.endTime}
+              </div>
             </div>
+
             {isOrganizer && (
               <button
                 type="button"
                 onClick={async () => {
                   if (window.confirm("Delete this entire tournament?")) await deleteDoc(doc(db, "tournaments", activeTourney.id));
                 }}
-                style={{ ...s.logoutBtn, color: "#dc2626", borderColor: "#fecaca", marginTop: 18 }}
+                style={{ ...s.logoutBtn, color: "#dc2626", borderColor: "#fecaca" }}
               >
                 Delete
               </button>
             )}
           </div>
 
-          {activeTourney && (
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10, padding: "8px 10px", background: "#ecfdf5", borderRadius: 8, fontSize: 12, color: "#064e3b" }}>
-              <span><strong>Participating Birds:</strong> {activeTourney.birdsPerLoft}</span>
-              <span>• <strong>Border Time:</strong> {activeTourney.borderTime}</span>
-              <span>• <strong>End Time:</strong> {activeTourney.endTime}</span>
+          {/* AUTO-UPDATING TOP 3 POSITION HOLDERS BANNER */}
+          <div style={{ marginTop: 12, padding: 10, borderRadius: 10, background: "linear-gradient(135deg, #064e3b 0%, #047857 100%)", color: "#fff" }}>
+            <div style={{ fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: 0.5, color: "#a7f3d0", marginBottom: 8 }}>
+              Live Top 3 Position Holders
             </div>
-          )}
-
-          <div style={{ display: "flex", gap: 6, marginTop: 12 }}>
-            <button type="button" onClick={() => setViewTab("board")} style={subTabStyle("board")}>Live Table ({rankedLofts.length})</button>
-            <button type="button" onClick={() => setViewTab("lofts")} style={subTabStyle("lofts")}>Referee & Lofts</button>
-            <button type="button" onClick={() => setViewTab("audit")} style={subTabStyle("audit")}>Match Log ({activeTourney?.auditLogs?.length || 0})</button>
-          </div>
-        </section>
-      )}
-
-
-            {activeTourney && viewTab === "board" && (
-        <section style={{ ...s.card, marginBottom: 16 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
-            <div>
-              <h3 style={{ margin: 0 }}>Live Standings — {activeTourney.name}</h3>
-              <span style={{ fontSize: 11, color: "#64748b" }}>Tap any Loft Name to view line-by-line pigeon details</span>
-            </div>
-            <button type="button" onClick={() => window.print()} style={{ ...s.darkBtn, padding: "6px 12px", fontSize: 12 }}>
-              Print / Save PDF
-            </button>
-          </div>
-
-          {rankedLofts.length === 0 ? (
-            <p style={{ color: "#64748b", fontSize: 13 }}>No lofts added yet. Go to "Referee & Lofts" to register lofts.</p>
-          ) : (
-            <div style={{ overflowX: "auto", border: "1px solid #cbd5e1", borderRadius: 8 }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, minWidth: 650 }}>
-                <thead>
-                  <tr style={{ background: "#064e3b", color: "#fff", textAlign: "left" }}>
-                    <th style={{ padding: "8px 10px", position: "sticky", left: 0, background: "#064e3b", zIndex: 2 }}>Loft Name</th>
-                    {birdSlots.map((slot) => (
-                      <th key={slot} style={{ padding: "8px 10px", textAlign: "center", whiteSpace: "nowrap" }}>{slot}</th>
-                    ))}
-                    <th style={{ padding: "8px 10px", textAlign: "right", whiteSpace: "nowrap" }}>Total Time</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rankedLofts.map((loft, idx) => {
-                    const isSelected = expandedLoftId === loft.id;
-                    const birdsByArrival = [...(loft.birds || [])].sort((a, b) => {
-                      if (a.landedMs && b.landedMs) return a.landedMs - b.landedMs;
-                      if (a.landedMs) return -1;
-                      if (b.landedMs) return 1;
-                      return a.slot - b.slot;
-                    });
-
-                    return (
-                      <tr
-                        key={loft.id}
-                        style={{
-                          borderBottom: "1px solid #e2e8f0",
-                          background: isSelected ? "#ecfdf5" : idx % 2 === 0 ? "#fff" : "#f8fafc"
-                        }}
-                      >
-                        <td
-                          onClick={() => setExpandedLoftId(isSelected ? "" : loft.id)}
-                          style={{
-                            padding: "8px 10px",
-                            fontWeight: 700,
-                            color: "#064e3b",
-                            cursor: "pointer",
-                            position: "sticky",
-                            left: 0,
-                            background: isSelected ? "#ecfdf5" : idx % 2 === 0 ? "#fff" : "#f8fafc",
-                            textDecoration: "underline",
-                            whiteSpace: "nowrap"
-                          }}
-                        >
-                          #{idx + 1} {loft.loftName}
-                        </td>
-
-                        {birdSlots.map((slot, colIdx) => {
-                          const b = birdsByArrival[colIdx];
-                          if (!b) return <td key={slot} style={{ padding: "8px", textAlign: "center" }}>--</td>;
-                          const flightMs = b.landedMs && loft.releaseMs ? b.landedMs - loft.releaseMs : 0;
-                          return (
-                            <td key={slot} style={{ padding: "6px 10px", textAlign: "center", whiteSpace: "nowrap" }}>
-                              {b.landedMs ? (
-                                <>
-                                  <div style={{ fontWeight: 800, color: b.status === "counted" ? "#059669" : "#dc2626" }}>
-                                    {formatDuration(flightMs)}
-                                  </div>
-                                  <div style={{ fontSize: 10, color: "#475569" }}>
-                                    {b.ring} • {formatClock(b.landedMs)} {b.status !== "counted" ? `(${b.status.toUpperCase()})` : ""}
-                                  </div>
-                                </>
-                              ) : (
-                                <div style={{ fontSize: 11, color: b.status === "missing" ? "#dc2626" : "#64748b", fontWeight: 600 }}>
-                                  {b.status === "missing" ? `${b.ring} (Missing)` : b.status === "flying" ? "Flying..." : "--"}
-                                </div>
-                              )}
-                            </td>
-                          );
-                        })}
-
-                        <td style={{ padding: "8px 10px", textAlign: "right", fontWeight: 800, color: "#059669", whiteSpace: "nowrap" }}>
-                          {formatDuration(loft.totalMs)}
-                          <div style={{ fontSize: 10, color: "#64748b", fontWeight: 600 }}>
-                            {loft.countedBirds}/{activeTourney.birdsPerLoft} Counted
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {selectedLoftDetail && (
-            <div style={{ marginTop: 14, padding: 12, borderRadius: 8, border: "2px solid #059669", background: "#f0fdf4" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                <div>
-                  <strong style={{ fontSize: 15, color: "#064e3b" }}>{selectedLoftDetail.loftName} — Full Pigeon Breakdown</strong>
-                  <div style={{ fontSize: 12, color: "#475569" }}>
-                    Release Time: <strong>{formatClock(selectedLoftDetail.releaseMs)}</strong> • Munsif: {selectedLoftDetail.refereeName} • Total: <strong>{formatDuration(selectedLoftDetail.totalMs)}</strong>
-                  </div>
-                </div>
-                <button type="button" onClick={() => setExpandedLoftId("")} style={{ ...s.logoutBtn, padding: "4px 10px", fontSize: 12 }}>
-                  Close
-                </button>
-              </div>
-
-              <div style={{ display: "grid", gap: 6 }}>
-                {(selectedLoftDetail.birds || []).map((b) => {
-                  const flightMs = b.landedMs && selectedLoftDetail.releaseMs ? b.landedMs - selectedLoftDetail.releaseMs : 0;
+            {topThreeLofts.length === 0 ? (
+              <div style={{ fontSize: 12, color: "#ecfdf5" }}>Waiting for lofts and bird arrivals...</div>
+            ) : (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 8 }}>
+                {topThreeLofts.map((loft, index) => {
+                  const medals = ["1st Place", "2nd Place", "3rd Place"];
+                  const badgeBg = index === 0 ? "#fbbf24" : index === 1 ? "#e2e8f0" : "#fdba74";
                   return (
-                    <div key={b.slot} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 10px", background: "#fff", borderRadius: 6, border: "1px solid #bbf7d0", fontSize: 13 }}>
-                      <div>
-                        <strong>{b.slot}. {b.ring}</strong>
-                        <div style={{ fontSize: 11, color: "#64748b" }}>
-                          Release: {formatClock(selectedLoftDetail.releaseMs)} → Landed: {b.landedMs ? formatClock(b.landedMs) : b.status.toUpperCase()}
-                        </div>
+                    <div
+                      key={loft.id}
+                      style={{
+                        background: "rgba(255, 255, 255, 0.12)",
+                        border: index === 0 ? "1px solid #fbbf24" : "1px solid rgba(255,255,255,0.2)",
+                        borderRadius: 8,
+                        padding: "8px 10px"
+                      }}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                        <span style={{ fontSize: 10, fontWeight: 800, padding: "2px 6px", borderRadius: 4, background: badgeBg, color: "#0f172a" }}>
+                          {medals[index]}
+                        </span>
+                        <span style={{ fontSize: 11, color: "#d1fae5", fontWeight: 700 }}>
+                          {loft.arrivedBirds}/{activeTourney.birdsPerLoft} Arrived
+                        </span>
                       </div>
-                      <div style={{ textAlign: "right", fontWeight: 800, color: b.status === "counted" ? "#059669" : "#dc2626" }}>
-                        {b.status === "counted" ? formatDuration(flightMs) : b.status.toUpperCase()}
+                      <div style={{ fontWeight: 800, fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                        {loft.loftName}
+                      </div>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: "#fde68a", marginTop: 2 }}>
+                        Line Total: {formatDuration(loft.totalMs)}
                       </div>
                     </div>
                   );
                 })}
               </div>
-            </div>
-          )}
-        </section>
-      )}
+            )}
+          </div>
 
+          <div style={{ display: "flex", gap: 6, marginTop: 12 }}>
 
-            {activeTourney && viewTab === "lofts" && (
+                  {/* REFEREE & LOFT MANAGEMENT TAB */}
+      {activeTourney && viewTab === "lofts" && (
         <>
           {isOrganizer && (
             <section style={{ ...s.card, marginBottom: 16 }}>
@@ -514,6 +578,7 @@ export default function TournamentDashboard({ user }) {
         </>
       )}
 
+      {/* TAMPER-PROOF AUDIT LOG TAB */}
       {activeTourney && viewTab === "audit" && (
         <section style={{ ...s.card, marginBottom: 16 }}>
           <h3 style={{ margin: "0 0 10px" }}>Tamper-Proof Match Activity & GPS Log</h3>
@@ -530,40 +595,10 @@ export default function TournamentDashboard({ user }) {
           )}
         </section>
       )}
-
-      <section style={s.card}>
-        <h3 style={{ margin: "0 0 12px" }}>+ Create New Flying Tournament</h3>
-        <form onSubmit={handleCreateTourney} style={s.col}>
-          <input type="text" placeholder="Tournament Name (e.g. Tral High-Flyer Cup 2026)" value={tName} onChange={(e) => setTName(e.target.value)} required style={s.input} />
-
-          <div style={s.row}>
-            <div style={{ flex: 1 }}>
-              <label style={s.label}>Match Date</label>
-              <input type="date" value={tDate} onChange={(e) => setTDate(e.target.value)} required style={s.input} />
-            </div>
-            <div style={{ flex: 1 }}>
-              <label style={s.label}>Birds Participating (Default 9)</label>
-              <input type="number" min="1" max="50" value={birdsPerLoft} onChange={(e) => setBirdsPerLoft(e.target.value)} required style={s.input} />
-            </div>
-          </div>
-
-          <div style={s.row}>
-            <div style={{ flex: 1 }}>
-              <label style={s.label}>Border Time (Min Cutoff)</label>
-              <input type="time" value={borderTime} onChange={(e) => setBorderTime(e.target.value)} required style={s.input} />
-            </div>
-            <div style={{ flex: 1 }}>
-              <label style={s.label}>End Time (Final Cutoff)</label>
-              <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} required style={s.input} />
-            </div>
-          </div>
-
-          <button type="submit" style={s.greenBtn}>Create Tournament</button>
-        </form>
-      </section>
     </div>
   );
 }
 
 
 
+                        
