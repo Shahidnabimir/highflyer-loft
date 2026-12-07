@@ -3,7 +3,7 @@ import { getFirestore, doc, updateDoc, collection, onSnapshot, query, where, get
 import { getAuth, signOut } from "firebase/auth";
 import { s } from "./styles.js";
 
-export default function AdminDashboard({ user, userProfile, onLogout, appVersion = "1.6", onCheckUpdate, stats = {}, daysRemaining = 0 }) {
+export default function AdminDashboard({ user, userProfile, onLogout, appVersion = "1.7", onCheckUpdate, stats = {}, daysRemaining = 0 }) {
   const db = getFirestore();
   const [ownerName, setOwnerName] = useState("");
   const [loftName, setLoftName] = useState("");
@@ -44,10 +44,11 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
       if (snap.empty) {
         alert("Gmail not found! Ask them to enter their Gmail & OTP in the app first.");
       } else {
-        const expiryDate = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+        const expiryMs = Date.now() + 365 * 24 * 60 * 60 * 1000;
         await updateDoc(doc(db, "users", snap.docs[0].id), {
           paymentStatus: "free_admin_gift",
-          subscriptionExpiry: expiryDate
+          subscriptionExpiry: new Date(expiryMs).toISOString(),
+          subscriptionExpiryMs: expiryMs
         });
         alert(`Done! ${cleanMail} now has FREE access for 365 days.`);
         setFreeEmail("");
@@ -59,10 +60,11 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
   };
 
   const handleApprove365Days = async (targetUser) => {
-    const expiryDate = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+    const expiryMs = Date.now() + 365 * 24 * 60 * 60 * 1000;
     await updateDoc(doc(db, "users", targetUser.id), {
       paymentStatus: "paid",
-      subscriptionExpiry: expiryDate
+      subscriptionExpiry: new Date(expiryMs).toISOString(),
+      subscriptionExpiryMs: expiryMs
     });
     alert(`Activated 365-day plan for ${targetUser.email}!`);
   };
