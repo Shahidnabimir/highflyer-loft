@@ -58,7 +58,6 @@ export default function App() {
     window.location.reload(true);
   };
 
-
   useEffect(() => {
     let unsubProfile = null;
     const unsubAuth = onAuthStateChanged(auth, async (u) => {
@@ -87,6 +86,7 @@ export default function App() {
       if (unsubProfile) unsubProfile();
     };
   }, []);
+
 
   useEffect(() => {
     if (!user) return;
@@ -178,7 +178,6 @@ export default function App() {
     return <SubscriptionGate user={user} userProfile={userProfile} onLogout={() => signOut(auth)} />;
   }
 
-
   const activePairs = savedPairs.filter((p) => !p.archived);
   const rosterMales = loftBirds.filter((b) => b.gender === "Male");
   const rosterFemales = loftBirds.filter((b) => b.gender === "Female");
@@ -197,71 +196,79 @@ export default function App() {
   const moultingBabies = allOffspring.filter((b) => b.ageDays === null || b.ageDays <= 104);
   const adultPigeons = allOffspring.filter((b) => b.ageDays !== null && b.ageDays > 104 && !b.promotedToBreeder);
   const cardStyle = (mode) => ({ ...s.statCard, cursor: "pointer", border: viewMode === mode ? "2px solid #059669" : "1px solid #e2e8f0", background: viewMode === mode ? "#ecfdf5" : "#fff" });
+  const navBtnStyle = (tab) => ({
+    flex: 1,
+    padding: "10px 8px",
+    borderRadius: 8,
+    border: mainTab === tab ? "2px solid #059669" : "1px solid #cbd5e1",
+    background: mainTab === tab ? "#059669" : "#fff",
+    color: mainTab === tab ? "#fff" : "#0f172a",
+    fontWeight: 700,
+    fontSize: 12,
+    cursor: "pointer"
+  });
+
 
   return (
     <div style={s.pageBg}>
       {updateAvailable && (
         <div style={{ background: "#f59e0b", color: "#fff", padding: "10px 16px", textAlign: "center", fontWeight: 700, fontSize: 14, display: "flex", justifyContent: "center", alignItems: "center", gap: 12 }}>
           <span>New App Version Available!</span>
-          <button type="button" onClick={handleAppUpdate} style={{ background: "#064e3b", color: "#fff", border: "none", padding: "6px 14px", borderRadius: 6, fontWeight: 700, cursor: "pointer" }}>
+          <button type="button" onClick={handleAppUpdate} style={{ background: "#fff", color: "#b45309", border: "none", padding: "4px 10px", borderRadius: 6, fontWeight: 700, cursor: "pointer" }}>
             Update Now
           </button>
         </div>
       )}
 
-      <div style={s.tabBar}>
-        <div style={s.tabInner}>
-          <span onClick={() => setMainTab("breeding")} style={{ ...(mainTab === "breeding" ? s.activeTab : s.offTab), cursor: "pointer" }}>1. Breeding Setup</span>
-          <span onClick={() => setMainTab("flying")} style={{ ...(mainTab === "flying" ? s.activeTab : s.offTab), cursor: "pointer" }}>2. Pigeon Flying (500+)</span>
-          <span onClick={() => setMainTab("tourney")} style={{ ...(mainTab === "tourney" ? s.activeTab : s.offTab), cursor: "pointer" }}>3. Tournaments (60 Lofts)</span>
-          <span onClick={() => setMainTab("admin")} style={{ ...(mainTab === "admin" ? s.activeTab : s.offTab), cursor: "pointer" }}>4. My Profile</span>
+      <header style={{ background: "#064e3b", color: "#fff", padding: "14px 16px" }}>
+        <div style={{ maxWidth: 960, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: 18 }}>High-Flyer Loft</h1>
+            <div style={{ fontSize: 11, color: "#a7f3d0" }}>
+              {user.email || user.phoneNumber} {daysRemaining > 0 ? `• ${daysRemaining}d left` : ""}
+            </div>
+          </div>
+          <button type="button" onClick={() => signOut(auth)} style={{ ...s.logoutBtn, background: "rgba(255,255,255,0.12)", color: "#fff", borderColor: "rgba(255,255,255,0.25)" }}>
+            Logout
+          </button>
         </div>
-      </div>
+      </header>
 
-      <main style={s.container}>
-        {mainTab === "flying" && <FlyingDashboard userId={user.uid} />}
-        {mainTab === "tourney" && <TournamentDashboard user={{ ...user, email: user.phoneNumber || user.email }} />}
-        {mainTab === "admin" && (
-          <AdminDashboard
-            user={user}
-            userProfile={userProfile}
-            onLogout={() => signOut(auth)}
-            appVersion={APP_VERSION}
-            onCheckUpdate={handleAppUpdate}
-            daysRemaining={daysRemaining}
-            stats={{
-              rosterCount: loftBirds.length,
-              pairsCount: activePairs.length,
-              babiesCount: moultingBabies.length,
-              adultsCount: adultPigeons.length
-            }}
-          />
-        )}
+      <main style={{ maxWidth: 960, margin: "0 auto", padding: "14px 12px" }}>
+        {/* MAIN NAVIGATION TABS */}
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
+          <button type="button" onClick={() => setMainTab("breeding")} style={navBtnStyle("breeding")}>
+            Breeding Loft
+          </button>
+          <button type="button" onClick={() => setMainTab("flying")} style={navBtnStyle("flying")}>
+            Pigeon Flying
+          </button>
+          <button type="button" onClick={() => setMainTab("tournament")} style={navBtnStyle("tournament")}>
+            Live Tournament
+          </button>
+          {isAdmin && (
+            <button type="button" onClick={() => setMainTab("admin")} style={navBtnStyle("admin")}>
+              Admin Panel
+            </button>
+          )}
+        </div>
+
+        {mainTab === "admin" && isAdmin && <AdminDashboard user={user} />}
+
+        {mainTab === "flying" && <FlyingDashboard user={user} loftBirds={loftBirds} savedPairs={savedPairs} />}
+
+        {mainTab === "tournament" && <TournamentDashboard user={user} />}
+
         {mainTab === "breeding" && (
           <>
-            <div style={{ marginBottom: 14 }}>
-              <div style={{ display: "flex", alignItems: "center", background: "#fff", border: "1px solid #059669", borderRadius: 8, padding: "4px 10px" }}>
-                <span style={{ fontSize: 13, marginRight: 6, color: "#059669" }}>🔍</span>
-                <input
-                  type="text"
-                  placeholder="Type name of pigeon / ring number"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  style={{ border: "none", outline: "none", width: "100%", fontSize: 13, padding: "4px 0", background: "transparent", color: "#0f172a" }}
-                />
-                {search && (
-                  <button type="button" onClick={() => setSearch("")} style={{ border: "none", background: "transparent", color: "#64748b", fontWeight: 700, cursor: "pointer" }}>
-                    ✕
-                  </button>
-                )}
-              </div>
-
-              {search.trim() !== "" && pedigreeMatches.length === 0 && (
-                <div style={{ marginTop: 6, padding: 8, background: "#fff", borderRadius: 8, fontSize: 12, color: "#64748b", border: "1px solid #e2e8f0" }}>
-                  No pigeon found matching "{search}".
-                </div>
-              )}
-
+            <div style={{ ...s.card, marginBottom: 14 }}>
+              <input
+                type="text"
+                placeholder="Search pigeon name or ring to check pedigree & siblings..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                style={s.input}
+              />
               {pedigreeMatches.map((m, idx) => (
                 <div key={m.uniqueKey || idx} style={{ ...s.pedigreeBox, marginTop: 8, borderColor: m.isBreeding ? "#ef4444" : "#059669", color: "#0f172a" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
