@@ -38,7 +38,7 @@ export default function App() {
   const [viewMode, setViewMode] = useState("roster");
   const [mainTab, setMainTab] = useState("breeding");
 
-  const APP_VERSION = "1.7";
+  const APP_VERSION = "1.8";
   const [updateAvailable, setUpdateAvailable] = useState(false);
 
   useEffect(() => {
