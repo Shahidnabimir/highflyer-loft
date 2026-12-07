@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { s } from "./styles.js";
 import { formatClock } from "./tournamentUtils.js";
@@ -12,7 +11,6 @@ export default function TournamentControls({
   const [refereeName, setRefereeName] = useState("");
   const [refereePin, setRefereePin] = useState("");
   const [birdRingsInput, setBirdRingsInput] = useState("");
-
   const [munsifDrafts, setMunsifDrafts] = useState({});
   const [unlockedLoftId, setUnlockedLoftId] = useState("");
   const [pinAttempt, setPinAttempt] = useState("");
@@ -48,7 +46,9 @@ export default function TournamentControls({
         ) : (
           <div style={{ display: "grid", gap: 6 }}>
             {activeTourney.auditLogs.map((log, i) => (
-              <div key={i} style={{ fontSize: 12, padding: "8px 10px", background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0", color: "#0f172a" }}>{log}</div>
+              <div key={i} style={{ fontSize: 12, padding: "8px 10px", background: "#f8fafc", borderRadius: 6, border: "1px solid #e2e8f0", color: "#0f172a" }}>
+                {log}
+              </div>
             ))}
           </div>
         )}
@@ -57,17 +57,21 @@ export default function TournamentControls({
   }
 
   return (
-    <>
+    <div>
       {isOrganizer && (
         <section style={{ ...s.card, marginBottom: 16 }}>
           {canRegisterLofts ? (
-            <>
+            <div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <h3 style={{ margin: 0 }}>{editingLoftId ? "Edit Participating Loft" : "+ Register Participating Loft"}</h3>
-                {editingLoftId && <button type="button" onClick={resetLoftForm} style={{ ...s.logoutBtn, padding: "4px 8px", fontSize: 11 }}>Cancel Edit</button>}
+                {editingLoftId && (
+                  <button type="button" onClick={resetLoftForm} style={{ ...s.logoutBtn, padding: "4px 8px", fontSize: 11 }}>
+                    Cancel Edit
+                  </button>
+                )}
               </div>
               <div style={{ fontSize: 11, color: "#64748b", margin: "4px 0 10px" }}>
-                Open until <strong>{activeTourney.registrationEndDate || activeTourney.date}</strong> • Total Participants: <strong>{(activeTourney.lofts || []).length}</strong> (Munsif can also be assigned after registration)
+                Open until <strong>{activeTourney.registrationEndDate || activeTourney.date}</strong> • Total Participants: <strong>{(activeTourney.lofts || []).length}</strong>
               </div>
               <form onSubmit={handleLoftSubmit} style={s.col}>
                 <div style={s.row}>
@@ -80,10 +84,10 @@ export default function TournamentControls({
                 </div>
                 <button type="submit" style={s.greenBtn}>{editingLoftId ? "Save Loft Changes" : "Add Loft"}</button>
               </form>
-            </>
+            </div>
           ) : (
             <div style={{ padding: 10, background: "#fef3c7", border: "1px solid #fcd34d", borderRadius: 8, fontSize: 12, color: "#92400e", fontWeight: 700 }}>
-              Loft Registration Closed ({(activeTourney.lofts || []).length} Participants). You can only assign unassigned Munsifs before match day.
+              Loft Registration Closed ({(activeTourney.lofts || []).length} Participants). Only Munsif assignment is allowed before match day.
             </div>
           )}
         </section>
