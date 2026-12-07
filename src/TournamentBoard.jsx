@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { s } from "./styles.js";
-import { formatDuration, formatClock } from "./tournamentUtils.js";
+import { formatDuration, formatClock } from "./TournamentUtils.js";
 
 export default function TournamentBoard({ activeTourney, activePhase, rankedLofts }) {
   const [expandedLoftId, setExpandedLoftId] = useState("");
