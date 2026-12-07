@@ -45,14 +45,17 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
         alert("Gmail not found! Ask them to enter their Gmail & OTP in the app first.");
       } else {
         const expiryMs = Date.now() + 365 * 24 * 60 * 60 * 1000;
-        await updateDoc(doc(db, "users", snap.docs[0].id), {
-          paymentStatus: "free_admin_gift",
-          subscriptionExpiry: new Date(expiryMs).toISOString(),
-          subscriptionExpiryMs: expiryMs
-        });
+        for (const d of snap.docs) {
+          await updateDoc(doc(db, "users", d.id), {
+            paymentStatus: "free_admin_gift",
+            subscriptionExpiry: new Date(expiryMs).toISOString(),
+            subscriptionExpiryMs: expiryMs
+          });
+        }
         alert(`Done! ${cleanMail} now has FREE access for 365 days.`);
         setFreeEmail("");
       }
+
     } catch (err) {
       alert(err.message);
     }
