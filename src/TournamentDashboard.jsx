@@ -230,9 +230,7 @@ export default function TournamentDashboard({ user }) {
         </section>
       )}
 
-      {activeTourney && viewTab === "board" && <TournamentBoard activeTourney={activeTourney} activePhase={activePhase} rankedLofts={rankedLofts} />}
-
-      {activeTourney && (viewTab === "lofts" || viewTab === "audit") && (
+            {activeTourney && (viewTab === "lofts" || viewTab === "audit") && (
         <TournamentControls
           activeTourney={activeTourney}
           activePhase={activePhase}
@@ -245,3 +243,7 @@ export default function TournamentDashboard({ user }) {
           onLandBird={handleLandBird}
         />
       )}
+    </div>
+  );
+}
+
