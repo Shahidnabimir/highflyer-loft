@@ -1,0 +1,46 @@
+import React from 'react';
+import { s } from './styles.js';
+
+export default function TournamentMenuBox({ view, setView, year, setYear, onOrganise }) {
+  const years =;
+  const tabs = [
+    { id: 'live', label: '🔴 Live' },
+    { id: 'upcoming', label: '📅 Upcoming' },
+    { id: 'completed', label: '🏆 Completed' }
+  ];
+
+  const pill = (active) => ({
+    flex: 1, padding: '8px 6px', borderRadius: '8px', border: 'none', cursor: 'pointer',
+    fontWeight: 'bold', fontSize: '12px',
+    background: active ? '#16a34a' : '#e2e8f0', color: active ? '#fff' : '#1e293b'
+  });
+
+  return (
+    <div style={{ ...s.card, padding: '14px', marginBottom: '14px' }}>
+      <div style={{ ...s.row, justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+        <strong style={{ fontSize: '16px' }}>🏆 Tournament Hub</strong>
+        <button style={{ ...s.greenBtn, padding: '6px 12px', fontSize: '12px' }} onClick={onOrganise}>
+          + Organise Tournament
+        </button>
+      </div>
+
+      <div style={{ display: 'flex', gap: '6px', marginBottom: '12px' }}>
+        {tabs.map((t) => (
+          <button key={t.id} style={pill(view === t.id)} onClick={() => setView(t.id)}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <div style={{ ...s.row, alignItems: 'center', gap: '10px' }}>
+        <span style={{ fontSize: '12px', fontWeight: 'bold', minWidth: '75px' }}>Year: {year}</span>
+        <input
+          type="range" min={0} max={years.length - 1}
+          value={years.indexOf(year)}
+          onChange={(e) => setYear(years[Number(e.target.value)])}
+          style={{ flex: 1, accentColor: '#16a34a', cursor: 'pointer' }}
+        />
+      </div>
+    </div>
+  );
+}
