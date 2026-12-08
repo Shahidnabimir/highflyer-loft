@@ -1,3 +1,4 @@
+import SideDrawer from './SideDrawer.jsx';
 import React, { useState, useEffect } from "react";
 import { initializeApp } from "firebase/app";
 import { getAuth, signOut, onAuthStateChanged } from "firebase/auth";
