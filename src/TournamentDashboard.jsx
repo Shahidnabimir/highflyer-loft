@@ -7,12 +7,13 @@ import TournamentMenuBox from './TournamentMenuBox.jsx';
 import TournamentForm from './TournamentForm.jsx';
 import TournamentCard from './TournamentCard.jsx';
 import TournamentBoard from './TournamentBoard.jsx';
+import LiveScoreboard from './LiveScoreboard.jsx';
 
 export default function TournamentDashboard({ user }) {
   const db = getFirestore();
   const uid = user?.uid || getAuth().currentUser?.uid;
   const [list, setList] = useState([]);
-  const [view, setView] = useState('mine');
+  const [view, setView] = useState('live');
   const [year, setYear] = useState(new Date().getFullYear());
   const [editing, setEditing] = useState(null);
   const [activeId, setActiveId] = useState(null);
@@ -20,10 +21,7 @@ export default function TournamentDashboard({ user }) {
   useEffect(() => {
     return onSnapshot(collection(db, 'tournaments'), (snap) => {
       const seen = new Set();
-      const items = snap.docs
-        .map((d) => ({ id: d.id, ...d.data() }))
-        .filter((item) => (seen.has(item.id) ? false : seen.add(item.id)));
-      setList(items);
+      setList(snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((i) => (seen.has(i.id) ? false : seen.add(i.id))));
     });
   }, [db]);
 
@@ -45,14 +43,15 @@ export default function TournamentDashboard({ user }) {
 
   const handleDelete = async (id) => {
     if (window.confirm('Delete this tournament permanently?')) {
-      await deleteDoc(doc(db, 'tournaments', id));
-      setActiveId(null);
+      try { await deleteDoc(doc(db, 'tournaments', id)); setActiveId(null); } catch (err) { alert(err.message); }
     }
   };
 
   const active = list.find((t) => t.id === activeId);
   if (active && !editing) {
-    return <TournamentBoard tournament={active} user={user} onBack={() => setActiveId(null)} onEdit={setEditing} onDelete={handleDelete} />;
+    return view === 'mine'
+      ? <TournamentBoard tournament={active} user={user} onBack={() => setActiveId(null)} onEdit={setEditing} onDelete={handleDelete} />
+      : <LiveScoreboard tournament={active} onBack={() => setActiveId(null)} />;
   }
 
   const myList = list.filter((t) => uid && (t.organizerUid === uid || t.createdBy === uid));
@@ -70,9 +69,10 @@ export default function TournamentDashboard({ user }) {
         onOrganise={() => { setActiveId(null); setEditing(editing ? null : {}); }} />
       {editing && <TournamentForm user={user} initial={editing.id ? editing : null} onSave={handleSave} onCancel={() => setEditing(null)} />}
       {!editing && filtered.length === 0 && (
-        <div style={{ ...s.card, textAlign: 'center', color: '#64748b' }}>No tournaments found here.</div>
+        <div style={{ ...s.card, textAlign: 'center', color: '#64748b' }}>No {view} tournaments found.</div>
       )}
       {!editing && filtered.map((t) => <TournamentCard key={t.id} t={t} onSelect={(item) => setActiveId(item.id)} />)}
     </div>
   );
 }
+
