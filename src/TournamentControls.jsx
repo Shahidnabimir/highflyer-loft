@@ -7,8 +7,12 @@ import { printEntrySheet } from './printEntrySheet.js';
 export default function TournamentControls({ tournament, isOwner }) {
   const db = getFirestore();
   const count = Number(tournament.birdsCount) || 7;
+  const existing = tournament.lofts || [];
+  const nextNum = existing.reduce((max, l) => Math.max(max, Number(l.serialNo) || 0), existing.length) + 1;
+  const autoSerial = String(nextNum).padStart(2, '0');
+
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ serialNo: '', loftName: '', fatherName: '', ustad: '', phone: '', lat: '', lng: '', feeReceipt: '', payStatus: 'PAID' });
+  const [f, setF] = useState({ loftName: '', fatherName: '', ustad: '', phone: '', lat: '', lng: '', feeReceipt: '', payStatus: 'PAID' });
   const { isRegClosed } = getTourneyStatus(tournament);
 
   if (!isOwner || isRegClosed) return null;
@@ -19,13 +23,13 @@ export default function TournamentControls({ tournament, isOwner }) {
     try {
       const emptyPigeons = Array.from({ length: count }, () => ({ breed: '', ring: '' }));
       const newLoft = {
-        id: Date.now().toString(), ...f, munsif: '',
+        id: Date.now().toString(), serialNo: autoSerial, ...f, munsif: '',
         pigeonList: emptyPigeons, birds: Array(count).fill(''), gpsChecks: Array(count).fill(null), totalMinutes: 0
       };
-      await updateDoc(doc(db, 'tournaments', tournament.id), { lofts: [...(tournament.lofts || []), newLoft] });
+      await updateDoc(doc(db, 'tournaments', tournament.id), { lofts: [...existing, newLoft] });
       setOpen(false);
       printEntrySheet(newLoft, tournament);
-      setF({ serialNo: '', loftName: '', fatherName: '', ustad: '', phone: '', lat: '', lng: '', feeReceipt: '', payStatus: 'PAID' });
+      setF({ loftName: '', fatherName: '', ustad: '', phone: '', lat: '', lng: '', feeReceipt: '', payStatus: 'PAID' });
     } catch (err) {
       alert('Could not save loft: ' + err.message);
     }
@@ -34,13 +38,14 @@ export default function TournamentControls({ tournament, isOwner }) {
   return (
     <div style={s.card}>
       <button style={open ? s.logoutBtn : s.greenBtn} onClick={() => setOpen(!open)}>
-        {open ? 'Close Form' : '+ Add Loft Registration'}
+        {open ? 'Close Form' : `+ Add Loft Registration (Form #${autoSerial})`}
       </button>
       {open && (
         <form onSubmit={saveLoft} style={{ marginTop: '12px' }}>
-          <div style={{ background: '#1e3a8a', color: '#fff', padding: '6px 10px', fontWeight: 'bold', fontSize: '12px' }}>1. PARTICIPANT & LOFT COORDINATES</div>
+          <div style={{ background: '#1e3a8a', color: '#fff', padding: '6px 10px', fontWeight: 'bold', fontSize: '12px' }}>
+            1. PARTICIPANT & LOFT COORDINATES (AUTO FORM #{autoSerial})
+          </div>
           <div style={s.row}>
-            <input style={s.input} placeholder="Form / Serial No." value={f.serialNo} onChange={set('serialNo')} />
             <input style={s.input} placeholder="Loft / Owner Name *" value={f.loftName} onChange={set('loftName')} required />
             <input style={s.input} placeholder="Father's Name" value={f.fatherName} onChange={set('fatherName')} />
           </div>
@@ -56,7 +61,7 @@ export default function TournamentControls({ tournament, isOwner }) {
             <input style={s.input} placeholder="Fee Amount & Receipt No." value={f.feeReceipt} onChange={set('feeReceipt')} />
             <select style={s.input} value={f.payStatus} onChange={set('payStatus')}><option value="PAID">PAID</option><option value="PENDING">PENDING</option></select>
           </div>
-          <button type="submit" style={{ ...s.greenBtn, marginTop: '8px' }}>Save & Print Official Form</button>
+          <button type="submit" style={{ ...s.greenBtn, marginTop: '8px' }}>Save & Print Form #{autoSerial}</button>
         </form>
       )}
     </div>
