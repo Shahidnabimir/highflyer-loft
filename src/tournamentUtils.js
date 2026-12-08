@@ -16,15 +16,18 @@ export function getLoftDate(t, loft) {
 export function getTourneyStatus(t) {
   const now = new Date();
   const todayStr = localTodayStr();
+  const rangeStart = t.matchDate || '';
+  const rangeEnd = t.matchEndDate || rangeStart;
   const lofts = t.lofts || [];
-  const dates = lofts.length ? lofts.map((l) => getLoftDate(t, l)).filter(Boolean) : [t.matchDate].filter(Boolean);
-  const isRegClosed = Boolean(t.regEndDate && todayStr > t.regEndDate);
-  const isMatchDay = dates.includes(todayStr);
-  const hasFuture = dates.some((d) => d > todayStr);
-  const allPast = dates.length > 0 && dates.every((d) => d < todayStr);
+  const loftDates = lofts.map((l) => getLoftDate(t, l)).filter(Boolean);
+  const maxDate = [rangeEnd, ...loftDates].filter(Boolean).sort().pop() || rangeStart;
 
-  let isEnded = allPast;
-  if (isMatchDay && !hasFuture && t.endTime) {
+  const isRegClosed = Boolean(t.regEndDate && todayStr > t.regEndDate);
+  const inRange = Boolean(rangeStart && todayStr >= rangeStart && todayStr <= maxDate);
+  const isMatchDay = inRange || loftDates.includes(todayStr);
+  let isEnded = Boolean(maxDate && todayStr > maxDate);
+
+  if (!isEnded && todayStr === maxDate && t.endTime) {
     const [h, m] = t.endTime.split(':').map(Number);
     const endDt = new Date();
     endDt.setHours(h, m, 0, 0);
@@ -34,7 +37,7 @@ export function getTourneyStatus(t) {
   let badge = 'REGISTRATION OPEN';
   if (isEnded) badge = 'COMPLETED';
   else if (isMatchDay) badge = 'LIVE';
-  else if (isRegClosed) badge = 'LOCKED / UPCOMING';
+  else if (isRegClosed) badge = 'LOCKED (10D GAP)';
   return { badge, isRegClosed, isMatchDay, isEnded };
 }
 
@@ -83,3 +86,4 @@ export function getChampion(lofts = []) {
   if (!active.length) return null;
   return [...active].sort((a, b) => b.totalMinutes - a.totalMinutes)[0];
 }
+
