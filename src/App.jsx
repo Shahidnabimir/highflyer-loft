@@ -1,4 +1,3 @@
-import SideDrawer from './SideDrawer.jsx';
 import React, { useState, useEffect } from "react";
 import { initializeApp } from "firebase/app";
 import { getAuth, signOut, onAuthStateChanged } from "firebase/auth";
@@ -12,6 +11,7 @@ import TournamentDashboard from "./TournamentDashboard.jsx";
 import AuthScreen from "./AuthScreen.jsx";
 import AdminDashboard from "./AdminDashboard.jsx";
 import SubscriptionGate from "./SubscriptionGate.jsx";
+import SideDrawer from "./SideDrawer.jsx";
 
 const firebaseConfig = {
   apiKey: "AIzaSyActPxNdpNbE7KFBQH_2u_hzvhBW5J8coc",
@@ -29,6 +29,8 @@ const db = getFirestore(app);
 
 export default function App() {
   const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [userProfile, setUserProfile] = useState(null);
   const [maleName, setMaleName] = useState("");
   const [femaleName, setFemaleName] = useState("");
@@ -38,16 +40,13 @@ export default function App() {
   const [search, setSearch] = useState("");
   const [viewMode, setViewMode] = useState("roster");
   const [mainTab, setMainTab] = useState("breeding");
-
   const APP_VERSION = "1.8";
   const [updateAvailable, setUpdateAvailable] = useState(false);
 
   useEffect(() => {
     fetch("/version.json?t=" + Date.now())
       .then((res) => res.json())
-      .then((data) => {
-        if (data.version && data.version !== APP_VERSION) setUpdateAvailable(true);
-      })
+      .then((data) => { if (data.version && data.version !== APP_VERSION) setUpdateAvailable(true); })
       .catch(() => {});
   }, []);
 
@@ -63,29 +62,22 @@ export default function App() {
     let unsubProfile = null;
     const unsubAuth = onAuthStateChanged(auth, async (u) => {
       setUser(u);
+      setAuthLoading(false);
       if (unsubProfile) unsubProfile();
       if (!u) return setUserProfile(null);
-
       const userRef = doc(db, "users", u.uid);
       const snap = await getDoc(userRef);
       if (!snap.exists()) {
         await setDoc(userRef, {
-          email: (u.email || "").toLowerCase(),
-          phone: u.phoneNumber || "",
-          role: "user",
-          status: "active",
-          paymentStatus: "unpaid",
-          createdAt: serverTimestamp()
+          email: (u.email || "").toLowerCase(), phone: u.phoneNumber || "",
+          role: "user", status: "active", paymentStatus: "unpaid", createdAt: serverTimestamp()
         });
       }
       unsubProfile = onSnapshot(userRef, (docSnap) => {
         if (docSnap.exists()) setUserProfile(docSnap.data());
       });
     });
-    return () => {
-      unsubAuth();
-      if (unsubProfile) unsubProfile();
-    };
+    return () => { unsubAuth(); if (unsubProfile) unsubProfile(); };
   }, []);
 
 
@@ -100,30 +92,18 @@ export default function App() {
 
   const handleSavePair = async (e) => {
     e.preventDefault();
-    if (!maleName.trim() || !femaleName.trim()) {
-      return alert("Please enter both Male (Father) and Female (Mother) names.");
-    }
+    if (!maleName.trim() || !femaleName.trim()) return alert("Please enter both Male (Father) and Female (Mother) names.");
     const finalDate = pairingDate || new Date().toISOString().slice(0, 10);
     await addDoc(collection(db, "breeding_pairs"), {
-      loftId: user.uid,
-      maleName: maleName.trim(),
-      femaleName: femaleName.trim(),
-      pairingDate: finalDate,
-      babyNames: [],
-      createdAt: serverTimestamp()
+      loftId: user.uid, maleName: maleName.trim(), femaleName: femaleName.trim(),
+      pairingDate: finalDate, babyNames: [], createdAt: serverTimestamp()
     });
-    setMaleName("");
-    setFemaleName("");
-    setPairingDate("");
-    setViewMode("all");
+    setMaleName(""); setFemaleName(""); setPairingDate(""); setViewMode("all");
   };
 
   const handleDelete = async (id) => {
     if (window.confirm("Remove this pair from Active Pairs? All baby pigeons and adult birds from this pair will stay safely saved!")) {
-      await updateDoc(doc(db, "breeding_pairs", id), {
-        archived: true,
-        endedDate: new Date().toISOString().slice(0, 10)
-      });
+      await updateDoc(doc(db, "breeding_pairs", id), { archived: true, endedDate: new Date().toISOString().slice(0, 10) });
     }
   };
 
@@ -131,9 +111,7 @@ export default function App() {
     const parentPair = savedPairs.find((p) => p.id === adultBird.pairId);
     if (parentPair) {
       const updatedBabies = getBabies(parentPair).map((b, idx) =>
-        idx === adultBird.babyIndex
-          ? { ...b, gender: selectedGender, promotedToBreeder: makeBreeder ? true : Boolean(b.promotedToBreeder) }
-          : b
+        idx === adultBird.babyIndex ? { ...b, gender: selectedGender, promotedToBreeder: makeBreeder ? true : Boolean(b.promotedToBreeder) } : b
       );
       await updateDoc(doc(db, "breeding_pairs", parentPair.id), { babyNames: updatedBabies });
     }
@@ -142,72 +120,41 @@ export default function App() {
       await updateDoc(doc(db, "loft_birds", existingRosterBird.id), { gender: selectedGender });
     } else if (makeBreeder) {
       await addDoc(collection(db, "loft_birds"), {
-        loftId: user.uid,
-        name: adultBird.name,
-        gender: selectedGender,
-        addedDate: new Date().toISOString().slice(0, 10),
-        createdAt: serverTimestamp()
+        loftId: user.uid, name: adultBird.name, gender: selectedGender,
+        addedDate: new Date().toISOString().slice(0, 10), createdAt: serverTimestamp()
       });
     }
     if (makeBreeder) setViewMode("roster");
   };
 
+  if (authLoading) return <div style={{ padding: 40, textAlign: "center", fontWeight: "bold", color: "#064e3b" }}>🕊️ Loading High-Flyer Loft...</div>;
   if (!user) return <AuthScreen auth={auth} />;
   if (!userProfile) return <div style={{ padding: 40, textAlign: "center" }}>Loading Loft Profile...</div>;
   if (userProfile?.status === "banned") {
     return (
-      <div style={s.authBg}>
-        <div style={s.authCard}>
-          <h3 style={{ color: "#dc2626" }}>Account Suspended by Admin</h3>
-          <button type="button" onClick={() => signOut(auth)} style={s.darkBtn}>Logout</button>
-        </div>
-      </div>
+      <div style={s.authBg}><div style={s.authCard}><h3 style={{ color: "#dc2626" }}>Account Suspended by Admin</h3>
+        <button type="button" onClick={() => signOut(auth)} style={s.darkBtn}>Logout</button>
+      </div></div>
     );
   }
 
   const isAdmin = userProfile?.role === "admin";
-  const expiryMs = userProfile?.subscriptionExpiryMs
-    ? Number(userProfile.subscriptionExpiryMs)
-    : userProfile?.subscriptionExpiry
-    ? new Date(userProfile.subscriptionExpiry).getTime()
-    : 0;
+  const expiryMs = userProfile?.subscriptionExpiryMs ? Number(userProfile.subscriptionExpiryMs) : userProfile?.subscriptionExpiry ? new Date(userProfile.subscriptionExpiry).getTime() : 0;
   const daysRemaining = expiryMs > Date.now() ? Math.ceil((expiryMs - Date.now()) / (1000 * 60 * 60 * 24)) : 0;
   const isGiftOrPaid = userProfile?.paymentStatus === "free_admin_gift" || userProfile?.paymentStatus === "paid";
   const hasActivePlan = isAdmin || daysRemaining > 0 || (isGiftOrPaid && !expiryMs);
-
-  if (!hasActivePlan) {
-    return <SubscriptionGate user={user} userProfile={userProfile} onLogout={() => signOut(auth)} />;
-  }
+  if (!hasActivePlan) return <SubscriptionGate user={user} userProfile={userProfile} onLogout={() => signOut(auth)} />;
 
   const activePairs = savedPairs.filter((p) => !p.archived);
   const rosterMales = loftBirds.filter((b) => b.gender === "Male");
   const rosterFemales = loftBirds.filter((b) => b.gender === "Female");
   const pedigreeMatches = findPigeonDetails(search, savedPairs, loftBirds);
   const relationAlert = checkMatingRelation(maleName, femaleName, savedPairs);
-  const allOffspring = savedPairs.flatMap((p) =>
-    getBabies(p).map((b, idx) => ({
-      ...b,
-      pairId: p.id,
-      babyIndex: idx,
-      father: p.maleName,
-      mother: p.femaleName,
-      ageDays: getAgeDays(b.comeDate)
-    }))
-  );
+  const allOffspring = savedPairs.flatMap((p) => getBabies(p).map((b, idx) => ({ ...b, pairId: p.id, babyIndex: idx, father: p.maleName, mother: p.femaleName, ageDays: getAgeDays(b.comeDate) })));
   const moultingBabies = allOffspring.filter((b) => b.ageDays === null || b.ageDays <= 104);
   const adultPigeons = allOffspring.filter((b) => b.ageDays !== null && b.ageDays > 104 && !b.promotedToBreeder);
   const cardStyle = (mode) => ({ ...s.statCard, cursor: "pointer", border: viewMode === mode ? "2px solid #059669" : "1px solid #e2e8f0", background: viewMode === mode ? "#ecfdf5" : "#fff" });
-  const navBtnStyle = (tab) => ({
-    flex: 1,
-    padding: "10px 8px",
-    borderRadius: 8,
-    border: mainTab === tab ? "2px solid #059669" : "1px solid #cbd5e1",
-    background: mainTab === tab ? "#059669" : "#fff",
-    color: mainTab === tab ? "#fff" : "#0f172a",
-    fontWeight: 700,
-    fontSize: 12,
-    cursor: "pointer"
-  });
+  const navBtnStyle = (tab) => ({ flex: 1, padding: "10px 8px", borderRadius: 8, border: mainTab === tab ? "2px solid #059669" : "1px solid #cbd5e1", background: mainTab === tab ? "#059669" : "#fff", color: mainTab === tab ? "#fff" : "#0f172a", fontWeight: 700, fontSize: 12, cursor: "pointer" });
 
 
   return (
@@ -215,9 +162,7 @@ export default function App() {
       {updateAvailable && (
         <div style={{ background: "#f59e0b", color: "#fff", padding: "10px 16px", textAlign: "center", fontWeight: 700, fontSize: 14, display: "flex", justifyContent: "center", alignItems: "center", gap: 12 }}>
           <span>New App Version Available!</span>
-          <button type="button" onClick={handleAppUpdate} style={{ background: "#fff", color: "#b45309", border: "none", padding: "4px 10px", borderRadius: 6, fontWeight: 700, cursor: "pointer" }}>
-            Update Now
-          </button>
+          <button type="button" onClick={handleAppUpdate} style={{ background: "#fff", color: "#b45309", border: "none", padding: "4px 10px", borderRadius: 6, fontWeight: 700, cursor: "pointer" }}>Update Now</button>
         </div>
       )}
 
@@ -225,69 +170,38 @@ export default function App() {
         <div style={{ maxWidth: 960, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
           <div>
             <h1 style={{ margin: 0, fontSize: 18 }}>High-Flyer Loft</h1>
-            <div style={{ fontSize: 11, color: "#a7f3d0" }}>
-              {user.email || user.phoneNumber} {daysRemaining > 0 ? `• ${daysRemaining}d left` : ""}
-            </div>
+            <div style={{ fontSize: 11, color: "#a7f3d0" }}>{user.email || user.phoneNumber} {daysRemaining > 0 ? `• ${daysRemaining}d left` : ""}</div>
           </div>
-          <button type="button" onClick={() => signOut(auth)} style={{ ...s.logoutBtn, background: "rgba(255,255,255,0.12)", color: "#fff", borderColor: "rgba(255,255,255,0.25)" }}>
-            Logout
-          </button>
+          <button type="button" onClick={() => setDrawerOpen(true)} style={{ ...s.logoutBtn, background: "rgba(255,255,255,0.14)", color: "#fff", borderColor: "rgba(255,255,255,0.3)" }}>☰ Menu</button>
         </div>
       </header>
 
       <main style={{ maxWidth: 960, margin: "0 auto", padding: "14px 12px" }}>
-        {/* MAIN NAVIGATION TABS */}
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
-          <button type="button" onClick={() => setMainTab("breeding")} style={navBtnStyle("breeding")}>
-            Breeding Loft
-          </button>
-          <button type="button" onClick={() => setMainTab("flying")} style={navBtnStyle("flying")}>
-            Pigeon Flying
-          </button>
-          <button type="button" onClick={() => setMainTab("tournament")} style={navBtnStyle("tournament")}>
-            Live Tournament
-          </button>
-          {isAdmin && (
-            <button type="button" onClick={() => setMainTab("admin")} style={navBtnStyle("admin")}>
-              Admin Panel
-            </button>
-          )}
+          <button type="button" onClick={() => setMainTab("breeding")} style={navBtnStyle("breeding")}>Breeding Loft</button>
+          <button type="button" onClick={() => setMainTab("flying")} style={navBtnStyle("flying")}>Pigeon Flying</button>
+          <button type="button" onClick={() => setMainTab("tournament")} style={navBtnStyle("tournament")}>Live Tournament</button>
+          {isAdmin && <button type="button" onClick={() => setMainTab("admin")} style={navBtnStyle("admin")}>Admin Panel</button>}
         </div>
 
         {mainTab === "admin" && isAdmin && <AdminDashboard user={user} />}
-
         {mainTab === "flying" && <FlyingDashboard user={user} loftBirds={loftBirds} savedPairs={savedPairs} />}
-
         {mainTab === "tournament" && <TournamentDashboard user={user} />}
 
         {mainTab === "breeding" && (
           <>
             <div style={{ ...s.card, marginBottom: 14 }}>
-              <input
-                type="text"
-                placeholder="Search pigeon name or ring to check pedigree & siblings..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                style={s.input}
-              />
+              <input type="text" placeholder="Search pigeon name or ring to check pedigree & siblings..." value={search} onChange={(e) => setSearch(e.target.value)} style={s.input} />
               {pedigreeMatches.map((m, idx) => (
                 <div key={m.uniqueKey || idx} style={{ ...s.pedigreeBox, marginTop: 8, borderColor: m.isBreeding ? "#ef4444" : "#059669", color: "#0f172a" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
                     <strong style={{ color: "#064e3b", fontSize: 14 }}>{m.name} ({m.gender})</strong>
                     <span style={{ ...s.ageBadge, background: m.isBreeding ? "#dc2626" : "#059669" }}>{m.statusBadge}</span>
                   </div>
-                  <div style={{ fontSize: 12, marginTop: 4 }}>
-                    <strong>Father:</strong> {m.father} | <strong>Mother:</strong> {m.mother} | <strong>Date:</strong> {m.comeDate || "N/A"}
-                  </div>
-                  {m.children && m.children.length > 0 && (
-                    <div style={{ fontSize: 12, marginTop: 4, color: "#0369a1" }}><strong>Offspring:</strong> {m.children.join(", ")}</div>
-                  )}
-                  {m.fullSiblings?.length > 0 && (
-                    <div style={{ fontSize: 12, marginTop: 4, color: "#065f46" }}><strong>Full Siblings:</strong> {m.fullSiblings.join(", ")}</div>
-                  )}
-                  {m.halfSiblings?.length > 0 && (
-                    <div style={{ fontSize: 12, marginTop: 4, color: "#b45309" }}><strong>Half Siblings:</strong> {m.halfSiblings.join(" | ")}</div>
-                  )}
+                  <div style={{ fontSize: 12, marginTop: 4 }}><strong>Father:</strong> {m.father} | <strong>Mother:</strong> {m.mother} | <strong>Date:</strong> {m.comeDate || "N/A"}</div>
+                  {m.children?.length > 0 && <div style={{ fontSize: 12, marginTop: 4, color: "#0369a1" }}><strong>Offspring:</strong> {m.children.join(", ")}</div>}
+                  {m.fullSiblings?.length > 0 && <div style={{ fontSize: 12, marginTop: 4, color: "#065f46" }}><strong>Full Siblings:</strong> {m.fullSiblings.join(", ")}</div>}
+                  {m.halfSiblings?.length > 0 && <div style={{ fontSize: 12, marginTop: 4, color: "#b45309" }}><strong>Half Siblings:</strong> {m.halfSiblings.join(" | ")}</div>}
                 </div>
               ))}
             </div>
@@ -305,34 +219,21 @@ export default function App() {
                 <div style={s.row}>
                   <input type="text" list="male-roster-list" placeholder="Male (Father) Name / Ring" value={maleName} onChange={(e) => setMaleName(e.target.value)} style={s.input} />
                   <datalist id="male-roster-list">{rosterMales.map((b, i) => <option key={b.id || i} value={b.name} />)}</datalist>
-
                   <input type="text" list="female-roster-list" placeholder="Female (Mother) Name / Ring" value={femaleName} onChange={(e) => setFemaleName(e.target.value)} style={s.input} />
                   <datalist id="female-roster-list">{rosterFemales.map((b, i) => <option key={b.id || i} value={b.name} />)}</datalist>
                 </div>
-
-                {relationAlert && (
-                  <div style={{ padding: "8px 12px", borderRadius: 8, fontSize: 13, fontWeight: 700, background: relationAlert.startsWith("SAFE") ? "#ecfdf5" : "#fef3c7", color: relationAlert.startsWith("SAFE") ? "#065f46" : "#b45309" }}>
-                    {relationAlert}
-                  </div>
-                )}
-
-                <div>
-                  <label style={s.label}>Pairing Date</label>
-                  <input type="date" value={pairingDate} onChange={(e) => setPairingDate(e.target.value)} style={s.input} />
-                </div>
-
+                {relationAlert && <div style={{ padding: "8px 12px", borderRadius: 8, fontSize: 13, fontWeight: 700, background: relationAlert.startsWith("SAFE") ? "#ecfdf5" : "#fef3c7", color: relationAlert.startsWith("SAFE") ? "#065f46" : "#b45309" }}>{relationAlert}</div>}
+                <div><label style={s.label}>Pairing Date</label><input type="date" value={pairingDate} onChange={(e) => setPairingDate(e.target.value)} style={s.input} /></div>
                 <button type="submit" style={s.greenBtn}>Save Breeding Pair</button>
               </form>
             </section>
 
-            {viewMode === "roster" ? (
-              <BirdsRoster userId={user.uid} loftBirds={loftBirds} savedPairs={savedPairs} />
-            ) : (
-              <RecordsList viewMode={viewMode} savedPairs={activePairs} moultingBabies={moultingBabies} adultPigeons={adultPigeons} onDelete={handleDelete} onSaveAdult={handleSaveAdult} />
-            )}
+            {viewMode === "roster" ? <BirdsRoster userId={user.uid} loftBirds={loftBirds} savedPairs={savedPairs} /> : <RecordsList viewMode={viewMode} savedPairs={activePairs} moultingBabies={moultingBabies} adultPigeons={adultPigeons} onDelete={handleDelete} onSaveAdult={handleSaveAdult} />}
           </>
         )}
       </main>
+
+      <SideDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} user={user} userProfile={userProfile} mainTab={mainTab} setMainTab={setMainTab} onLogout={() => signOut(auth)} />
     </div>
   );
 }
