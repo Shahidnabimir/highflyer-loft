@@ -36,10 +36,11 @@ export default function LiveScoreboard({ tournament, user, onBack }) {
           <tbody>
             {sorted.map((loft, rank) => {
               const out = getReleaseStatus(tournament, loft).isCancelled;
+              const rainNext = loft.rescheduledDate && loft.rescheduledDate > tournament.matchDate && !loft.birdsLocked;
               return (
-                <tr key={loft.id} style={{ borderBottom: '1px solid #cbd5e1', background: out ? '#fef2f2' : rank === 0 && loft.totalMinutes > 0 ? '#fefce8' : '#fff' }}>
+                <tr key={loft.id} style={{ borderBottom: '1px solid #cbd5e1', background: out ? '#fef2f2' : rainNext ? '#eff6ff' : rank === 0 && loft.totalMinutes > 0 ? '#fefce8' : '#fff' }}>
                   <td style={{ padding: '8px', fontWeight: 'bold' }}>
-                    {out ? '❌' : `#${rank + 1}`} {loft.loftName} (Form #{loft.serialNo || '01'})
+                    {out ? '❌' : rainNext ? '🌧️' : `#${rank + 1}`} {loft.loftName} (Form #{loft.serialNo || '01'})
                     <div style={{ fontSize: '10px', fontWeight: 'normal', color: '#64748b' }}>Ustad: {loft.ustad || '-'} | Munsif: {loft.munsif || '-'}</div>
                   </td>
                   {Array.from({ length: count }, (_, i) => {
@@ -47,14 +48,14 @@ export default function LiveScoreboard({ tournament, user, onBack }) {
                     const mins = calcBirdMinutes(tournament.releaseTime, tournament.borderLine, tournament.endTime, time);
                     return (
                       <td key={i} style={{ padding: '6px', borderLeft: '1px solid #e2e8f0', verticalAlign: 'top' }}>
-                        {out ? <span style={{ color: '#dc2626', fontSize: '10px' }}>OUT</span> : time ? (
+                        {out ? <span style={{ color: '#dc2626', fontSize: '10px' }}>OUT</span> : rainNext ? <span style={{ color: '#1d4ed8', fontSize: '10px' }}>RAIN</span> : time ? (
                           <div><strong>{time}</strong> ({mins > 0 ? formatHrsMins(mins) : 'CUT'}){gps?.lat && <div style={{ fontSize: '9px', color: gps.ok ? '#15803d' : '#b91c1c' }}>📍 {gps.lat}, {gps.lng}</div>}</div>
                         ) : <span style={{ color: '#94a3b8' }}>-</span>}
                       </td>
                     );
                   })}
-                  <td style={{ padding: '8px', borderLeft: '1px solid #cbd5e1', fontWeight: 'bold', fontSize: '12px', color: out ? '#dc2626' : '#166534' }}>
-                    {out ? '❌ CANCELLED (>7m)' : formatHrsMins(loft.totalMinutes)}
+                  <td style={{ padding: '8px', borderLeft: '1px solid #cbd5e1', fontWeight: 'bold', fontSize: '11px', color: out ? '#dc2626' : rainNext ? '#1d4ed8' : '#166534' }}>
+                    {out ? '❌ CANCELLED (>7m)' : rainNext ? `🌧️ NEXT DAY (${loft.rescheduledDate})` : formatHrsMins(loft.totalMinutes)}
                   </td>
                 </tr>
               );
@@ -65,4 +66,3 @@ export default function LiveScoreboard({ tournament, user, onBack }) {
     </div>
   );
 }
-
