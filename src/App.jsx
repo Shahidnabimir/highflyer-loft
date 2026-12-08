@@ -185,7 +185,7 @@ export default function App() {
         </div>
 
         {mainTab === "admin" && isAdmin && <AdminDashboard user={user} />}
-        {mainTab === "flying" && <FlyingDashboard user={user} loftBirds={loftBirds} savedPairs={savedPairs} />}
+        {mainTab === "flying" && <FlyingDashboard userId={user.uid} />}
         {mainTab === "tournament" && <TournamentDashboard user={user} />}
 
         {mainTab === "breeding" && (
