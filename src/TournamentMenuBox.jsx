@@ -3,6 +3,7 @@ import { s } from './styles.js';
 
 export default function TournamentMenuBox({ view, setView, year, setYear, onOrganise }) {
   const years =;
+  const currentIdx = Math.max(0, years.indexOf(year));
   const tabs = [
     { id: 'live', label: '🔴 Live' },
     { id: 'upcoming', label: '📅 Upcoming' },
@@ -36,7 +37,7 @@ export default function TournamentMenuBox({ view, setView, year, setYear, onOrga
         <span style={{ fontSize: '12px', fontWeight: 'bold', minWidth: '75px' }}>Year: {year}</span>
         <input
           type="range" min={0} max={years.length - 1}
-          value={years.indexOf(year)}
+          value={currentIdx}
           onChange={(e) => setYear(years[Number(e.target.value)])}
           style={{ flex: 1, accentColor: '#16a34a', cursor: 'pointer' }}
         />
