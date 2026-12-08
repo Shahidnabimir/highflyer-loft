@@ -19,8 +19,9 @@ import {
   buildPigeonStats,
 } from './flyingHelpers.js';
 
-export default function FlyingDashboard({ userId }) {
+export default function FlyingDashboard({ userId, user }) {
   const db = getFirestore();
+  userId = userId || user?.uid;
   const [birds, setBirds] = useState([]);
   const [logs, setLogs] = useState([]);
   const [tab, setTab] = useState('ranking'); // "birds", "ranking", or "missing"
@@ -38,7 +39,8 @@ export default function FlyingDashboard({ userId }) {
   const [startTime, setStartTime] = useState('06:00');
   const [landInputs, setLandInputs] = useState({});
 
-  useEffect(() => {
+    useEffect(() => {
+    if (!userId) return;
     const q1 = query(
       collection(db, 'flying_pigeons'),
       where('loftId', '==', userId)
