@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { getAuth } from 'firebase/auth';
 import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, serverTimestamp } from 'firebase/firestore';
 import { s } from './styles.js';
 import { getTourneyStatus } from './tournamentUtils.js';
@@ -9,19 +10,22 @@ import TournamentBoard from './TournamentBoard.jsx';
 
 export default function TournamentDashboard({ user }) {
   const db = getFirestore();
+  const uid = user?.uid || getAuth().currentUser?.uid;
   const [list, setList] = useState([]);
-  const [view, setView] = useState('upcoming');
+  const [view, setView] = useState('mine');
   const [year, setYear] = useState(new Date().getFullYear());
   const [editing, setEditing] = useState(null);
-  const [active, setActive] = useState(null);
+  const [activeId, setActiveId] = useState(null);
 
   useEffect(() => {
     return onSnapshot(collection(db, 'tournaments'), (snap) => {
-      const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const seen = new Set();
+      const items = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .filter((item) => (seen.has(item.id) ? false : seen.add(item.id)));
       setList(items);
-      if (active) setActive(items.find((i) => i.id === active.id) || null);
     });
-  }, [db, active?.id]);
+  }, [db]);
 
   const handleSave = async (data) => {
     try {
@@ -29,10 +33,10 @@ export default function TournamentDashboard({ user }) {
         const { id, ...rest } = data;
         await updateDoc(doc(db, 'tournaments', id), rest);
       } else {
-        await addDoc(collection(db, 'tournaments'), { ...data, createdAt: serverTimestamp() });
+        const ref = await addDoc(collection(db, 'tournaments'), { ...data, createdAt: serverTimestamp() });
+        setActiveId(ref.id);
       }
-      setYear(Number(data.matchDate.slice(0, 4)));
-      setView(getTourneyStatus(data).isMatchDay ? 'live' : 'upcoming');
+      setView('mine');
       setEditing(null);
     } catch (err) {
       alert('Error saving tournament: ' + err.message);
@@ -42,12 +46,17 @@ export default function TournamentDashboard({ user }) {
   const handleDelete = async (id) => {
     if (window.confirm('Delete this tournament permanently?')) {
       await deleteDoc(doc(db, 'tournaments', id));
+      setActiveId(null);
     }
   };
 
-  if (active) return <TournamentBoard tournament={active} user={user} onBack={() => setActive(null)} />;
+  const active = list.find((t) => t.id === activeId);
+  if (active && !editing) {
+    return <TournamentBoard tournament={active} user={user} onBack={() => setActiveId(null)} onEdit={setEditing} onDelete={handleDelete} />;
+  }
 
-  const filtered = list.filter((t) => {
+  const myList = list.filter((t) => uid && (t.organizerUid === uid || t.createdBy === uid));
+  const filtered = view === 'mine' ? myList : list.filter((t) => {
     if (!t.matchDate?.startsWith(String(year))) return false;
     const { isMatchDay, isEnded } = getTourneyStatus(t);
     if (view === 'live') return isMatchDay && !isEnded;
@@ -57,14 +66,13 @@ export default function TournamentDashboard({ user }) {
 
   return (
     <div>
-      <TournamentMenuBox view={view} setView={setView} year={year} setYear={setYear} onOrganise={() => setEditing(editing ? null : {})} />
+      <TournamentMenuBox view={view} setView={setView} year={year} setYear={setYear} myCount={myList.length}
+        onOrganise={() => { setActiveId(null); setEditing(editing ? null : {}); }} />
       {editing && <TournamentForm user={user} initial={editing.id ? editing : null} onSave={handleSave} onCancel={() => setEditing(null)} />}
       {!editing && filtered.length === 0 && (
-        <div style={{ ...s.card, textAlign: 'center', color: '#64748b' }}>No {view} tournaments found for {year}.</div>
+        <div style={{ ...s.card, textAlign: 'center', color: '#64748b' }}>No tournaments found here.</div>
       )}
-      {!editing && filtered.map((t) => (
-        <TournamentCard key={t.id} t={t} user={user} onSelect={setActive} onEdit={setEditing} onDelete={handleDelete} />
-      ))}
+      {!editing && filtered.map((t) => <TournamentCard key={t.id} t={t} onSelect={(item) => setActiveId(item.id)} />)}
     </div>
   );
 }
