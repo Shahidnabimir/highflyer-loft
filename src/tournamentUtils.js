@@ -9,21 +9,28 @@ export function getTomorrowStr() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+export function getLoftDate(t, loft) {
+  return loft?.rescheduledDate || loft?.flightDate || t.matchDate || '';
+}
+
 export function getTourneyStatus(t) {
   const now = new Date();
   const todayStr = localTodayStr();
-  const hasRainToday = (t.lofts || []).some((l) => l.rescheduledDate === todayStr);
-  const hasFutureRain = (t.lofts || []).some((l) => l.rescheduledDate && l.rescheduledDate > todayStr);
+  const lofts = t.lofts || [];
+  const dates = lofts.length ? lofts.map((l) => getLoftDate(t, l)).filter(Boolean) : [t.matchDate].filter(Boolean);
   const isRegClosed = Boolean(t.regEndDate && todayStr > t.regEndDate);
-  const isMatchDay = Boolean((t.matchDate && todayStr === t.matchDate) || hasRainToday);
-  const isPastMatch = Boolean(t.matchDate && todayStr > t.matchDate && !hasRainToday && !hasFutureRain);
-  let isEnded = isPastMatch;
-  if (isMatchDay && t.endTime) {
+  const isMatchDay = dates.includes(todayStr);
+  const hasFuture = dates.some((d) => d > todayStr);
+  const allPast = dates.length > 0 && dates.every((d) => d < todayStr);
+
+  let isEnded = allPast;
+  if (isMatchDay && !hasFuture && t.endTime) {
     const [h, m] = t.endTime.split(':').map(Number);
     const endDt = new Date();
     endDt.setHours(h, m, 0, 0);
-    if (now >= endDt && !hasFutureRain) isEnded = true;
+    if (now >= endDt) isEnded = true;
   }
+
   let badge = 'REGISTRATION OPEN';
   if (isEnded) badge = 'COMPLETED';
   else if (isMatchDay) badge = 'LIVE';
@@ -32,26 +39,27 @@ export function getTourneyStatus(t) {
 }
 
 export function getReleaseStatus(t, loft) {
-  const activeDate = loft?.rescheduledDate || t.matchDate;
-  if (!t.releaseTime || !activeDate) return { deadlineStr: '', isCancelled: false };
+  const activeDate = getLoftDate(t, loft);
+  if (!t.releaseTime || !activeDate) return { deadlineStr: '', isCancelled: false, isToday: false };
   const [h, m] = t.releaseTime.split(':').map(Number);
   const totalDeadlineMins = h * 60 + m + 7;
   const dh = String(Math.floor(totalDeadlineMins / 60) % 24).padStart(2, '0');
   const dm = String(totalDeadlineMins % 60).padStart(2, '0');
   const deadlineStr = `${dh}:${dm}`;
-
-  if (loft?.birdsLocked) return { deadlineStr, isCancelled: false };
   const todayStr = localTodayStr();
-  if (todayStr > activeDate) return { deadlineStr, isCancelled: true };
-  if (todayStr === activeDate) {
+  const isToday = todayStr === activeDate;
+
+  if (loft?.birdsLocked) return { deadlineStr, isCancelled: false, isToday };
+  if (todayStr > activeDate) return { deadlineStr, isCancelled: true, isToday };
+  if (isToday) {
     const now = new Date();
-    if (now.getHours() * 60 + now.getMinutes() > totalDeadlineMins) return { deadlineStr, isCancelled: true };
+    if (now.getHours() * 60 + now.getMinutes() > totalDeadlineMins) return { deadlineStr, isCancelled: true, isToday };
   }
-  return { deadlineStr, isCancelled: false };
+  return { deadlineStr, isCancelled: false, isToday };
 }
 
 export function calcBirdMinutes(releaseTime, borderLine, endTime, landTime) {
-  if (!landTime) return 0;
+  if (!landTime || landTime === 'VOID' || !landTime.includes(':')) return 0;
   const toMins = (str) => { const [h, m] = str.split(':').map(Number); return h * 60 + m; };
   const rel = toMins(releaseTime), border = borderLine ? toMins(borderLine) : rel, end = endTime ? toMins(endTime) : 1440, land = toMins(landTime);
   if (land < border || land > end) return 0;
