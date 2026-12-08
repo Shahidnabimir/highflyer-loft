@@ -1,4 +1,4 @@
-import ErrorCatcher from "./ErrorCatcher.jsx";
+
 import React, { useState, useEffect } from 'react';
 import {
   getFirestore,
