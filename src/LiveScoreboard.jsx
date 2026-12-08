@@ -1,22 +1,37 @@
 import React from 'react';
+import { getAuth } from 'firebase/auth';
 import { s } from './styles.js';
-import { getReleaseStatus, getLoftDate, calcBirdMinutes, formatHrsMins } from './tournamentUtils.js';
+import { getTourneyStatus, getReleaseStatus, getLoftDate, calcBirdMinutes, formatHrsMins } from './tournamentUtils.js';
 import MunsifGate from './MunsifGate.jsx';
 import ScoreboardHeader from './ScoreboardHeader.jsx';
+import { printFinalScorecard } from './printFinalScorecard.js';
 
 export default function LiveScoreboard({ tournament, user, onBack }) {
   const count = Number(tournament.birdsCount) || 7;
+  const authUser = user || getAuth().currentUser;
+  const uid = authUser?.uid || '';
+  const email = (authUser?.email || '').toLowerCase();
+  const isOrganiser = Boolean(uid && uid === (tournament.organizerUid || tournament.createdBy));
+  const isMunsif = (tournament.lofts || []).some((l) => [email, uid.toLowerCase()].includes((l.munsifId || '').trim().toLowerCase()));
+  const isViewer = !isOrganiser && !isMunsif;
+
+  const { isEnded } = getTourneyStatus(tournament);
+  const hasCompletedLoft = (tournament.lofts || []).some((l) => l.birdsLocked && (l.totalMinutes || 0) > 0);
   const sorted = [...(tournament.lofts || [])].sort((a, b) => {
     const aOut = getReleaseStatus(tournament, a).isCancelled ? 1 : 0;
     const bOut = getReleaseStatus(tournament, b).isCancelled ? 1 : 0;
-    if (aOut !== bOut) return aOut - bOut;
-    return (b.totalMinutes || 0) - (a.totalMinutes || 0);
+    return aOut !== bOut ? aOut - bOut : (b.totalMinutes || 0) - (a.totalMinutes || 0);
   });
 
   return (
     <div>
       <style>{`@keyframes blinkRoof{0%,100%{background:#fee2e2;color:#b91c1c}50%{background:#dc2626;color:#fff}}`}</style>
-      <div style={{ marginBottom: '8px' }}><button style={s.darkBtn} onClick={onBack}>← Back to Tournaments</button></div>
+      <div style={{ ...s.row, justifyContent: 'space-between', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
+        <button style={s.darkBtn} onClick={onBack}>← Back to Tournaments</button>
+        {isViewer && (isEnded || hasCompletedLoft) && (
+          <button style={s.greenBtn} onClick={() => printFinalScorecard(tournament)}>📄 Download Final Scorecard (PDF)</button>
+        )}
+      </div>
       <MunsifGate tournament={tournament} user={user} />
       <ScoreboardHeader tournament={tournament} />
 
@@ -62,13 +77,6 @@ export default function LiveScoreboard({ tournament, user, onBack }) {
           </tbody>
         </table>
       </div>
-
-      {tournament.auditLogs?.length > 0 && (
-        <div style={{ ...s.card, fontSize: '11px', color: '#334155', background: '#f8fafc' }}>
-          <strong>🔒 Tamper-Proof Live Audit Trail ({tournament.auditLogs.length} Verified Events):</strong>
-          {tournament.auditLogs.slice().reverse().map((log, i) => <div key={i} style={{ marginTop: '3px' }}>• {log}</div>)}
-        </div>
-      )}
     </div>
   );
 }
