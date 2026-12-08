@@ -1,47 +1,57 @@
 import React, { useState } from 'react';
+import { getAuth } from 'firebase/auth';
 import { s } from './styles.js';
 
+function addDays(dateStr, days) {
+  if (!dateStr) return '';
+  const d = new Date(`${dateStr}T00:00:00`);
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export default function TournamentForm({ user, initial, onSave, onCancel }) {
+  const authUser = user || getAuth().currentUser;
   const [f, setF] = useState(initial || {
-    name: '', organiser: user?.displayName || '', phone: '',
-    matchDate: '', regEndDate: '', releaseTime: '06:00',
+    name: '', organiser: authUser?.displayName || '', phone: '',
+    regEndDate: '', matchDate: '', matchEndDate: '', releaseTime: '05:30',
     borderLine: '07:00', endTime: '18:00', birdsCount: 7,
     prize1: '', prize2: '', prize3: ''
   });
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const minStart = addDays(f.regEndDate, 10);
 
   const submit = (e) => {
     e.preventDefault();
-    if (!f.name || !f.matchDate || !f.regEndDate) return alert('Fill required fields');
+    if (!f.name || !f.regEndDate || !f.matchDate) return alert('Fill required fields');
+    if (f.matchDate < minStart) return alert(`Tournament Start Date must be at least 10 days after Reg End Date (Earliest: ${minStart}).`);
+    const finalEnd = f.matchEndDate && f.matchEndDate >= f.matchDate ? f.matchEndDate : f.matchDate;
     const regEndMs = new Date(`${f.regEndDate}T23:59:59`).getTime();
     onSave({
-      ...f,
-      birdsCount: Number(f.birdsCount) || 7,
-      organizerUid: initial?.organizerUid || user?.uid,
-      regEndMs,
-      lofts: initial?.lofts || [],
-      auditLogs: initial?.auditLogs || []
+      ...f, matchEndDate: finalEnd, birdsCount: Number(f.birdsCount) || 7,
+      organizerUid: initial?.organizerUid || authUser?.uid, regEndMs,
+      lofts: initial?.lofts || [], auditLogs: initial?.auditLogs || []
     });
   };
 
   return (
     <form onSubmit={submit} style={s.card}>
-      <h3>{initial ? 'Edit Tournament' : 'New Tournament'}</h3>
+      <h3>{initial ? 'Edit Tournament' : 'New Tournament (10-Day Reg Lock)'}</h3>
       <div style={s.row}>
         <input style={s.input} placeholder="Tournament Name *" value={f.name} onChange={set('name')} required />
         <input style={s.input} placeholder="Organiser Name *" value={f.organiser} onChange={set('organiser')} required />
         <input style={s.input} placeholder="Phone Number *" value={f.phone} onChange={set('phone')} required />
       </div>
       <div style={s.row}>
-        <div style={s.col}><label style={s.label}>Match Date *</label><input type="date" style={s.input} value={f.matchDate} onChange={set('matchDate')} required /></div>
         <div style={s.col}><label style={s.label}>Reg End Date *</label><input type="date" style={s.input} value={f.regEndDate} onChange={set('regEndDate')} required /></div>
-        <div style={s.col}><label style={s.label}>Birds Participating</label><input type="number" style={s.input} value={f.birdsCount} onChange={set('birdsCount')} /></div>
+        <div style={s.col}><label style={s.label}>Start Date (Min +10d) *</label><input type="date" min={minStart} style={s.input} value={f.matchDate} onChange={set('matchDate')} required /></div>
+        <div style={s.col}><label style={s.label}>End Date (Range) *</label><input type="date" min={f.matchDate || minStart} style={s.input} value={f.matchEndDate} onChange={set('matchEndDate')} required /></div>
       </div>
       <div style={s.row}>
-        <div style={s.col}><label style={s.label}>Release Time</label><input type="time" style={s.input} value={f.releaseTime} onChange={set('releaseTime')} /></div>
+        <div style={s.col}><label style={s.label}>Udaan Time</label><input type="time" style={s.input} value={f.releaseTime} onChange={set('releaseTime')} /></div>
         <div style={s.col}><label style={s.label}>Border Line</label><input type="time" style={s.input} value={f.borderLine} onChange={set('borderLine')} /></div>
-        <div style={s.col}><label style={s.label}>End Time</label><input type="time" style={s.input} value={f.endTime} onChange={set('endTime')} /></div>
+        <div style={s.col}><label style={s.label}>Cut-Off Time</label><input type="time" style={s.input} value={f.endTime} onChange={set('endTime')} /></div>
+        <div style={s.col}><label style={s.label}>Birds</label><input type="number" style={s.input} value={f.birdsCount} onChange={set('birdsCount')} /></div>
       </div>
       <div style={s.row}>
         <input style={s.input} placeholder="1st Prize" value={f.prize1} onChange={set('prize1')} />
@@ -55,3 +65,4 @@ export default function TournamentForm({ user, initial, onSave, onCancel }) {
     </form>
   );
 }
+
