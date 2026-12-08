@@ -14,11 +14,14 @@ export default function TournamentForm({ user, initial, onSave, onCancel }) {
   const submit = (e) => {
     e.preventDefault();
     if (!f.name || !f.matchDate || !f.regEndDate) return alert('Fill required fields');
+    const regEndMs = new Date(`${f.regEndDate}T23:59:59`).getTime();
     onSave({
       ...f,
       birdsCount: Number(f.birdsCount) || 7,
-      createdBy: initial?.createdBy || user?.uid || 'organiser',
-      lofts: initial?.lofts || []
+      organizerUid: initial?.organizerUid || user?.uid,
+      regEndMs,
+      lofts: initial?.lofts || [],
+      auditLogs: initial?.auditLogs || []
     });
   };
 
