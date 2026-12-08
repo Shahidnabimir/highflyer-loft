@@ -22,10 +22,12 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
     const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     navigator.geolocation?.getCurrentPosition(
       (pos) => {
-        const dist = calcDistanceMeters(loft.lat, loft.lng, pos.coords.latitude, pos.coords.longitude);
-        onLogLanding(loft.id, idx, hhmm, { ok: dist !== null && dist <= 100, dist });
+        const lat = pos.coords.latitude.toFixed(6);
+        const lng = pos.coords.longitude.toFixed(6);
+        const dist = calcDistanceMeters(loft.lat, loft.lng, lat, lng);
+        onLogLanding(loft.id, idx, hhmm, { ok: dist !== null && dist <= 100, dist, lat, lng });
       },
-      () => onLogLanding(loft.id, idx, hhmm, { ok: false, dist: null })
+      () => onLogLanding(loft.id, idx, hhmm, { ok: false, dist: null, lat: null, lng: null })
     );
   };
 
@@ -79,3 +81,4 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
     </div>
   );
 }
+
