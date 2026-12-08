@@ -4,6 +4,7 @@ import { getFirestore, doc, updateDoc } from 'firebase/firestore';
 import { s } from './styles.js';
 import { getTourneyStatus, calcBirdMinutes } from './tournamentUtils.js';
 import TournamentControls from './TournamentControls.jsx';
+import BatchMunsifAssign from './BatchMunsifAssign.jsx';
 import LoftFlightCard from './LoftFlightCard.jsx';
 
 export default function TournamentBoard({ tournament, user, onBack, onEdit, onDelete }) {
@@ -12,17 +13,15 @@ export default function TournamentBoard({ tournament, user, onBack, onEdit, onDe
   const owner = tournament.organizerUid || tournament.createdBy || tournament.userId;
   const isOwner = Boolean(uid && (!owner || uid === owner));
   const { badge, isRegClosed, isMatchDay, isEnded } = getTourneyStatus(tournament);
+  const windowStr = tournament.matchEndDate && tournament.matchEndDate !== tournament.matchDate
+    ? `${tournament.matchDate} → ${tournament.matchEndDate}` : tournament.matchDate;
 
   const handleLogLanding = async (loftId, idx, timeStr, gpsInfo) => {
     const updatedLofts = (tournament.lofts || []).map((l) => {
       if (l.id !== loftId) return l;
-      const birds = [...l.birds];
-      const gpsChecks = [...(l.gpsChecks || Array(birds.length).fill(null))];
-      birds[idx] = timeStr;
-      gpsChecks[idx] = gpsInfo;
-      const totalMinutes = birds.reduce(
-        (sum, t) => sum + calcBirdMinutes(tournament.releaseTime, tournament.borderLine, tournament.endTime, t), 0
-      );
+      const birds = [...l.birds], gpsChecks = [...(l.gpsChecks || Array(birds.length).fill(null))];
+      birds[idx] = timeStr; gpsChecks[idx] = gpsInfo;
+      const totalMinutes = birds.reduce((sum, t) => sum + calcBirdMinutes(tournament.releaseTime, tournament.borderLine, tournament.endTime, t), 0);
       return { ...l, birds, gpsChecks, totalMinutes };
     });
     await updateDoc(doc(db, 'tournaments', tournament.id), { lofts: updatedLofts });
@@ -48,10 +47,11 @@ export default function TournamentBoard({ tournament, user, onBack, onEdit, onDe
             </div>
           )}
         </div>
-        <p><strong>Rules:</strong> Udaan {tournament.releaseTime} | Border {tournament.borderLine} | Cut-off {tournament.endTime} | Birds: {tournament.birdsCount}</p>
+        <p><strong>Window:</strong> {windowStr} | <strong>Udaan:</strong> {tournament.releaseTime} | <strong>Border:</strong> {tournament.borderLine} | <strong>Cut-off:</strong> {tournament.endTime}</p>
         <p><strong>Prizes:</strong> 1st: {tournament.prize1 || '-'} | 2nd: {tournament.prize2 || '-'} | 3rd: {tournament.prize3 || '-'}</p>
       </div>
       <TournamentControls tournament={tournament} isOwner={isOwner} />
+      {isOwner && <BatchMunsifAssign tournament={tournament} />}
       {sorted.map((loft, rank) => (
         <LoftFlightCard key={loft.id} loft={loft} rank={rank} tournament={tournament}
           isOwner={isOwner} canEdit={isOwner && isMatchDay && !isEnded} isRegClosed={isRegClosed}
