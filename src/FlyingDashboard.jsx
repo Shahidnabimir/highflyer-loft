@@ -201,7 +201,7 @@ export default function FlyingDashboard({ userId, user }) {
   String(b.name || '').toLowerCase().includes(search.toLowerCase())
 );
 
-  const filteredBirds = birds.filter((b) =>
+  
     b.name.toLowerCase().includes(search.toLowerCase())
   );
 
