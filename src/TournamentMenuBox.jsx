@@ -26,7 +26,7 @@ export default function TournamentMenuBox({ view, setView, year, setYear, onOrga
         </button>
       </div>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '12px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
         {tabs.map((t) => (
           <button key={t.id} style={pill(view === t.id)} onClick={() => setView(t.id)}>
             {t.label}
@@ -34,8 +34,8 @@ export default function TournamentMenuBox({ view, setView, year, setYear, onOrga
         ))}
       </div>
 
-      {view !== 'mine' && (
-        <div style={{ ...s.row, alignItems: 'center', gap: '10px' }}>
+      {view === 'completed' && (
+        <div style={{ ...s.row, alignItems: 'center', gap: '10px', marginTop: '12px', paddingTop: '10px', borderTop: '1px solid #e2e8f0' }}>
           <span style={{ fontSize: '12px', fontWeight: 'bold', minWidth: '75px' }}>Year: {year}</span>
           <input
             type="range" min={0} max={years.length - 1}
