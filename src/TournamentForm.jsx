@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { s } from './styles.js';
 
-export default function TournamentForm({ user, onSave, onCancel }) {
-  const [f, setF] = useState({
+export default function TournamentForm({ user, initial, onSave, onCancel }) {
+  const [f, setF] = useState(initial || {
     name: '', organiser: user?.displayName || '', phone: '',
     matchDate: '', regEndDate: '', releaseTime: '06:00',
     borderLine: '07:00', endTime: '18:00', birdsCount: 7,
@@ -14,12 +14,17 @@ export default function TournamentForm({ user, onSave, onCancel }) {
   const submit = (e) => {
     e.preventDefault();
     if (!f.name || !f.matchDate || !f.regEndDate) return alert('Fill required fields');
-    onSave({ ...f, birdsCount: Number(f.birdsCount), createdBy: user.uid, lofts: [] });
+    onSave({
+      ...f,
+      birdsCount: Number(f.birdsCount) || 7,
+      createdBy: initial?.createdBy || user?.uid || 'organiser',
+      lofts: initial?.lofts || []
+    });
   };
 
   return (
     <form onSubmit={submit} style={s.card}>
-      <h3>New Tournament (Zero-Edit Lock Applies)</h3>
+      <h3>{initial ? 'Edit Tournament' : 'New Tournament'}</h3>
       <div style={s.row}>
         <input style={s.input} placeholder="Tournament Name *" value={f.name} onChange={set('name')} required />
         <input style={s.input} placeholder="Organiser Name *" value={f.organiser} onChange={set('organiser')} required />
@@ -41,7 +46,7 @@ export default function TournamentForm({ user, onSave, onCancel }) {
         <input style={s.input} placeholder="3rd Prize" value={f.prize3} onChange={set('prize3')} />
       </div>
       <div style={s.row}>
-        <button type="submit" style={s.greenBtn}>Lock & Create Tournament</button>
+        <button type="submit" style={s.greenBtn}>{initial ? 'Save Changes' : 'Create Tournament'}</button>
         <button type="button" style={s.logoutBtn} onClick={onCancel}>Cancel</button>
       </div>
     </form>
