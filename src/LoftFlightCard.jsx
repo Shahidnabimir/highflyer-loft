@@ -45,8 +45,8 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
       {fillOpen && (
         <div style={{ background: '#f8fafc', padding: '8px', borderRadius: '6px', marginTop: '8px' }}>
           <div style={{ marginBottom: '6px' }}>
-            <label style={s.label}>Loft Flight Date (Batch / Reschedule Date)</label>
-            <input type="date" style={s.input} value={flightDate} onChange={(e) => setFlightDate(e.target.value)} />
+            <label style={s.label}>Loft Flight Date ({tournament.matchDate} → {tournament.matchEndDate || tournament.matchDate})</label>
+            <input type="date" min={tournament.matchDate} max={tournament.matchEndDate || tournament.matchDate} style={s.input} value={flightDate} onChange={(e) => setFlightDate(e.target.value)} />
           </div>
           <div style={s.row}>
             <input style={s.input} placeholder="Assigned Munsif Name *" value={munsif} onChange={(e) => setMunsif(e.target.value)} />
