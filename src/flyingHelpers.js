@@ -1,10 +1,10 @@
 export function calcFlightMins(start, land) {
   if (!start || !land) return 0;
-  const [sh, sm] = start.split(':').map(Number);
-  const [lh, lm] = land.split(':').map(Number);
+  const [sh, sm] = String(start).split(':').map(Number);
+  const [lh, lm] = String(land).split(':').map(Number);
   let diff = lh * 60 + lm - (sh * 60 + sm);
   if (diff < 0) diff += 24 * 60;
-  return diff;
+  return isNaN(diff) ? 0 : diff;
 }
 
 export function formatHrsMins(totalMins) {
@@ -14,25 +14,23 @@ export function formatHrsMins(totalMins) {
   return `${h}h ${m}m`;
 }
 
-// Groups all completed flights by pigeon and ranks #1 highest hours at top
-export function buildPigeonStats(logs) {
+export function buildPigeonStats(logs = []) {
   const map = {};
   logs.forEach((l) => {
-    if (!l.landTime) return;
-    const key = l.pigeonName.trim().toLowerCase();
+    if (!l || !l.landTime) return;
+    const rawName = String(l.pigeonName || 'Unnamed Pigeon').trim();
+    const key = rawName.toLowerCase();
     if (!map[key]) {
-      map[key] = { name: l.pigeonName, totalMins: 0, flights: [] };
+      map[key] = { name: rawName, totalMins: 0, flights: [] };
     }
-    map[key].totalMins += l.totalMinutes || 0;
+    map[key].totalMins += Number(l.totalMinutes) || 0;
     map[key].flights.push(l);
   });
 
   return Object.values(map)
     .map((p) => ({
       ...p,
-      flights: p.flights.sort((a, b) =>
-        (b.date || '').localeCompare(a.date || '')
-      ),
+      flights: p.flights.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
     }))
     .sort((a, b) => b.totalMins - a.totalMins);
 }
