@@ -6,7 +6,7 @@ import TournamentControls from './TournamentControls.jsx';
 
 export default function TournamentBoard({ tournament, user, onBack }) {
   const db = getFirestore();
-  const isOwner = user?.uid === tournament.createdBy;
+  const isOwner = user?.uid === (tournament.organizerUid || tournament.createdBy);
   const { badge, isRegClosed, isMatchDay, isEnded } = getTourneyStatus(tournament);
 
   const updateTime = async (loftId, idx, val) => {
@@ -34,7 +34,7 @@ export default function TournamentBoard({ tournament, user, onBack }) {
       <button style={s.darkBtn} onClick={onBack}>← Back to Tournaments</button>
       <div style={s.card}>
         <h2>{tournament.name} ({badge})</h2>
-        <p><strong>Rules (Locked):</strong> Release {tournament.releaseTime} | Border {tournament.borderLine} | End {tournament.endTime} | Birds: {tournament.birdsCount}</p>
+        <p><strong>Rules:</strong> Release {tournament.releaseTime} | Border {tournament.borderLine} | End {tournament.endTime} | Birds: {tournament.birdsCount}</p>
         <p><strong>Prizes:</strong> 1st: {tournament.prize1 || '-'} | 2nd: {tournament.prize2 || '-'} | 3rd: {tournament.prize3 || '-'}</p>
       </div>
       <TournamentControls tournament={tournament} isOwner={isOwner} />
