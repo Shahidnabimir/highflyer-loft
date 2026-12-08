@@ -2,92 +2,88 @@ import React, { useState } from 'react';
 import { getAuth } from 'firebase/auth';
 import { getFirestore, doc, updateDoc } from 'firebase/firestore';
 import { s } from './styles.js';
-import { getTourneyStatus, getReleaseStatus, getTomorrowStr, calcBirdMinutes, formatHrsMins, calcDistanceMeters } from './tournamentUtils.js';
+import { getTourneyStatus, getReleaseStatus, calcBirdMinutes, formatHrsMins, calcDistanceMeters } from './tournamentUtils.js';
 
 export default function MunsifGate({ tournament, user }) {
   const db = getFirestore();
   const authUser = user || getAuth().currentUser;
   const myEmail = (authUser?.email || '').trim().toLowerCase(), myUid = (authUser?.uid || '').trim().toLowerCase();
   const count = Number(tournament.birdsCount) || 7;
-  const [drafts, setDrafts] = useState({}), [birdOtps, setBirdOtps] = useState({}), [busyIdx, setBusyIdx] = useState(null);
+  const [birdOtps, setBirdOtps] = useState({}), [busyIdx, setBusyIdx] = useState(null);
   const { isMatchDay, isEnded } = getTourneyStatus(tournament);
 
   if (!isMatchDay || isEnded || (!myEmail && !myUid)) return null;
   const assigned = (tournament.lofts || []).filter((l) => [myEmail, myUid].includes((l.munsifId || '').trim().toLowerCase()));
   if (!assigned.length) return null;
 
-  const lockMorningBirds = async (loft) => {
-    if (getReleaseStatus(tournament, loft).isCancelled) return alert('7-minute release window expired. Loft is cancelled.');
-    const list = drafts[loft.id] || loft.pigeonList || Array.from({ length: count }, () => ({ breed: '', ring: '' }));
-    if (list.some((p) => !p.breed?.trim() || !p.ring?.trim())) return alert('Fill Breed & Ring/Mohar for all birds first.');
-    const min = Math.pow(10, count - 1), birdOtp = String(Math.floor(min + Math.random() * 9 * min));
-    const updated = tournament.lofts.map((l) => (l.id === loft.id ? { ...l, pigeonList: list, birdsLocked: true, birdOtp } : l));
-    await updateDoc(doc(db, 'tournaments', tournament.id), { lofts: updated, auditLogs: [...(tournament.auditLogs || []), `UDAAN LOCKED | Form #${loft.serialNo} released by Munsif ${loft.munsif}`] });
+  const saveUpdate = async (loftId, patch, logText) => {
+    const updated = tournament.lofts.map((l) => {
+      if (l.id !== loftId) return l;
+      const next = { ...l, ...patch };
+      next.totalMinutes = next.birds.reduce((sum, t) => sum + calcBirdMinutes(tournament.releaseTime, tournament.borderLine, tournament.endTime, t), 0);
+      return next;
+    });
+    await updateDoc(doc(db, 'tournaments', tournament.id), { lofts: updated, auditLogs: [...(tournament.auditLogs || []), logText] });
   };
 
-  const postponeRain = async (loft) => {
-    const nextDate = getTomorrowStr();
-    if (!window.confirm(`🌧️ Reject today's flight due to rain/clouds and move Form #${loft.serialNo} (${loft.loftName}) to tomorrow (${nextDate})?`)) return;
-    const updated = tournament.lofts.map((l) => (l.id === loft.id ? { ...l, rescheduledDate: nextDate, birdsLocked: false, birdOtp: '', birds: Array(count).fill(''), gpsChecks: Array(count).fill(null), totalMinutes: 0 } : l));
-    const log = `🌧️ RAIN POSTPONE | Form #${loft.serialNo} (${loft.loftName}) rejected for weather & moved to ${nextDate} by Munsif ${loft.munsif}`;
-    await updateDoc(doc(db, 'tournaments', tournament.id), { lofts: updated, auditLogs: [...(tournament.auditLogs || []), log] });
-  };
-
-  const submitOtpAndTrackGps = (loft, idx) => {
-    if ((birdOtps[`${loft.id}_${idx}`] || '').trim() !== loft.birdOtp) return alert(`Invalid ${count}-digit Bird OTP.`);
+  const recordRoofTouch = (loft, idx) => {
+    if ((birdOtps[`${loft.id}_${idx}`] || '').trim() !== loft.birdOtp) return alert(`Enter valid ${count}-digit OTP first.`);
     setBusyIdx(`${loft.id}_${idx}`);
     const now = new Date(), hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     navigator.geolocation?.getCurrentPosition(async (pos) => {
-      const lat = pos.coords.latitude.toFixed(6), lng = pos.coords.longitude.toFixed(6), dist = calcDistanceMeters(loft.lat, loft.lng, lat, lng), ok = dist !== null && dist <= 100;
-      const updated = tournament.lofts.map((l) => {
-        if (l.id !== loft.id) return l;
-        const birds = [...l.birds], gpsChecks = [...(l.gpsChecks || Array(count).fill(null))];
-        birds[idx] = hhmm; gpsChecks[idx] = { ok, dist, lat, lng };
-        return { ...l, birds, gpsChecks, totalMinutes: birds.reduce((sum, t) => sum + calcBirdMinutes(tournament.releaseTime, tournament.borderLine, tournament.endTime, t), 0) };
-      });
-      await updateDoc(doc(db, 'tournaments', tournament.id), { lofts: updated, auditLogs: [...(tournament.auditLogs || []), `${hhmm} | Form #${loft.serialNo} Bird #${idx + 1} landed | GPS: ${ok ? 'OK' : 'FLAG'} (${dist}m)`] });
+      const lat = pos.coords.latitude.toFixed(6), lng = pos.coords.longitude.toFixed(6);
+      const dist = calcDistanceMeters(loft.lat, loft.lng, lat, lng), ok = dist !== null && dist <= 100;
+      const pending = [...(loft.pendingRoof || Array(count).fill(''))], gpsChecks = [...(loft.gpsChecks || Array(count).fill(null))];
+      pending[idx] = hhmm; gpsChecks[idx] = { ok, dist, lat, lng };
+      await saveUpdate(loft.id, { pendingRoof: pending, gpsChecks }, `${hhmm} | Form #${loft.serialNo} Bird #${idx + 1} ROOF TOUCH (Pending Cage) | GPS: ${dist}m`);
       setBusyIdx(null);
     }, () => { setBusyIdx(null); alert('Enable High Accuracy GPS.'); }, { enableHighAccuracy: true });
+  };
+
+  const confirmCage = async (loft, idx, action) => {
+    const birds = [...loft.birds], pending = [...(loft.pendingRoof || Array(count).fill(''))];
+    const roofTime = pending[idx];
+    if (action === 'cage') {
+      birds[idx] = roofTime; pending[idx] = '';
+      await saveUpdate(loft.id, { birds, pendingRoof: pending }, `✅ PAKKA CAGE | Form #${loft.serialNo} Bird #${idx + 1} verified inside cage (Time: ${roofTime})`);
+    } else if (action === 'flew') {
+      pending[idx] = '';
+      await saveUpdate(loft.id, { pendingRoof: pending }, `🔄 FLEW AGAIN | Form #${loft.serialNo} Bird #${idx + 1} left roof before cage entry (Reset)`);
+    } else if (action === 'falcon') {
+      birds[idx] = 'VOID'; pending[idx] = '';
+      await saveUpdate(loft.id, { birds, pendingRoof: pending }, `🦅 FALCON/LOST | Form #${loft.serialNo} Bird #${idx + 1} voided before cage entry`);
+    }
   };
 
   return (
     <div>
       {assigned.map((loft) => {
-        const { deadlineStr, isCancelled } = getReleaseStatus(tournament, loft);
-        const list = drafts[loft.id] || loft.pigeonList || Array.from({ length: count }, () => ({ breed: '', ring: '' }));
+        const { isCancelled } = getReleaseStatus(tournament, loft);
+        if (isCancelled || !loft.birdsLocked) return null;
         return (
-          <div key={loft.id} style={{ ...s.card, borderLeft: isCancelled ? '4px solid #dc2626' : '4px solid #16a34a' }}>
-            <div style={{ ...s.row, justifyContent: 'space-between', alignItems: 'center' }}>
-              <strong>🛡️ Munsif Duty: Form #{loft.serialNo} — {loft.loftName}</strong>
-              {!isCancelled && <button style={{ ...s.logoutBtn, padding: '4px 8px', fontSize: '11px' }} onClick={() => postponeRain(loft)}>🌧️ Rain: Move to Next Day</button>}
-            </div>
-            {isCancelled ? <div style={{ marginTop: '6px', color: '#991b1b', fontWeight: 'bold', fontSize: '12px' }}>❌ LOFT CANCELLED — Missed 7-min Udaan deadline ({deadlineStr}).</div>
-              : !loft.birdsLocked ? (
-                <div style={{ marginTop: '8px' }}>
-                  <div style={{ fontSize: '12px', color: '#b45309', marginBottom: '4px' }}>⏱️ Lock before {deadlineStr} (7-min limit)</div>
-                  {list.map((p, i) => (
-                    <div key={i} style={{ ...s.row, marginBottom: '4px' }}><span>#{i + 1}</span>
-                      <input style={s.input} placeholder="Breed *" value={p.breed} onChange={(e) => { const n = [...list]; n[i] = { ...n[i], breed: e.target.value }; setDrafts({ ...drafts, [loft.id]: n }); }} />
-                      <input style={s.input} placeholder="Ring/Mohar *" value={p.ring} onChange={(e) => { const n = [...list]; n[i] = { ...n[i], ring: e.target.value }; setDrafts({ ...drafts, [loft.id]: n }); }} />
+          <div key={loft.id} style={{ ...s.card, borderLeft: '4px solid #16a34a' }}>
+            <strong>🛡️ Munsif Cage Verification: Form #{loft.serialNo} — {loft.loftName} (OTP: {loft.birdOtp})</strong>
+            {loft.birds.map((finalTime, i) => {
+              const key = `${loft.id}_${i}`, pend = loft.pendingRoof?.[i];
+              return (
+                <div key={i} style={{ padding: '6px 0', borderBottom: '1px solid #e2e8f0', fontSize: '12px' }}>
+                  <div style={{ ...s.row, justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span><strong>#{i + 1}</strong> {loft.pigeonList?.[i]?.breed} ({loft.pigeonList?.[i]?.ring})</span>
+                    {finalTime === 'VOID' ? <strong style={{ color: '#dc2626' }}>🦅 VOID / FALCON (0m)</strong>
+                      : finalTime ? <strong style={{ color: '#15803d' }}>✅ IN CAGE: {finalTime} ({formatHrsMins(calcBirdMinutes(tournament.releaseTime, tournament.borderLine, tournament.endTime, finalTime))})</strong>
+                      : pend ? <strong style={{ color: '#d97706' }}>⏳ ON ROOF: {pend} (Not Counted Yet)</strong>
+                      : <div style={{ display: 'flex', gap: '4px' }}><input style={{ ...s.input, width: '85px', padding: '4px' }} maxLength={count} placeholder="OTP" value={birdOtps[key] || ''} onChange={(e) => setBirdOtps({ ...birdOtps, [key]: e.target.value })} /><button disabled={busyIdx === key} style={{ ...s.darkBtn, padding: '4px 8px', fontSize: '11px' }} onClick={() => recordRoofTouch(loft, i)}>1. Roof Touch</button></div>}
+                  </div>
+                  {pend && !finalTime && (
+                    <div style={{ ...s.row, gap: '6px', marginTop: '5px' }}>
+                      <button style={{ ...s.greenBtn, padding: '4px 8px', fontSize: '11px' }} onClick={() => confirmCage(loft, i, 'cage')}>✅ 2. Confirm Inside Cage</button>
+                      <button style={{ ...s.darkBtn, padding: '4px 8px', fontSize: '11px' }} onClick={() => confirmCage(loft, i, 'flew')}>🔄 Flew Again (Reset)</button>
+                      <button style={{ ...s.logoutBtn, padding: '4px 8px', fontSize: '11px' }} onClick={() => confirmCage(loft, i, 'falcon')}>🦅 Falcon / Lost</button>
                     </div>
-                  ))}
-                  <button style={s.greenBtn} onClick={() => lockMorningBirds(loft)}>🔒 Lock Birds & Get {count}-Digit OTP</button>
+                  )}
                 </div>
-              ) : (
-                <div style={{ marginTop: '8px' }}>
-                  <div style={{ padding: '5px', background: '#fef9c3', fontSize: '12px', marginBottom: '6px' }}>🔑 <strong>OTP:</strong> <strong>{loft.birdOtp}</strong></div>
-                  {loft.birds.map((time, i) => {
-                    const key = `${loft.id}_${i}`, gps = loft.gpsChecks?.[i];
-                    return (
-                      <div key={i} style={{ ...s.row, justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px solid #e2e8f0', fontSize: '12px' }}>
-                        <span><strong>#{i + 1}</strong> {loft.pigeonList?.[i]?.breed} ({loft.pigeonList?.[i]?.ring})</span>
-                        {time ? <strong>🔒 {time} ({formatHrsMins(calcBirdMinutes(tournament.releaseTime, tournament.borderLine, tournament.endTime, time))})</strong>
-                          : <div style={{ display: 'flex', gap: '4px' }}><input style={{ ...s.input, width: '90px', padding: '4px' }} maxLength={count} placeholder="OTP" value={birdOtps[key] || ''} onChange={(e) => setBirdOtps({ ...birdOtps, [key]: e.target.value })} /><button disabled={busyIdx === key} style={{ ...s.greenBtn, padding: '4px 8px', fontSize: '11px' }} onClick={() => submitOtpAndTrackGps(loft, i)}>Land</button></div>}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              );
+            })}
           </div>
         );
       })}
