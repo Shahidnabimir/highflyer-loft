@@ -12,7 +12,7 @@ export default function TournamentControls({ tournament, isOwner }) {
   const autoSerial = String(nextNum).padStart(2, '0');
 
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ loftName: '', fatherName: '', ustad: '', phone: '', lat: '', lng: '', feeReceipt: '', payStatus: 'PAID' });
+  const [f, setF] = useState({ loftName: '', district: '', ustad: '', phone: '', lat: '', lng: '', feeReceipt: '', payStatus: 'PAID' });
   const { isRegClosed } = getTourneyStatus(tournament);
 
   if (!isOwner || isRegClosed) return null;
@@ -29,7 +29,7 @@ export default function TournamentControls({ tournament, isOwner }) {
       await updateDoc(doc(db, 'tournaments', tournament.id), { lofts: [...existing, newLoft] });
       setOpen(false);
       printEntrySheet(newLoft, tournament);
-      setF({ loftName: '', fatherName: '', ustad: '', phone: '', lat: '', lng: '', feeReceipt: '', payStatus: 'PAID' });
+      setF({ loftName: '', district: '', ustad: '', phone: '', lat: '', lng: '', feeReceipt: '', payStatus: 'PAID' });
     } catch (err) {
       alert('Could not save loft: ' + err.message);
     }
@@ -47,7 +47,7 @@ export default function TournamentControls({ tournament, isOwner }) {
           </div>
           <div style={s.row}>
             <input style={s.input} placeholder="Loft / Owner Name *" value={f.loftName} onChange={set('loftName')} required />
-            <input style={s.input} placeholder="Father's Name" value={f.fatherName} onChange={set('fatherName')} />
+            <input style={s.input} placeholder="District *" value={f.district} onChange={set('district')} required />
           </div>
           <div style={s.row}>
             <input style={s.input} placeholder="Ustad / Khaleefa / Club *" value={f.ustad} onChange={set('ustad')} required />
