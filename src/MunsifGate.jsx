@@ -2,18 +2,22 @@ import React, { useState } from 'react';
 import { getAuth } from 'firebase/auth';
 import { getFirestore, doc, updateDoc } from 'firebase/firestore';
 import { s } from './styles.js';
-import { getTourneyStatus, getReleaseStatus, calcBirdMinutes, formatHrsMins, calcDistanceMeters } from './tournamentUtils.js';
+import { getTourneyStatus, getReleaseStatus, getTomorrowStr, calcBirdMinutes, formatHrsMins, calcDistanceMeters } from './tournamentUtils.js';
+import MunsifMorningLock from './MunsifMorningLock.jsx';
 
 export default function MunsifGate({ tournament, user }) {
   const db = getFirestore();
   const authUser = user || getAuth().currentUser;
   const myEmail = (authUser?.email || '').trim().toLowerCase(), myUid = (authUser?.uid || '').trim().toLowerCase();
   const count = Number(tournament.birdsCount) || 7;
-  const [birdOtps, setBirdOtps] = useState({}), [busyIdx, setBusyIdx] = useState(null);
-  const { isMatchDay, isEnded } = getTourneyStatus(tournament);
+  const [sharedOtp, setSharedOtp] = useState({}), [busyIdx, setBusyIdx] = useState(null);
+  const { isEnded } = getTourneyStatus(tournament);
 
-  if (!isMatchDay || isEnded || (!myEmail && !myUid)) return null;
-  const assigned = (tournament.lofts || []).filter((l) => [myEmail, myUid].includes((l.munsifId || '').trim().toLowerCase()));
+  if (isEnded || (!myEmail && !myUid)) return null;
+  const assigned = (tournament.lofts || []).filter((l) => {
+    const isMine = [myEmail, myUid].includes((l.munsifId || '').trim().toLowerCase());
+    return isMine && getReleaseStatus(tournament, l).isToday;
+  });
   if (!assigned.length) return null;
 
   const saveUpdate = async (loftId, patch, logText) => {
@@ -27,7 +31,7 @@ export default function MunsifGate({ tournament, user }) {
   };
 
   const recordRoofTouch = (loft, idx) => {
-    if ((birdOtps[`${loft.id}_${idx}`] || '').trim() !== loft.birdOtp) return alert(`Enter valid ${count}-digit OTP first.`);
+    if ((sharedOtp[loft.id] || '').trim() !== loft.birdOtp) return alert(`Enter your ${count}-digit Loft OTP in the box above first.`);
     setBusyIdx(`${loft.id}_${idx}`);
     const now = new Date(), hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     navigator.geolocation?.getCurrentPosition(async (pos) => {
@@ -41,44 +45,45 @@ export default function MunsifGate({ tournament, user }) {
   };
 
   const confirmCage = async (loft, idx, action) => {
-    const birds = [...loft.birds], pending = [...(loft.pendingRoof || Array(count).fill(''))];
-    const roofTime = pending[idx];
-    if (action === 'cage') {
-      birds[idx] = roofTime; pending[idx] = '';
-      await saveUpdate(loft.id, { birds, pendingRoof: pending }, `✅ PAKKA CAGE | Form #${loft.serialNo} Bird #${idx + 1} verified inside cage (Time: ${roofTime})`);
-    } else if (action === 'flew') {
-      pending[idx] = '';
-      await saveUpdate(loft.id, { pendingRoof: pending }, `🔄 FLEW AGAIN | Form #${loft.serialNo} Bird #${idx + 1} left roof before cage entry (Reset)`);
-    } else if (action === 'falcon') {
-      birds[idx] = 'VOID'; pending[idx] = '';
-      await saveUpdate(loft.id, { birds, pendingRoof: pending }, `🦅 FALCON/LOST | Form #${loft.serialNo} Bird #${idx + 1} voided before cage entry`);
-    }
+    const birds = [...loft.birds], pending = [...(loft.pendingRoof || Array(count).fill(''))], roofTime = pending[idx];
+    if (action === 'cage') { birds[idx] = roofTime; pending[idx] = ''; await saveUpdate(loft.id, { birds, pendingRoof: pending }, `✅ PAKKA CAGE | Form #${loft.serialNo} Bird #${idx + 1} inside cage (${roofTime})`); }
+    else if (action === 'flew') { pending[idx] = ''; await saveUpdate(loft.id, { pendingRoof: pending }, `🔄 FLEW AGAIN | Form #${loft.serialNo} Bird #${idx + 1} left roof before cage (Reset)`); }
+    else if (action === 'falcon') { birds[idx] = 'VOID'; pending[idx] = ''; await saveUpdate(loft.id, { birds, pendingRoof: pending }, `🦅 FALCON/LOST | Form #${loft.serialNo} Bird #${idx + 1} voided before cage`); }
   };
 
   return (
     <div>
       {assigned.map((loft) => {
-        const { isCancelled } = getReleaseStatus(tournament, loft);
-        if (isCancelled || !loft.birdsLocked) return null;
+        if (!loft.birdsLocked || getReleaseStatus(tournament, loft).isCancelled) {
+          return <MunsifMorningLock key={loft.id} tournament={tournament} loft={loft} count={count} onSaveUpdate={saveUpdate} />;
+        }
+        const otpReady = (sharedOtp[loft.id] || '').trim() === loft.birdOtp;
         return (
           <div key={loft.id} style={{ ...s.card, borderLeft: '4px solid #16a34a' }}>
-            <strong>🛡️ Munsif Cage Verification: Form #{loft.serialNo} — {loft.loftName} (OTP: {loft.birdOtp})</strong>
+            <div style={{ ...s.row, justifyContent: 'space-between', alignItems: 'center' }}>
+              <strong>🛡️ Form #{loft.serialNo} — {loft.loftName}</strong>
+              <button style={{ ...s.logoutBtn, padding: '4px 8px', fontSize: '11px' }} onClick={() => window.confirm('Move loft to tomorrow due to rain?') && saveUpdate(loft.id, { rescheduledDate: getTomorrowStr(), birdsLocked: false, birdOtp: '', pendingRoof: Array(count).fill(''), birds: Array(count).fill(''), gpsChecks: Array(count).fill(null), totalMinutes: 0 }, `🌧️ RAIN POSTPONE | Form #${loft.serialNo} moved to next day`)}>🌧️ Rain: Next Day</button>
+            </div>
+            <div style={{ padding: '6px', background: '#fef9c3', borderRadius: '6px', fontSize: '12px', margin: '6px 0' }}>
+              🔑 <strong>Same OTP for All {count} Birds:</strong> <strong>{loft.birdOtp}</strong>
+              <input style={{ ...s.input, marginTop: '4px' }} maxLength={count} placeholder={`Enter ${count}-Digit OTP once to unlock all birds`} value={sharedOtp[loft.id] || ''} onChange={(e) => setSharedOtp({ ...sharedOtp, [loft.id]: e.target.value })} />
+            </div>
             {loft.birds.map((finalTime, i) => {
-              const key = `${loft.id}_${i}`, pend = loft.pendingRoof?.[i];
+              const pend = loft.pendingRoof?.[i];
               return (
                 <div key={i} style={{ padding: '6px 0', borderBottom: '1px solid #e2e8f0', fontSize: '12px' }}>
                   <div style={{ ...s.row, justifyContent: 'space-between', alignItems: 'center' }}>
                     <span><strong>#{i + 1}</strong> {loft.pigeonList?.[i]?.breed} ({loft.pigeonList?.[i]?.ring})</span>
-                    {finalTime === 'VOID' ? <strong style={{ color: '#dc2626' }}>🦅 VOID / FALCON (0m)</strong>
+                    {finalTime === 'VOID' ? <strong style={{ color: '#dc2626' }}>🦅 VOID (0m)</strong>
                       : finalTime ? <strong style={{ color: '#15803d' }}>✅ IN CAGE: {finalTime} ({formatHrsMins(calcBirdMinutes(tournament.releaseTime, tournament.borderLine, tournament.endTime, finalTime))})</strong>
-                      : pend ? <strong style={{ color: '#d97706' }}>⏳ ON ROOF: {pend} (Not Counted Yet)</strong>
-                      : <div style={{ display: 'flex', gap: '4px' }}><input style={{ ...s.input, width: '85px', padding: '4px' }} maxLength={count} placeholder="OTP" value={birdOtps[key] || ''} onChange={(e) => setBirdOtps({ ...birdOtps, [key]: e.target.value })} /><button disabled={busyIdx === key} style={{ ...s.darkBtn, padding: '4px 8px', fontSize: '11px' }} onClick={() => recordRoofTouch(loft, i)}>1. Roof Touch</button></div>}
+                      : pend ? <strong style={{ color: '#d97706' }}>⏳ ON ROOF: {pend} (Pending Cage)</strong>
+                      : <button disabled={!otpReady || busyIdx === `${loft.id}_${i}`} style={{ ...s.darkBtn, padding: '4px 8px', fontSize: '11px', opacity: otpReady ? 1 : 0.5 }} onClick={() => recordRoofTouch(loft, i)}>1. Roof Touch + GPS</button>}
                   </div>
                   {pend && !finalTime && (
                     <div style={{ ...s.row, gap: '6px', marginTop: '5px' }}>
                       <button style={{ ...s.greenBtn, padding: '4px 8px', fontSize: '11px' }} onClick={() => confirmCage(loft, i, 'cage')}>✅ 2. Confirm Inside Cage</button>
-                      <button style={{ ...s.darkBtn, padding: '4px 8px', fontSize: '11px' }} onClick={() => confirmCage(loft, i, 'flew')}>🔄 Flew Again (Reset)</button>
-                      <button style={{ ...s.logoutBtn, padding: '4px 8px', fontSize: '11px' }} onClick={() => confirmCage(loft, i, 'falcon')}>🦅 Falcon / Lost</button>
+                      <button style={{ ...s.darkBtn, padding: '4px 8px', fontSize: '11px' }} onClick={() => confirmCage(loft, i, 'flew')}>🔄 Flew Again</button>
+                      <button style={{ ...s.logoutBtn, padding: '4px 8px', fontSize: '11px' }} onClick={() => confirmCage(loft, i, 'falcon')}>🦅 Falcon/Lost</button>
                     </div>
                   )}
                 </div>
