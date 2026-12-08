@@ -5,6 +5,7 @@ import { getTourneyStatus, getChampion } from './tournamentUtils.js';
 export default function TournamentCard({ t, onSelect }) {
   const { badge, isMatchDay, isEnded } = getTourneyStatus(t);
   const champ = isEnded ? getChampion(t.lofts) : null;
+  const windowStr = t.matchEndDate && t.matchEndDate !== t.matchDate ? `${t.matchDate} → ${t.matchEndDate}` : t.matchDate;
 
   const badgeStyle = {
     padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 'bold',
@@ -22,9 +23,9 @@ export default function TournamentCard({ t, onSelect }) {
         <span style={badgeStyle}>{badge}</span>
       </div>
       <div style={{ paddingLeft: '8px', borderLeft: '2px solid #e2e8f0', marginTop: '6px', fontSize: '13px' }}>
-        <div><strong>Organiser:</strong> {t.organiser} ({t.phone}) | <strong>Match:</strong> {t.matchDate}</div>
+        <div><strong>Organiser:</strong> {t.organiser} ({t.phone}) | <strong>Window:</strong> {windowStr}</div>
         <div style={{ marginTop: '3px' }}><strong>Prizes:</strong> 1st: {t.prize1 || '-'} | 2nd: {t.prize2 || '-'} | 3rd: {t.prize3 || '-'}</div>
-        <div style={{ marginTop: '3px', color: '#475569' }}><strong>Lofts:</strong> {t.lofts?.length || 0} | <strong>Birds/Loft:</strong> {t.birdsCount}</div>
+        <div style={{ marginTop: '3px', color: '#475569' }}><strong>Lofts:</strong> {t.lofts?.length || 0} | <strong>Reg Ends:</strong> {t.regEndDate}</div>
       </div>
       {isEnded && champ && (
         <div style={{ marginTop: '8px', padding: '6px 10px', background: '#fef9c3', borderRadius: '6px', color: '#854d0e', fontSize: '12px' }}>
