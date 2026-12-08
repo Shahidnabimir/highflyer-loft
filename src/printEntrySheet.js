@@ -26,9 +26,9 @@ export function printEntrySheet(loft, tournament) {
   </style></head><body>
   <div class="hdr"><h2>${tournament.name.toUpperCase()} — ENTRY & FLIGHT LOG</h2>
   <div>Organiser: <b>${tournament.organiser || '-'}</b> (${tournament.phone || '-'}) | Match Date: <b>${tournament.matchDate || '-'}</b></div></div>
-  <div class="sec">1. PARTICIPANT, LOFT GPS & MUNSIF DETAILS</div>
+  <div class="sec">1. PARTICIPANT, DISTRICT & LOFT GPS DETAILS</div>
   <table>
-    <tr><td><b>Form / Serial No.:</b> ${loft.serialNo || '01'}</td><td><b>Loft / Owner Name:</b> ${loft.loftName}</td><td><b>Father's Name:</b> ${loft.fatherName || '-'}</td></tr>
+    <tr><td><b>Form / Serial No.:</b> ${loft.serialNo || '01'}</td><td><b>Loft / Owner Name:</b> ${loft.loftName}</td><td><b>District:</b> ${loft.district || '-'}</td></tr>
     <tr><td><b>Ustad / Khaleefa:</b> ${loft.ustad || '-'}</td><td><b>Mobile / WhatsApp:</b> ${loft.phone || '-'}</td><td><b>Fee / Status:</b> ${loft.feeReceipt || '-'} (${loft.payStatus || 'PAID'})</td></tr>
     <tr><td colspan="2"><b>Loft GPS Coordinates:</b> Lat: ${loft.lat || '-'} | Lng: ${loft.lng || '-'}</td><td><b>Assigned Munsif:</b> ${loft.munsif || '______________________'}</td></tr>
   </table>
