@@ -5,7 +5,8 @@ import { getTourneyStatus, getChampion } from './tournamentUtils.js';
 export default function TournamentCard({ t, user, onSelect, onEdit, onDelete }) {
   const { badge, isRegClosed, isMatchDay, isEnded } = getTourneyStatus(t);
   const champ = isEnded ? getChampion(t.lofts) : null;
-  const canManage = user?.uid === t.createdBy && !isRegClosed;
+  const ownerId = t.organizerUid || t.createdBy;
+  const canManage = user?.uid === ownerId && !isRegClosed;
 
   const badgeStyle = {
     padding: '4px 10px', borderRadius: '12px', fontSize: '12px', fontWeight: 'bold',
