@@ -51,16 +51,15 @@ export default function TournamentDashboard({ user }) {
   if (active && !editing) {
     return view === 'mine'
       ? <TournamentBoard tournament={active} user={user} onBack={() => setActiveId(null)} onEdit={setEditing} onDelete={handleDelete} />
-      : <LiveScoreboard tournament={active} onBack={() => setActiveId(null)} />;
+      : <LiveScoreboard tournament={active} user={user} onBack={() => setActiveId(null)} />;
   }
 
   const myList = list.filter((t) => uid && (t.organizerUid === uid || t.createdBy === uid));
   const filtered = view === 'mine' ? myList : list.filter((t) => {
-    if (!t.matchDate?.startsWith(String(year))) return false;
     const { isMatchDay, isEnded } = getTourneyStatus(t);
     if (view === 'live') return isMatchDay && !isEnded;
     if (view === 'upcoming') return !isMatchDay && !isEnded;
-    return isEnded;
+    return isEnded && t.matchDate?.startsWith(String(year));
   });
 
   return (
@@ -75,4 +74,3 @@ export default function TournamentDashboard({ user }) {
     </div>
   );
 }
-
