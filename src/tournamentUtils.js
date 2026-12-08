@@ -1,9 +1,6 @@
 function localTodayStr() {
   const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 export function getTourneyStatus(t) {
@@ -26,6 +23,25 @@ export function getTourneyStatus(t) {
   return { badge, isRegClosed, isMatchDay, isEnded };
 }
 
+export function getReleaseStatus(t, loft) {
+  if (!t.releaseTime || !t.matchDate) return { deadlineStr: '', isCancelled: false };
+  const [h, m] = t.releaseTime.split(':').map(Number);
+  const totalDeadlineMins = h * 60 + m + 7;
+  const dh = String(Math.floor(totalDeadlineMins / 60) % 24).padStart(2, '0');
+  const dm = String(totalDeadlineMins % 60).padStart(2, '0');
+  const deadlineStr = `${dh}:${dm}`;
+
+  if (loft?.birdsLocked) return { deadlineStr, isCancelled: false };
+  const todayStr = localTodayStr();
+  if (todayStr > t.matchDate) return { deadlineStr, isCancelled: true };
+  if (todayStr === t.matchDate) {
+    const now = new Date();
+    const nowMins = now.getHours() * 60 + now.getMinutes();
+    if (nowMins > totalDeadlineMins) return { deadlineStr, isCancelled: true };
+  }
+  return { deadlineStr, isCancelled: false };
+}
+
 export function calcBirdMinutes(releaseTime, borderLine, endTime, landTime) {
   if (!landTime) return 0;
   const toMins = (str) => { const [h, m] = str.split(':').map(Number); return h * 60 + m; };
@@ -44,14 +60,14 @@ export function formatHrsMins(mins) {
 export function calcDistanceMeters(lat1, lon1, lat2, lon2) {
   if (!lat1 || !lon1 || !lat2 || !lon2) return null;
   const toRad = (d) => (Number(d) * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
+  const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
   return Math.round(6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
 
 export function getChampion(lofts = []) {
-  if (!lofts.length) return null;
-  const ranked = [...lofts].sort((a, b) => (b.totalMinutes || 0) - (a.totalMinutes || 0));
-  return ranked[0]?.totalMinutes > 0 ? ranked[0] : null;
+  const active = lofts.filter((l) => l.birdsLocked && (l.totalMinutes || 0) > 0);
+  if (!active.length) return null;
+  return [...active].sort((a, b) => b.totalMinutes - a.totalMinutes)[0];
 }
+
