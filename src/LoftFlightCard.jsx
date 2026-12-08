@@ -35,7 +35,7 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
       <div style={{ ...s.row, justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <strong>#{rank + 1} {loft.loftName}</strong> (Form #{loft.serialNo || '01'})
-          <div style={{ fontSize: '12px', color: '#475569' }}>Ustad: {loft.ustad || '-'} | Munsif: {loft.munsif || 'Not Assigned'}</div>
+          <div style={{ fontSize: '12px', color: '#475569' }}>District: {loft.district || '-'} | Ustad: {loft.ustad || '-'} | Munsif: {loft.munsif || 'Not Assigned'}</div>
           <div style={{ fontSize: '11px', color: '#0369a1' }}>📍 Loft GPS: {loft.lat}, {loft.lng}</div>
         </div>
         <div style={{ textAlign: 'right' }}><strong>{formatHrsMins(loft.totalMinutes)}</strong><div style={{ fontSize: '12px' }}>Valid: {validCount}/{loft.birds.length}</div></div>
