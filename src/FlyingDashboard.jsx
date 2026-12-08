@@ -19,6 +19,7 @@ import {
   buildPigeonStats,
 } from './flyingHelpers.js';
 
+
 export default function FlyingDashboard({ userId, user }) {
   const db = getFirestore();
   userId = userId || user?.uid;
