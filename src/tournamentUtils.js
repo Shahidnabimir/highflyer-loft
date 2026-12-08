@@ -1,10 +1,17 @@
+function localTodayStr() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 export function getTourneyStatus(t) {
   const now = new Date();
-  const todayStr = now.toISOString().split('T')[0];
-  const isRegClosed = todayStr > t.regEndDate;
-  const isMatchDay = todayStr === t.matchDate;
-  const isPastMatch = todayStr > t.matchDate;
-
+  const todayStr = localTodayStr();
+  const isRegClosed = Boolean(t.regEndDate && todayStr > t.regEndDate);
+  const isMatchDay = Boolean(t.matchDate && todayStr === t.matchDate);
+  const isPastMatch = Boolean(t.matchDate && todayStr > t.matchDate);
   let isEnded = isPastMatch;
   if (isMatchDay && t.endTime) {
     const [h, m] = t.endTime.split(':').map(Number);
@@ -12,27 +19,35 @@ export function getTourneyStatus(t) {
     endDt.setHours(h, m, 0, 0);
     if (now >= endDt) isEnded = true;
   }
-
   let badge = 'REGISTRATION OPEN';
   if (isEnded) badge = 'COMPLETED';
   else if (isMatchDay) badge = 'LIVE';
   else if (isRegClosed) badge = 'LOCKED / UPCOMING';
-
   return { badge, isRegClosed, isMatchDay, isEnded };
 }
 
 export function calcBirdMinutes(releaseTime, borderLine, endTime, landTime) {
   if (!landTime) return 0;
-  const toMins = (str) => {
-    const [h, m] = str.split(':').map(Number);
-    return h * 60 + m;
-  };
+  const toMins = (str) => { const [h, m] = str.split(':').map(Number); return h * 60 + m; };
   const rel = toMins(releaseTime);
   const border = borderLine ? toMins(borderLine) : rel;
   const end = endTime ? toMins(endTime) : 1440;
   const land = toMins(landTime);
   if (land < border || land > end) return 0;
   return Math.max(0, land - rel);
+}
+
+export function formatHrsMins(mins) {
+  return `${Math.floor((mins || 0) / 60)}h ${(mins || 0) % 60}m`;
+}
+
+export function calcDistanceMeters(lat1, lon1, lat2, lon2) {
+  if (!lat1 || !lon1 || !lat2 || !lon2) return null;
+  const toRad = (d) => (Number(d) * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return Math.round(6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
 
 export function getChampion(lofts = []) {
