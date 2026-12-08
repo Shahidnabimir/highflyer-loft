@@ -1,3 +1,4 @@
+import ErrorCatcher from "./ErrorCatcher.jsx";
 import React, { useState, useEffect } from "react";
 import { initializeApp } from "firebase/app";
 import { getAuth, signOut, onAuthStateChanged } from "firebase/auth";
@@ -185,7 +186,7 @@ export default function App() {
         </div>
 
         {mainTab === "admin" && isAdmin && <AdminDashboard user={user} />}
-        {mainTab === "flying" && <FlyingDashboard userId={user.uid} />}
+        {mainTab === "flying" && <ErrorCatcher><FlyingDashboard userId={user.uid} /></ErrorCatcher>}
         {mainTab === "tournament" && <TournamentDashboard user={user} />}
 
         {mainTab === "breeding" && (
