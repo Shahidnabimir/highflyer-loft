@@ -8,11 +8,11 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
   const db = getFirestore();
   const [fillOpen, setFillOpen] = useState(false);
   const [munsif, setMunsif] = useState(loft.munsif || '');
-  const [pList, setPList] = useState(loft.pigeonList || Array.from({ length: loft.birds.length }, () => ({ breed: '', ring: '' })));
+  const [munsifId, setMunsifId] = useState(loft.munsifId || '');
   const validCount = loft.birds.filter((t) => calcBirdMinutes(tournament.releaseTime, tournament.borderLine, tournament.endTime, t) > 0).length;
 
-  const savePreMatch = async () => {
-    const updated = (tournament.lofts || []).map((l) => (l.id === loft.id ? { ...l, munsif, pigeonList: pList } : l));
+  const saveMunsif = async () => {
+    const updated = (tournament.lofts || []).map((l) => (l.id === loft.id ? { ...l, munsif: munsif.trim(), munsifId: munsifId.trim() } : l));
     await updateDoc(doc(db, 'tournaments', tournament.id), { lofts: updated });
     setFillOpen(false);
   };
@@ -22,8 +22,7 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
     const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     navigator.geolocation?.getCurrentPosition(
       (pos) => {
-        const lat = pos.coords.latitude.toFixed(6);
-        const lng = pos.coords.longitude.toFixed(6);
+        const lat = pos.coords.latitude.toFixed(6), lng = pos.coords.longitude.toFixed(6);
         const dist = calcDistanceMeters(loft.lat, loft.lng, lat, lng);
         onLogLanding(loft.id, idx, hhmm, { ok: dist !== null && dist <= 100, dist, lat, lng });
       },
@@ -35,22 +34,19 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
     <div style={s.card}>
       <div style={{ ...s.row, justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
-          <strong>#{rank + 1} {loft.loftName}</strong> {loft.serialNo && <span>(Form #{loft.serialNo})</span>}
-          <div style={{ fontSize: '12px', color: '#475569' }}>Ustad: {loft.ustad || '-'} | Munsif: {loft.munsif || 'Pending'} | GPS: {loft.lat}, {loft.lng}</div>
+          <strong>#{rank + 1} {loft.loftName}</strong> (Form #{loft.serialNo || '01'})
+          <div style={{ fontSize: '12px', color: '#475569' }}>Ustad: {loft.ustad || '-'} | Munsif: {loft.munsif || 'Not Assigned'}</div>
+          <div style={{ fontSize: '11px', color: '#0369a1' }}>📍 Loft GPS: {loft.lat}, {loft.lng}</div>
         </div>
         <div style={{ textAlign: 'right' }}><strong>{formatHrsMins(loft.totalMinutes)}</strong><div style={{ fontSize: '12px' }}>Valid: {validCount}/{loft.birds.length}</div></div>
       </div>
       {fillOpen && (
         <div style={{ background: '#f8fafc', padding: '8px', borderRadius: '6px', marginTop: '8px' }}>
-          <input style={{ ...s.input, marginBottom: '6px' }} placeholder="Assigned Munsif Name" value={munsif} onChange={(e) => setMunsif(e.target.value)} />
-          {pList.map((p, i) => (
-            <div key={i} style={{ ...s.row, marginBottom: '4px' }}>
-              <span style={{ minWidth: '22px' }}>#{i + 1}</span>
-              <input style={s.input} placeholder="Breed / Color" value={p.breed} onChange={(e) => { const n = [...pList]; n[i] = { ...n[i], breed: e.target.value }; setPList(n); }} />
-              <input style={s.input} placeholder="Ring / Mohar" value={p.ring} onChange={(e) => { const n = [...pList]; n[i] = { ...n[i], ring: e.target.value }; setPList(n); }} />
-            </div>
-          ))}
-          <button style={s.greenBtn} onClick={savePreMatch}>Save Munsif & Birds</button>
+          <div style={s.row}>
+            <input style={s.input} placeholder="Assigned Munsif Name *" value={munsif} onChange={(e) => setMunsif(e.target.value)} />
+            <input style={s.input} placeholder="Munsif User ID (Email or UID) *" value={munsifId} onChange={(e) => setMunsifId(e.target.value)} />
+          </div>
+          <button style={{ ...s.greenBtn, marginTop: '6px' }} onClick={saveMunsif}>Save Assigned Munsif</button>
         </div>
       )}
       <div style={{ overflowX: 'auto', marginTop: '8px' }}>
@@ -74,11 +70,10 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
         </table>
       </div>
       <div style={{ ...s.row, marginTop: '8px', flexWrap: 'wrap', gap: '6px' }}>
-        <button style={{ ...s.darkBtn, padding: '5px 10px', fontSize: '12px' }} onClick={() => printEntrySheet(loft, tournament)}>🖨️ Print Official Form</button>
-        {isOwner && <button style={{ ...s.greenBtn, padding: '5px 10px', fontSize: '12px' }} onClick={() => setFillOpen(!fillOpen)}>✍️ {fillOpen ? 'Close' : 'Munsif & Birds'}</button>}
-        {!isRegClosed && onRemove && <button style={{ ...s.logoutBtn, padding: '5px 10px', fontSize: '12px' }} onClick={() => onRemove(loft.id)}>Remove Loft</button>}
+        <button style={{ ...s.darkBtn, padding: '5px 10px', fontSize: '12px' }} onClick={() => printEntrySheet(loft, tournament)}>🖨️ Print Form</button>
+        {isOwner && <button style={{ ...s.greenBtn, padding: '5px 10px', fontSize: '12px' }} onClick={() => setFillOpen(!fillOpen)}>✍️ {fillOpen ? 'Close' : 'Assign Munsif'}</button>}
+        {!isRegClosed && onRemove && <button style={{ ...s.logoutBtn, padding: '5px 10px', fontSize: '12px' }} onClick={() => onRemove(loft.id)}>Remove</button>}
       </div>
     </div>
   );
 }
-
