@@ -2,9 +2,10 @@ import React from 'react';
 import { s } from './styles.js';
 import { getTourneyStatus, getChampion } from './tournamentUtils.js';
 
-export default function TournamentCard({ t, onSelect }) {
-  const { badge, isMatchDay, isEnded } = getTourneyStatus(t);
+export default function TournamentCard({ t, user, onSelect, onEdit, onDelete }) {
+  const { badge, isRegClosed, isMatchDay, isEnded } = getTourneyStatus(t);
   const champ = isEnded ? getChampion(t.lofts) : null;
+  const canManage = user?.uid === t.createdBy && !isRegClosed;
 
   const badgeStyle = {
     padding: '4px 10px', borderRadius: '12px', fontSize: '12px', fontWeight: 'bold',
@@ -25,8 +26,14 @@ export default function TournamentCard({ t, onSelect }) {
         <strong>Prizes:</strong> 1st: {t.prize1 || '-'} | 2nd: {t.prize2 || '-'} | 3rd: {t.prize3 || '-'}
       </p>
       <p style={{ margin: '4px 0', fontSize: '13px' }}>
-        <strong>Participants:</strong> {t.lofts?.length || 0} Lofts | <strong>Birds:</strong> {t.birdsCount}
+        <strong>Participants:</strong> {t.lofts?.length || 0} Lofts | <strong>Reg Ends:</strong> {t.regEndDate}
       </p>
+      {canManage && (
+        <div style={{ ...s.row, marginTop: '8px' }} onClick={(e) => e.stopPropagation()}>
+          <button style={{ ...s.darkBtn, padding: '5px 10px', fontSize: '12px' }} onClick={() => onEdit(t)}>Edit</button>
+          <button style={{ ...s.logoutBtn, padding: '5px 10px', fontSize: '12px' }} onClick={() => onDelete(t.id)}>Delete</button>
+        </div>
+      )}
       {isEnded && champ && (
         <div style={{ marginTop: '8px', padding: '8px', background: '#fef9c3', borderRadius: '6px', color: '#854d0e' }}>
           <strong>1st Position:</strong> {champ.loftName} — <strong>{champ.totalMinutes} mins</strong>
