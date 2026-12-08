@@ -2,7 +2,7 @@ import React from 'react';
 import { s } from './styles.js';
 
 export default function TournamentMenuBox({ view, setView, year, setYear, onOrganise }) {
-  const years =;
+  const years = Array.from({ length: 5 }, (_, i) => 2024 + i);
   const currentIdx = Math.max(0, years.indexOf(year));
   const tabs = [
     { id: 'live', label: '🔴 Live' },
