@@ -1,18 +1,19 @@
 import React from 'react';
 import { s } from './styles.js';
 
-export default function TournamentMenuBox({ view, setView, year, setYear, onOrganise }) {
+export default function TournamentMenuBox({ view, setView, year, setYear, onOrganise, myCount }) {
   const years = Array.from({ length: 5 }, (_, i) => 2024 + i);
   const currentIdx = Math.max(0, years.indexOf(year));
   const tabs = [
+    { id: 'mine', label: `📋 My Tournaments (${myCount})` },
     { id: 'live', label: '🔴 Live' },
     { id: 'upcoming', label: '📅 Upcoming' },
     { id: 'completed', label: '🏆 Completed' }
   ];
 
   const pill = (active) => ({
-    flex: 1, padding: '8px 6px', borderRadius: '8px', border: 'none', cursor: 'pointer',
-    fontWeight: 'bold', fontSize: '12px',
+    flex: '1 1 22%', padding: '8px 4px', borderRadius: '8px', border: 'none', cursor: 'pointer',
+    fontWeight: 'bold', fontSize: '11px',
     background: active ? '#16a34a' : '#e2e8f0', color: active ? '#fff' : '#1e293b'
   });
 
@@ -25,7 +26,7 @@ export default function TournamentMenuBox({ view, setView, year, setYear, onOrga
         </button>
       </div>
 
-      <div style={{ display: 'flex', gap: '6px', marginBottom: '12px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '12px' }}>
         {tabs.map((t) => (
           <button key={t.id} style={pill(view === t.id)} onClick={() => setView(t.id)}>
             {t.label}
@@ -33,15 +34,17 @@ export default function TournamentMenuBox({ view, setView, year, setYear, onOrga
         ))}
       </div>
 
-      <div style={{ ...s.row, alignItems: 'center', gap: '10px' }}>
-        <span style={{ fontSize: '12px', fontWeight: 'bold', minWidth: '75px' }}>Year: {year}</span>
-        <input
-          type="range" min={0} max={years.length - 1}
-          value={currentIdx}
-          onChange={(e) => setYear(years[Number(e.target.value)])}
-          style={{ flex: 1, accentColor: '#16a34a', cursor: 'pointer' }}
-        />
-      </div>
+      {view !== 'mine' && (
+        <div style={{ ...s.row, alignItems: 'center', gap: '10px' }}>
+          <span style={{ fontSize: '12px', fontWeight: 'bold', minWidth: '75px' }}>Year: {year}</span>
+          <input
+            type="range" min={0} max={years.length - 1}
+            value={currentIdx}
+            onChange={(e) => setYear(years[Number(e.target.value)])}
+            style={{ flex: 1, accentColor: '#16a34a', cursor: 'pointer' }}
+          />
+        </div>
+      )}
     </div>
   );
 }
