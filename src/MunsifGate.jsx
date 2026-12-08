@@ -11,8 +11,8 @@ export default function MunsifGate({ tournament, user }) {
   const myUid = (authUser?.uid || '').trim().toLowerCase();
   const count = Number(tournament.birdsCount) || 7;
   const [drafts, setDrafts] = useState({});
-  const [otpInput, setOtpInput] = useState({});
-  const [busy, setBusy] = useState(false);
+  const [birdOtps, setBirdOtps] = useState({});
+  const [busyIdx, setBusyIdx] = useState(null);
   const { isMatchDay, isEnded } = getTourneyStatus(tournament);
 
   if (!isMatchDay || isEnded || (!myEmail && !myUid)) return null;
@@ -24,7 +24,7 @@ export default function MunsifGate({ tournament, user }) {
 
   const lockMorningBirds = async (loft) => {
     const list = drafts[loft.id] || loft.pigeonList || Array.from({ length: count }, () => ({ breed: '', ring: '' }));
-    if (list.some((p) => !p.breed?.trim() || !p.ring?.trim())) return alert('Fill Breed & Ring/Mohar for all participating birds first.');
+    if (list.some((p) => !p.breed?.trim() || !p.ring?.trim())) return alert('Fill Breed & Ring/Mohar for all birds first.');
     const min = Math.pow(10, count - 1);
     const birdOtp = String(Math.floor(min + Math.random() * 9 * min));
     const updated = tournament.lofts.map((l) => (l.id === loft.id ? { ...l, pigeonList: list, birdsLocked: true, birdOtp } : l));
@@ -32,13 +32,14 @@ export default function MunsifGate({ tournament, user }) {
     await updateDoc(doc(db, 'tournaments', tournament.id), { lofts: updated, auditLogs: [...(tournament.auditLogs || []), log] });
   };
 
-  const logBaithak = (loft, idx) => {
-    if (!loft.birdsLocked) return alert('Submit & lock morning birds first to generate your OTP.');
-    if ((otpInput[loft.id] || '').trim() !== loft.birdOtp) return alert(`Enter your ${count}-digit Bird OTP to log landing.`);
-    setBusy(true);
+  const submitOtpAndTrackGps = (loft, idx) => {
+    const entered = (birdOtps[`${loft.id}_${idx}`] || '').trim();
+    if (entered !== loft.birdOtp) return alert(`Invalid ${count}-digit Bird OTP.`);
+    if (!navigator.geolocation) return alert('Turn ON Phone Location (GPS) to record landing.');
+    setBusyIdx(`${loft.id}_${idx}`);
     const now = new Date();
     const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    navigator.geolocation?.getCurrentPosition(async (pos) => {
+    navigator.geolocation.getCurrentPosition(async (pos) => {
       const lat = pos.coords.latitude.toFixed(6), lng = pos.coords.longitude.toFixed(6);
       const dist = calcDistanceMeters(loft.lat, loft.lng, lat, lng);
       const ok = dist !== null && dist <= 100;
@@ -49,10 +50,10 @@ export default function MunsifGate({ tournament, user }) {
         const totalMinutes = birds.reduce((sum, t) => sum + calcBirdMinutes(tournament.releaseTime, tournament.borderLine, tournament.endTime, t), 0);
         return { ...l, birds, gpsChecks, totalMinutes };
       });
-      const log = `${hhmm} | Form #${loft.serialNo} Bird #${idx + 1} landed | Munsif: ${loft.munsif} | GPS: ${ok ? 'OK' : 'FLAG'} (${dist}m)`;
+      const log = `${hhmm} | Form #${loft.serialNo} Bird #${idx + 1} OTP verified & GPS tracked (${lat}, ${lng} | ${dist}m)`;
       await updateDoc(doc(db, 'tournaments', tournament.id), { lofts: updated, auditLogs: [...(tournament.auditLogs || []), log] });
-      setBusy(false);
-    }, () => { setBusy(false); alert('Enable GPS Location to log landing.'); }, { enableHighAccuracy: true });
+      setBusyIdx(null);
+    }, () => { setBusyIdx(null); alert('GPS failed—enable High Accuracy Location on phone.'); }, { enableHighAccuracy: true, timeout: 10000 });
   };
 
   return (
@@ -64,7 +65,6 @@ export default function MunsifGate({ tournament, user }) {
             <strong>🛡️ Munsif Duty: Form #{loft.serialNo} — {loft.loftName} ({count} Birds)</strong>
             {!loft.birdsLocked ? (
               <div style={{ marginTop: '8px' }}>
-                <div style={{ fontSize: '12px', color: '#b45309', marginBottom: '6px' }}>Morning Selection: Submit all {count} selected birds before Udaan ({tournament.releaseTime}) to get your {count}-digit OTP.</div>
                 {list.map((p, i) => (
                   <div key={i} style={{ ...s.row, marginBottom: '4px' }}>
                     <span>#{i + 1}</span>
@@ -72,21 +72,31 @@ export default function MunsifGate({ tournament, user }) {
                     <input style={s.input} placeholder="Ring / Mohar *" value={p.ring} onChange={(e) => { const n = [...list]; n[i] = { ...n[i], ring: e.target.value }; setDrafts({ ...drafts, [loft.id]: n }); }} />
                   </div>
                 ))}
-                <button style={s.greenBtn} onClick={() => lockMorningBirds(loft)}>🔒 Submit Birds & Get {count}-Digit OTP</button>
+                <button style={s.greenBtn} onClick={() => lockMorningBirds(loft)}>🔒 Lock Birds & Issue {count}-Digit OTP</button>
               </div>
             ) : (
               <div style={{ marginTop: '8px' }}>
                 <div style={{ padding: '6px', background: '#fef9c3', borderRadius: '6px', fontSize: '12px', marginBottom: '6px' }}>
-                  🔑 <strong>Your {count}-Bird OTP:</strong> <span style={{ fontSize: '15px', fontWeight: 'bold' }}>{loft.birdOtp}</span> (Required for each Baithak)
+                  🔑 <strong>Assigned OTP:</strong> <span style={{ fontSize: '15px', fontWeight: 'bold' }}>{loft.birdOtp}</span>
                 </div>
-                <input style={{ ...s.input, marginBottom: '6px' }} maxLength={count} placeholder={`Enter ${count}-Digit OTP to unlock Baithak buttons`} value={otpInput[loft.id] || ''} onChange={(e) => setOtpInput({ ...otpInput, [loft.id]: e.target.value })} />
-                {loft.birds.map((time, i) => (
-                  <div key={i} style={{ ...s.row, justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px solid #e2e8f0', fontSize: '12px' }}>
-                    <span><strong>#{i + 1}</strong> {loft.pigeonList?.[i]?.breed} ({loft.pigeonList?.[i]?.ring})</span>
-                    {time ? <strong>🔒 {time} ({formatHrsMins(calcBirdMinutes(tournament.releaseTime, tournament.borderLine, tournament.endTime, time))})</strong>
-                      : <button disabled={busy} style={{ ...s.greenBtn, padding: '3px 8px', fontSize: '11px' }} onClick={() => logBaithak(loft, i)}>📍 Log Baithak</button>}
-                  </div>
-                ))}
+                {loft.birds.map((time, i) => {
+                  const key = `${loft.id}_${i}`, gps = loft.gpsChecks?.[i];
+                  return (
+                    <div key={i} style={{ ...s.row, justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderBottom: '1px solid #e2e8f0', fontSize: '12px', gap: '6px' }}>
+                      <span><strong>#{i + 1}</strong> {loft.pigeonList?.[i]?.breed} ({loft.pigeonList?.[i]?.ring})</span>
+                      {time ? (
+                        <strong style={{ color: gps?.ok ? '#15803d' : '#b91c1c' }}>🔒 {time} ({formatHrsMins(calcBirdMinutes(tournament.releaseTime, tournament.borderLine, tournament.endTime, time))}) | 📍 {gps?.lat}, {gps?.lng}</strong>
+                      ) : (
+                        <div style={{ display: 'flex', gap: '4px' }}>
+                          <input style={{ ...s.input, width: '105px', padding: '4px' }} maxLength={count} placeholder={`${count}-Digit OTP`} value={birdOtps[key] || ''} onChange={(e) => setBirdOtps({ ...birdOtps, [key]: e.target.value })} />
+                          <button disabled={busyIdx === key} style={{ ...s.greenBtn, padding: '4px 8px', fontSize: '11px' }} onClick={() => submitOtpAndTrackGps(loft, i)}>
+                            {busyIdx === key ? 'GPS...' : 'Verify & Land'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
