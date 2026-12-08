@@ -166,15 +166,15 @@ export default function App() {
         </div>
       )}
 
-      <header style={{ background: "#064e3b", color: "#fff", padding: "14px 16px" }}>
-        <div style={{ maxWidth: 960, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
-          <div>
-            <h1 style={{ margin: 0, fontSize: 18 }}>High-Flyer Loft</h1>
-            <div style={{ fontSize: 11, color: "#a7f3d0" }}>{user.email || user.phoneNumber} {daysRemaining > 0 ? `• ${daysRemaining}d left` : ""}</div>
-          </div>
-          <button type="button" onClick={() => setDrawerOpen(true)} style={{ ...s.logoutBtn, background: "rgba(255,255,255,0.14)", color: "#fff", borderColor: "rgba(255,255,255,0.3)" }}>☰ Menu</button>
+      <header style={{ background: "#064e3b", color: "#fff", padding: "12px 16px" }}>
+        <div style={{ maxWidth: 960, margin: "0 auto", display: "flex", alignItems: "center", gap: 12 }}>
+          <button type="button" onClick={() => setDrawerOpen(true)} style={{ ...s.logoutBtn, background: "rgba(255,255,255,0.16)", color: "#fff", borderColor: "rgba(255,255,255,0.3)", padding: "6px 12px", fontSize: 14 }}>
+            ☰ Menu
+          </button>
+          <h1 style={{ margin: 0, fontSize: 18 }}>High-Flyer Loft</h1>
         </div>
       </header>
+
 
       <main style={{ maxWidth: 960, margin: "0 auto", padding: "14px 12px" }}>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
