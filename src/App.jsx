@@ -151,6 +151,7 @@ export default function App() {
   const daysRemaining = expiryMs > Date.now() ? Math.ceil((expiryMs - Date.now()) / (1000 * 60 * 60 * 24)) : 0;
   const isGiftOrPaid = userProfile?.paymentStatus === "free_admin_gift" || userProfile?.paymentStatus === "paid";
   const hasActivePlan = isAdmin || isVipEmail || daysRemaining > 0 || (isGiftOrPaid && !expiryMs);
+  if (!hasActivePlan) return <SubscriptionGate user={user} userProfile={userProfile} onLogout={() => signOut(auth)} />;
 
 
   const activePairs = savedPairs.filter((p) => !p.archived);
