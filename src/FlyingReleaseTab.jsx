@@ -3,12 +3,19 @@ import { collection, doc, updateDoc, writeBatch, serverTimestamp } from 'firebas
 import { s } from './styles.js';
 import { calcFlightMins, formatHrsMins } from './flyingHelpers.js';
 
-export default function FlyingReleaseTab({ db, uid, allNames, flyingNow, onMarkMissing }) {
+export default function FlyingReleaseTab({ db, uid, allNames, flyingNow, missing = [], onMarkMissing }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState([]);
   const [startTime, setStartTime] = useState('06:00');
   const [landInputs, setLandInputs] = useState({});
+
+  const busySet = new Set([
+    ...flyingNow.map((l) => String(l.pigeonName || '').trim().toLowerCase()),
+    ...missing.map((m) => String(m.pigeonName || '').trim().toLowerCase())
+  ]);
+  const groundedBirds = allNames.filter((n) => !busySet.has(n.trim().toLowerCase()));
+  const visibleBirds = groundedBirds.filter((n) => n.toLowerCase().includes(search.toLowerCase()));
 
   const toggleBird = (name) => {
     setSelected((prev) => (prev.includes(name) ? prev.filter((x) => x !== name) : [...prev, name]));
@@ -28,9 +35,7 @@ export default function FlyingReleaseTab({ db, uid, allNames, flyingNow, onMarkM
       }
       setSelected([]);
       setPickerOpen(false);
-    } catch (err) {
-      alert('Could not start flight: ' + err.message);
-    }
+    } catch (err) { alert('Could not start flight: ' + err.message); }
   };
 
   const saveLand = async (log) => {
@@ -40,28 +45,25 @@ export default function FlyingReleaseTab({ db, uid, allNames, flyingNow, onMarkM
     await updateDoc(doc(db, 'flight_logs', log.id), { landTime: lt, totalMinutes: mins, durationLabel: formatHrsMins(mins), status: 'LANDED' });
   };
 
-  const visibleBirds = allNames.filter((n) => n.toLowerCase().includes(search.toLowerCase()));
-
   return (
     <div>
       <div style={s.card}>
-        <h3 style={{ margin: '0 0 8px' }}>1. Release Pigeons ({selected.length} Picked)</h3>
+        <h3 style={{ margin: '0 0 8px' }}>1. Release Pigeons ({selected.length} Picked • {groundedBirds.length} Available)</h3>
         <form onSubmit={release} style={s.col}>
           <div style={s.row}>
             <button type="button" style={pickerOpen ? s.logoutBtn : s.darkBtn} onClick={() => setPickerOpen(!pickerOpen)}>
-              {pickerOpen ? 'Close Bird List' : `📋 Pick Birds (${selected.length}/${allNames.length})`}
+              {pickerOpen ? 'Close Bird List' : `📋 Pick Birds (${selected.length}/${groundedBirds.length})`}
             </button>
             <input type="time" style={s.input} value={startTime} onChange={(e) => setStartTime(e.target.value)} />
           </div>
-
           {pickerOpen && (
             <div style={{ border: '1px solid #cbd5e1', borderRadius: 8, padding: 8, background: '#f8fafc', maxHeight: 240, overflowY: 'auto' }}>
               <div style={{ ...s.row, marginBottom: 6 }}>
-                <input style={s.input} placeholder="Filter birds..." value={search} onChange={(e) => setSearch(e.target.value)} />
+                <input style={s.input} placeholder="Filter available birds..." value={search} onChange={(e) => setSearch(e.target.value)} />
                 <button type="button" style={{ ...s.darkBtn, fontSize: 11 }} onClick={() => setSelected(visibleBirds)}>Select All</button>
                 <button type="button" style={{ ...s.logoutBtn, fontSize: 11 }} onClick={() => setSelected([])}>Clear</button>
               </div>
-              {visibleBirds.length === 0 && <div style={{ fontSize: 12, color: '#64748b' }}>No birds found in Total Flying Pigeons.</div>}
+              {visibleBirds.length === 0 && <div style={{ fontSize: 12, color: '#64748b' }}>All loft birds are currently in the air!</div>}
               {visibleBirds.map((name) => (
                 <label key={name} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 4px', borderBottom: '1px solid #e2e8f0', cursor: 'pointer', fontSize: 13 }}>
                   <input type="checkbox" checked={selected.includes(name)} onChange={() => toggleBird(name)} />
@@ -70,11 +72,9 @@ export default function FlyingReleaseTab({ db, uid, allNames, flyingNow, onMarkM
               ))}
             </div>
           )}
-
           <button type="submit" style={s.greenBtn}>Start Flight Timer ({selected.length} Picked)</button>
         </form>
       </div>
-
       {flyingNow.length > 0 && (
         <div style={s.card}>
           <h3 style={{ margin: '0 0 8px', color: '#0369a1' }}>2. Log Landing ({flyingNow.length} In Air)</h3>
