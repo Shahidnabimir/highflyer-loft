@@ -61,7 +61,7 @@ export default function App() {
     window.location.reload(true);
   };
 
-  useEffect(() => {
+    useEffect(() => {
     let unsubProfile = null;
     const unsubAuth = onAuthStateChanged(auth, async (u) => {
       setUser(u);
@@ -81,7 +81,12 @@ export default function App() {
           lastUtr: savedUtr, createdAt: serverTimestamp()
         });
       }
-
+      unsubProfile = onSnapshot(userRef, (docSnap) => {
+        if (docSnap.exists()) setUserProfile(docSnap.data());
+      });
+    });
+    return () => { unsubAuth(); if (unsubProfile) unsubProfile(); };
+  }, []);
 
 
   useEffect(() => {
