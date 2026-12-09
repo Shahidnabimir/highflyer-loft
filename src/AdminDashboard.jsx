@@ -1,10 +1,10 @@
-import AdminVipBox from './AdminVipBox.jsx';
 import React, { useState, useEffect } from "react";
 import { getFirestore, doc, updateDoc, collection, onSnapshot, query, where, getDocs } from "firebase/firestore";
 import { getAuth, signOut } from "firebase/auth";
 import { s } from "./styles.js";
+import AdminVipBox from "./AdminVipBox.jsx";
 
-export default function AdminDashboard({ user, userProfile, onLogout, appVersion = "1.7", onCheckUpdate, stats = {}, daysRemaining = 0 }) {
+export default function AdminDashboard({ user, userProfile, onLogout, appVersion = "1.9", onCheckUpdate, stats = {}, daysRemaining = 0 }) {
   const db = getFirestore();
   const [ownerName, setOwnerName] = useState("");
   const [loftName, setLoftName] = useState("");
@@ -27,9 +27,7 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
   useEffect(() => {
     if (!isAdmin) return;
     return onSnapshot(collection(db, "users"), (snap) => {
-      const list = snap.docs
-        .map((d) => ({ id: d.id, ...d.data() }))
-        .filter((u) => u.paymentStatus === "pending");
+      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((u) => u.paymentStatus === "pending");
       setPendingUsers(list);
     });
   }, [db, isAdmin]);
@@ -40,12 +38,11 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
     if (!cleanMail) return;
     setGranting(true);
     try {
-      const q = query(collection(db, "users"), where("email", "==", cleanMail));
-      const snap = await getDocs(q);
+      const snap = await getDocs(query(collection(db, "users"), where("email", "==", cleanMail)));
       if (snap.empty) {
-        alert("Gmail not found! Ask them to enter their Gmail & OTP in the app first.");
+        alert("User hasn't logged in yet—use the 'Free VIP Gmail Access' box above to pre-approve them!");
       } else {
-        const expiryMs = Date.now() + 365 * 24 * 60 * 60 * 1000;
+        const expiryMs = Date.now() + 180 * 24 * 60 * 60 * 1000;
         for (const d of snap.docs) {
           await updateDoc(doc(db, "users", d.id), {
             paymentStatus: "free_admin_gift",
@@ -53,10 +50,9 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
             subscriptionExpiryMs: expiryMs
           });
         }
-        alert(`Done! ${cleanMail} now has FREE access for 365 days.`);
+        alert(`Done! ${cleanMail} now has FREE access for 6 Months (180 days).`);
         setFreeEmail("");
       }
-
     } catch (err) {
       alert(err.message);
     }
@@ -70,7 +66,7 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
       subscriptionExpiry: new Date(expiryMs).toISOString(),
       subscriptionExpiryMs: expiryMs
     });
-    alert(`Activated 365-day plan for ${targetUser.email}!`);
+    alert(`Activated 6-Month (180 days) plan for ${targetUser.email}!`);
   };
 
   const handleSaveProfile = async (e) => {
@@ -90,6 +86,7 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
     setSaving(false);
   };
 
+
   const handleLogoutClick = () => {
     if (window.confirm("Are you sure you want to logout?")) {
       if (onLogout) onLogout();
@@ -97,26 +94,19 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
     }
   };
 
-return (
-  <div>
-    {isAdmin && <AdminVipBox />}
-    {isAdmin && (
+  return (
+    <div>
+      {isAdmin && <AdminVipBox />}
 
+      {isAdmin && (
         <section style={{ ...s.card, marginBottom: 16, borderColor: "#059669", background: "#ecfdf5" }}>
           <h3 style={{ margin: "0 0 8px", fontSize: 15, color: "#064e3b" }}>
-            Give Free Access (No Payment Needed)
+            Give Free 6 Months (Existing Users)
           </h3>
           <form onSubmit={handleGrantFreeAccess} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <input
-              type="email"
-              placeholder="Type user's Gmail address"
-              value={freeEmail}
-              onChange={(e) => setFreeEmail(e.target.value)}
-              required
-              style={{ ...s.input, flex: 2 }}
-            />
+            <input type="email" placeholder="Type user's Gmail address" value={freeEmail} onChange={(e) => setFreeEmail(e.target.value)} required style={{ ...s.input, flex: 2 }} />
             <button type="submit" disabled={granting} style={{ ...s.greenBtn, padding: "8px 14px", fontSize: 12 }}>
-              {granting ? "Activating..." : "Give Free 365 Days"}
+              {granting ? "Activating..." : "Give Free 6 Months (180d)"}
             </button>
           </form>
         </section>
@@ -125,7 +115,7 @@ return (
       {isAdmin && pendingUsers.length > 0 && (
         <section style={{ ...s.card, marginBottom: 16, borderColor: "#f59e0b", background: "#fffbeb" }}>
           <h3 style={{ margin: "0 0 10px", fontSize: 15, color: "#b45309" }}>
-            Pending ₹100 Approvals ({pendingUsers.length})
+            Pending ₹45 Approvals — 6 Months ({pendingUsers.length})
           </h3>
           <div style={{ display: "grid", gap: 8 }}>
             {pendingUsers.map((u) => (
@@ -134,8 +124,8 @@ return (
                   <strong style={{ fontSize: 13 }}>{u.email}</strong>
                   <div style={{ fontSize: 12, color: "#64748b" }}>UTR: <strong>{u.lastUtr}</strong></div>
                 </div>
-                <button type="button" onClick={() => handleApprove365Days(u)} style={{ ...s.greenBtn, padding: "6px 12px", fontSize: 12 }}>
-                  Approve 365 Days
+                <button type="button" onClick={() => handleApprove180Days(u)} style={{ ...s.greenBtn, padding: "6px 12px", fontSize: 12 }}>
+                  Approve 6 Months (180d)
                 </button>
               </div>
             ))}
@@ -156,18 +146,9 @@ return (
         </div>
 
         <form onSubmit={handleSaveProfile} style={s.col}>
-          <div>
-            <label style={s.label}>Loft Owner Name</label>
-            <input type="text" placeholder="Enter your full name" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} style={s.input} />
-          </div>
-          <div>
-            <label style={s.label}>Loft Name</label>
-            <input type="text" placeholder="e.g., Royal High-Flyer Loft" value={loftName} onChange={(e) => setLoftName(e.target.value)} style={s.input} />
-          </div>
-          <div>
-            <label style={s.label}>Club / City</label>
-            <input type="text" placeholder="Enter your city or club name" value={clubCity} onChange={(e) => setClubCity(e.target.value)} style={s.input} />
-          </div>
+          <div><label style={s.label}>Loft Owner Name</label><input type="text" placeholder="Enter your full name" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} style={s.input} /></div>
+          <div><label style={s.label}>Loft Name</label><input type="text" placeholder="e.g., Royal High-Flyer Loft" value={loftName} onChange={(e) => setLoftName(e.target.value)} style={s.input} /></div>
+          <div><label style={s.label}>Club / City</label><input type="text" placeholder="Enter your city or club name" value={clubCity} onChange={(e) => setClubCity(e.target.value)} style={s.input} /></div>
           <button type="submit" disabled={saving} style={s.greenBtn}>{saving ? "Saving..." : "Save Profile"}</button>
         </form>
       </section>
@@ -185,14 +166,8 @@ return (
       <section style={s.card}>
         <h3 style={{ margin: "0 0 10px", fontSize: 15 }}>App & Account</h3>
         <div style={{ display: "grid", gap: 10 }}>
-          {onCheckUpdate && (
-            <button type="button" onClick={onCheckUpdate} style={{ ...s.darkBtn, width: "100%", padding: 10 }}>
-              Refresh / Check for App Updates
-            </button>
-          )}
-          <button type="button" onClick={handleLogoutClick} style={{ width: "100%", padding: 10, borderRadius: 8, border: "none", background: "#dc2626", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
-            Logout
-          </button>
+          {onCheckUpdate && <button type="button" onClick={onCheckUpdate} style={s.darkBtn}>Check for App Update</button>}
+          <button type="button" onClick={handleLogoutClick} style={s.logoutBtn}>Logout Account</button>
         </div>
       </section>
     </div>
