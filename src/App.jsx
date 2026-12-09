@@ -195,7 +195,8 @@ export default function App() {
 
         {mainTab === "admin" && isAdmin && <AdminDashboard user={user} />}
         {mainTab === "flying" && <ErrorCatcher><FlyingDashboard userId={user.uid} /></ErrorCatcher>}
-        {mainTab === "tournament" && <TournamentDashboard user={user} />}
+        {mainTab === "admin" && isAdmin && <AdminDashboard user={user} userProfile={userProfile} />}
+
 
         {mainTab === "breeding" && (
           <>
