@@ -1,172 +1,97 @@
-import React, { useState } from "react";
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword, updatePassword } from "firebase/auth";
-import { s } from "./styles.js";
+import React, { useState, useEffect } from "react";
+import { sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
+import { getFirestore, collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
+import AuthHeroSvg from "./AuthHeroSvg.jsx";
 import PigeonLogo from "./PigeonLogo.jsx";
-
-const EMAILJS_SERVICE_ID = "service_s2m1xaf";
-const EMAILJS_TEMPLATE_ID = "template_cbkwzvn";
-const EMAILJS_PUBLIC_KEY = "f5-_hqgKBMHPvfz2L";
+import RegisterSubBox from "./RegisterSubBox.jsx";
 
 export default function AuthScreen({ auth }) {
-  const [isSignUp, setIsSignUp] = useState(false);
+  const db = getFirestore();
+  const [screen, setScreen] = useState("welcome");
+  const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
-  const [generatedOtp, setGeneratedOtp] = useState("");
-  const [enteredOtp, setEnteredOtp] = useState("");
-  const [otpSent, setOtpSent] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [verifying, setVerifying] = useState(false);
-  const [needsOldPass, setNeedsOldPass] = useState(false);
-  const [oldPass, setOldPass] = useState("");
+  const [utr, setUtr] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const getAutoKey = (mail) => "HFLP#" + btoa(mail).slice(0, 16) + "!99";
-
-  const handleSendOtp = async (e) => {
-    e.preventDefault();
-    const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail || !cleanEmail.includes("@")) {
-      return alert("Please enter a valid Gmail address.");
-    }
-
-    setSending(true);
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    try {
-      const domain = "api." + "emailjs" + ".com";
-      const endpoint = "https://" + domain + "/api/v1.0/email/send";
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          service_id: EMAILJS_SERVICE_ID,
-          template_id: EMAILJS_TEMPLATE_ID,
-          user_id: EMAILJS_PUBLIC_KEY,
-          template_params: { to_email: cleanEmail, otp_code: code }
-        })
-      });
-      if (!res.ok) throw new Error("Failed to send OTP.");
-      setGeneratedOtp(code);
-      setOtpSent(true);
-      alert("6-Digit OTP sent to " + cleanEmail);
-    } catch (err) {
-      alert(err.message);
-    }
-    setSending(false);
-  };
-
-  const handleVerifyOtp = async (e) => {
-    e.preventDefault();
-    if (enteredOtp.trim() !== generatedOtp) {
-      return alert("Wrong OTP! Please check your Gmail.");
-    }
-
-    setVerifying(true);
-    const cleanEmail = email.trim().toLowerCase();
-    const autoSecret = getAutoKey(cleanEmail);
-
-    try {
-      await signInWithEmailAndPassword(auth, cleanEmail, autoSecret);
-    } catch {
-      try {
-        await createUserWithEmailAndPassword(auth, cleanEmail, autoSecret);
-      } catch (createErr) {
-        if (createErr.code === "auth/email-already-in-use") {
-          setNeedsOldPass(true);
-        } else {
-          alert(createErr.message);
-        }
+  useEffect(() => {
+    if (isSignInWithEmailLink(auth, window.location.href)) {
+      const savedEmail = window.localStorage.getItem("hflp_email") || window.prompt("Confirm your Gmail to finish signing in:");
+      if (savedEmail) {
+        signInWithEmailLink(auth, savedEmail.trim(), window.location.href)
+          .then(() => { window.localStorage.removeItem("hflp_email"); window.history.replaceState({}, "", "/"); })
+          .catch((err) => alert(err.message));
       }
     }
-    setVerifying(false);
-  };
+  }, [auth]);
 
-  const handleLinkOldAccount = async (e) => {
+  const sendOtpLink = async (e, isRegister) => {
     e.preventDefault();
-    setVerifying(true);
-    const cleanEmail = email.trim().toLowerCase();
+    const clean = email.trim().toLowerCase();
+    if (!clean.includes("@")) return alert("Enter a valid Gmail address.");
+    setLoading(true);
     try {
-      const cred = await signInWithEmailAndPassword(auth, cleanEmail, oldPass);
-      await updatePassword(cred.user, getAutoKey(cleanEmail));
-    } catch {
-      alert("Incorrect previous password.");
-    }
-    setVerifying(false);
+      const snap = await getDocs(query(collection(db, "users"), where("email", "==", clean)));
+      if (!isRegister && snap.empty) {
+        setLoading(false);
+        return alert("Error: Account not found! New users cannot generate OTP from Sign In—tap 'Create an account' first.");
+      }
+      if (isRegister && !snap.empty) {
+        setLoading(false);
+        return alert("This Gmail is already registered! Please use Sign In instead.");
+      }
+      const vipSnap = await getDoc(doc(db, "settings", "vip_access"));
+      const isVip = vipSnap.exists() && (vipSnap.data().emails || []).includes(clean);
+      if (isRegister && !isVip && utr.trim().length < 6) {
+        setLoading(false);
+        return alert("Please pay ₹45 via UPI and enter your valid 12-digit UTR to generate your registration OTP link!");
+      }
+      window.localStorage.setItem("hflp_email", clean);
+      if (fullName.trim()) window.localStorage.setItem("hflp_name", fullName.trim());
+      if (utr.trim()) window.localStorage.setItem("hflp_utr", utr.trim());
+      await sendSignInLinkToEmail(auth, clean, { url: window.location.origin, handleCodeInApp: true });
+      alert(`OTP / Verification link sent to ${clean}! Open your Gmail inbox and tap the link to enter.`);
+    } catch (err) { alert(err.message.replace("Firebase:", "").trim()); }
+    setLoading(false);
   };
 
+  const pillInput = { width: "100%", padding: "10px 14px", borderRadius: 12, border: "none", background: "#e8f0ea", color: "#0f172a", fontSize: 13, boxSizing: "border-box" };
+  const greenPill = { width: "100%", padding: "12px", borderRadius: 22, border: "none", background: "#2e6f40", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer" };
 
-  const tabBtnStyle = (active) => ({
-    flex: 1,
-    padding: "10px 8px",
-    borderRadius: 8,
-    border: active ? "2px solid #059669" : "1px solid #cbd5e1",
-    background: active ? "#059669" : "#f8fafc",
-    color: active ? "#fff" : "#0f172a",
-    fontWeight: 700,
-    fontSize: 13,
-    cursor: "pointer",
-    userSelect: "none",
-    WebkitUserSelect: "none",
-    touchAction: "manipulation"
-  });
+  if (screen === "welcome") {
+    return (
+      <div style={{ minHeight: "100vh", background: "linear-gradient(160deg, #064e3b 0%, #14532d 60%, #052e16 100%)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+        <div style={{ width: "100%", maxWidth: 360, borderRadius: 26, padding: "36px 24px", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.16)", color: "#fff" }}>
+          <PigeonLogo size={68} />
+          <h1 style={{ fontSize: 30, lineHeight: 1.2, margin: "18px 0 28px", fontWeight: 800 }}>The best<br />app for<br />your pigeons</h1>
+          <button type="button" onClick={() => setScreen("login")} style={{ width: "100%", padding: 12, borderRadius: 22, border: "1px solid rgba(255,255,255,0.35)", background: "rgba(255,255,255,0.22)", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer", marginBottom: 12 }}>Sign in</button>
+          <div style={{ textAlign: "center" }}><button type="button" onClick={() => setScreen("register")} style={{ background: "none", border: "none", color: "#d1fae5", fontSize: 13, fontWeight: 600, cursor: "pointer", textDecoration: "underline" }}>Create an account</button></div>
+          <button type="button" onClick={() => { window.location.search = "?scores=1"; }} style={{ width: "100%", marginTop: 26, padding: 10, borderRadius: 14, border: "1px solid rgba(255,255,255,0.25)", background: "rgba(0,0,0,0.25)", color: "#ecfdf5", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>👁️ Watch Live Scoreboards (No Login)</button>
+        </div>
+      </div>
+    );
+  }
 
+  const isReg = screen === "register";
   return (
-    <div style={s.authBg}>
-      <div style={s.authCard}>
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", marginBottom: 14 }}>
-          <PigeonLogo size={76} />
-          <span style={{ ...s.badge, marginTop: 10 }}>HIGH-FLYER LOFT PRO</span>
-          <h2 style={{ margin: "8px 0 4px", color: "#0f172a", userSelect: "none" }}>
-            {isSignUp ? "Create New Account" : "Loft Owner Login"}
-          </h2>
+    <div style={{ minHeight: "100vh", background: "#e2ece5", display: "flex", alignItems: "center", justifyContent: "center", padding: 14 }}>
+      <div style={{ width: "100%", maxWidth: 370, background: "#fff", borderRadius: 26, overflow: "hidden", boxShadow: "0 12px 30px rgba(6,78,59,0.15)" }}>
+        <AuthHeroSvg onBack={() => setScreen("welcome")} />
+        <div style={{ padding: "8px 24px 24px", textAlign: "center" }}>
+          <h2 style={{ margin: "0 0 4px", color: "#14532d", fontSize: 22 }}>{isReg ? "Register" : "Welcome Back"}</h2>
+          <p style={{ margin: "0 0 14px", fontSize: 12, color: "#64748b" }}>{isReg ? "Pay ₹45 (6 Months) & generate OTP link" : "Sign in to your registered loft"}</p>
+          <form onSubmit={(e) => sendOtpLink(e, isReg)} style={{ display: "grid", gap: 10 }}>
+            {isReg && <input type="text" placeholder="👤 Full Name / Loft Name *" value={fullName} onChange={(e) => setFullName(e.target.value)} required style={pillInput} />}
+            <input type="email" placeholder="✉️ user@gmail.com *" value={email} onChange={(e) => setEmail(e.target.value)} required style={pillInput} />
+            {isReg && <RegisterSubBox utr={utr} setUtr={setUtr} pillInput={pillInput} />}
+            <button type="submit" disabled={loading} style={greenPill}>{loading ? "Sending..." : isReg ? "Verify ₹45 & Generate OTP Link" : "Send Sign-In OTP Link"}</button>
+          </form>
+          <div style={{ margin: "12px 0 6px", fontSize: 11, color: "#94a3b8" }}>Or continue with</div>
+          <button type="button" onClick={() => signInWithPopup(auth, new GoogleAuthProvider()).catch((e) => alert(e.message))} style={{ width: 40, height: 40, borderRadius: "50%", border: "1.5px solid #cbd5e1", background: "#fff", fontWeight: 800, color: "#ea4335", fontSize: 15, cursor: "pointer" }}>G</button>
+          <div style={{ marginTop: 12, fontSize: 12, color: "#64748b" }}>
+            {isReg ? "Already have an account? " : "Don't have an account? "}
+            <span onClick={() => setScreen(isReg ? "login" : "register")} style={{ color: "#166534", fontWeight: 700, cursor: "pointer", textDecoration: "underline" }}>{isReg ? "Sign in" : "Sign up"}</span>
+          </div>
         </div>
-
-        <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-          <button
-            type="button"
-            onClick={() => { setIsSignUp(false); setOtpSent(false); setEnteredOtp(""); }}
-            style={tabBtnStyle(!isSignUp)}
-          >
-            Login
-          </button>
-          <button
-            type="button"
-            onClick={() => { setIsSignUp(true); setOtpSent(false); setEnteredOtp(""); }}
-            style={tabBtnStyle(isSignUp)}
-          >
-            New User Sign Up
-          </button>
-        </div>
-
-        {needsOldPass ? (
-          <form onSubmit={handleLinkOldAccount} style={s.col}>
-            <label style={s.label}>Enter your previous password once to link OTP login:</label>
-            <input type="password" placeholder="Previous Password" value={oldPass} onChange={(e) => setOldPass(e.target.value)} required style={s.input} />
-            <button type="submit" disabled={verifying} style={s.greenBtn}>
-              {verifying ? "Linking..." : "Link & Enter"}
-            </button>
-          </form>
-        ) : !otpSent ? (
-          <form onSubmit={handleSendOtp} style={s.col}>
-            <p style={{ margin: "0 0 6px", fontSize: 12, color: "#64748b", textAlign: "center" }}>
-              {isSignUp
-                ? "Verify your Gmail with OTP, then activate your ₹100 / 365-day plan."
-                : "Enter your registered Gmail to receive a 6-digit login code."}
-            </p>
-            <input type="email" placeholder="Enter Your Gmail Address" value={email} onChange={(e) => setEmail(e.target.value)} required style={s.input} />
-            <button type="submit" disabled={sending} style={{ ...s.greenBtn, userSelect: "none" }}>
-              {sending ? "Sending 6-Digit OTP..." : isSignUp ? "Send Sign Up OTP" : "Send Login OTP"}
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={handleVerifyOtp} style={s.col}>
-            <label style={s.label}>Enter 6-Digit OTP sent to {email}</label>
-            <input type="text" placeholder="Enter 6-Digit OTP" value={enteredOtp} onChange={(e) => setEnteredOtp(e.target.value)} required style={s.input} />
-            <button type="submit" disabled={verifying} style={{ ...s.greenBtn, userSelect: "none" }}>
-              {verifying ? "Verifying..." : isSignUp ? "Verify OTP & Continue to Payment" : "Verify OTP & Login"}
-            </button>
-            <button type="button" onClick={() => { setOtpSent(false); setEnteredOtp(""); }} style={{ ...s.linkBtn, userSelect: "none" }}>
-              Change Gmail Address
-            </button>
-          </form>
-        )}
       </div>
     </div>
   );
