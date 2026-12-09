@@ -1,4 +1,3 @@
-import ErrorCatcher from "./ErrorCatcher.jsx";
 import React, { useState, useEffect } from "react";
 import { initializeApp } from "firebase/app";
 import { getAuth, signOut, onAuthStateChanged } from "firebase/auth";
@@ -13,6 +12,8 @@ import AuthScreen from "./AuthScreen.jsx";
 import AdminDashboard from "./AdminDashboard.jsx";
 import SubscriptionGate from "./SubscriptionGate.jsx";
 import SideDrawer from "./SideDrawer.jsx";
+import ErrorCatcher from "./ErrorCatcher.jsx";
+import PublicScoreboard from "./PublicScoreboard.jsx";
 
 const firebaseConfig = {
   apiKey: "AIzaSyActPxNdpNbE7KFBQH_2u_hzvhBW5J8coc",
@@ -33,6 +34,7 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [userProfile, setUserProfile] = useState(null);
+  const [dynamicVips, setDynamicVips] = useState([]);
   const [maleName, setMaleName] = useState("");
   const [femaleName, setFemaleName] = useState("");
   const [pairingDate, setPairingDate] = useState("");
@@ -41,7 +43,7 @@ export default function App() {
   const [search, setSearch] = useState("");
   const [viewMode, setViewMode] = useState("roster");
   const [mainTab, setMainTab] = useState("breeding");
-  const APP_VERSION = "1.8";
+  const APP_VERSION = "1.9";
   const [updateAvailable, setUpdateAvailable] = useState(false);
 
   useEffect(() => {
@@ -88,7 +90,8 @@ export default function App() {
     const q2 = query(collection(db, "loft_birds"), where("loftId", "==", user.uid));
     const u1 = onSnapshot(q1, (snap) => setSavedPairs(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));
     const u2 = onSnapshot(q2, (snap) => setLoftBirds(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));
-    return () => { u1(); u2(); };
+    const u3 = onSnapshot(doc(db, "settings", "vip_access"), (snap) => { if (snap.exists()) setDynamicVips(snap.data().emails || []); });
+    return () => { u1(); u2(); u3(); };
   }, [user]);
 
   const handleSavePair = async (e) => {
@@ -128,6 +131,10 @@ export default function App() {
     if (makeBreeder) setViewMode("roster");
   };
 
+  const params = new URLSearchParams(window.location.search);
+  const publicTourneyId = params.get("live");
+  if (publicTourneyId || params.get("scores")) return <PublicScoreboard initialId={publicTourneyId} db={db} />;
+
   if (authLoading) return <div style={{ padding: 40, textAlign: "center", fontWeight: "bold", color: "#064e3b" }}>🕊️ Loading High-Flyer Loft...</div>;
   if (!user) return <AuthScreen auth={auth} />;
   if (!userProfile) return <div style={{ padding: 40, textAlign: "center" }}>Loading Loft Profile...</div>;
@@ -139,20 +146,14 @@ export default function App() {
     );
   }
 
-  const FREE_VIP_EMAILS = [
-  "friend1@gmail.com",
-  "munsif2@gmail.com",
-  "committee3@gmail.com"
-  ];
-  const isVipEmail = FREE_VIP_EMAILS.includes((user.email || "").toLowerCase().trim());
-
+  const myEmailLower = (user.email || "").toLowerCase().trim();
+  const isVipEmail = dynamicVips.includes(myEmailLower);
   const isAdmin = userProfile?.role === "admin";
   const expiryMs = userProfile?.subscriptionExpiryMs ? Number(userProfile.subscriptionExpiryMs) : userProfile?.subscriptionExpiry ? new Date(userProfile.subscriptionExpiry).getTime() : 0;
   const daysRemaining = expiryMs > Date.now() ? Math.ceil((expiryMs - Date.now()) / (1000 * 60 * 60 * 24)) : 0;
   const isGiftOrPaid = userProfile?.paymentStatus === "free_admin_gift" || userProfile?.paymentStatus === "paid";
   const hasActivePlan = isAdmin || isVipEmail || daysRemaining > 0 || (isGiftOrPaid && !expiryMs);
   if (!hasActivePlan) return <SubscriptionGate user={user} userProfile={userProfile} onLogout={() => signOut(auth)} />;
-
 
   const activePairs = savedPairs.filter((p) => !p.archived);
   const rosterMales = loftBirds.filter((b) => b.gender === "Male");
@@ -176,14 +177,10 @@ export default function App() {
       )}
 
       <header style={{ background: "#064e3b", color: "#fff", padding: "12px 16px" }}>
-        <div style={{ maxWidth: 960, margin: "0 auto", display: "flex", alignItems: "center", gap: 12 }}>
-          <button type="button" onClick={() => setDrawerOpen(true)} style={{ ...s.logoutBtn, background: "rgba(255,255,255,0.16)", color: "#fff", borderColor: "rgba(255,255,255,0.3)", padding: "6px 12px", fontSize: 14 }}>
-            ☰ Menu
-          </button>
-          <h1 style={{ margin: 0, fontSize: 18 }}>High-Flyer Loft</h1>
+        <div style={{ maxWidth: 960, margin: "0 auto", display: "flex", alignItems: "center" }}>
+          <button type="button" onClick={() => setDrawerOpen(true)} style={{ ...s.logoutBtn, background: "rgba(255,255,255,0.16)", color: "#fff", borderColor: "rgba(255,255,255,0.3)", padding: "6px 12px", fontSize: 14 }}>☰ Menu</button>
         </div>
       </header>
-
 
       <main style={{ maxWidth: 960, margin: "0 auto", padding: "14px 12px" }}>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
@@ -193,10 +190,9 @@ export default function App() {
           {isAdmin && <button type="button" onClick={() => setMainTab("admin")} style={navBtnStyle("admin")}>Admin Panel</button>}
         </div>
 
-        {mainTab === "admin" && isAdmin && <AdminDashboard user={user} />}
-        {mainTab === "flying" && <ErrorCatcher><FlyingDashboard userId={user.uid} /></ErrorCatcher>}
         {mainTab === "admin" && isAdmin && <AdminDashboard user={user} userProfile={userProfile} />}
-
+        {mainTab === "flying" && <ErrorCatcher><FlyingDashboard userId={user.uid} /></ErrorCatcher>}
+        {mainTab === "tournament" && <TournamentDashboard user={user} />}
 
         {mainTab === "breeding" && (
           <>
