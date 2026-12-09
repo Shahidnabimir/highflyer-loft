@@ -71,17 +71,17 @@ export default function App() {
       const userRef = doc(db, "users", u.uid);
       const snap = await getDoc(userRef);
       if (!snap.exists()) {
+        const savedUtr = window.localStorage.getItem("hflp_utr") || "";
+        const savedName = window.localStorage.getItem("hflp_name") || u.displayName || "";
+        window.localStorage.removeItem("hflp_utr");
+        window.localStorage.removeItem("hflp_name");
         await setDoc(userRef, {
-          email: (u.email || "").toLowerCase(), phone: u.phoneNumber || "",
-          role: "user", status: "active", paymentStatus: "unpaid", createdAt: serverTimestamp()
+          email: (u.email || "").toLowerCase(), ownerName: savedName, phone: u.phoneNumber || "",
+          role: "user", status: "active", paymentStatus: savedUtr ? "pending" : "unpaid",
+          lastUtr: savedUtr, createdAt: serverTimestamp()
         });
       }
-      unsubProfile = onSnapshot(userRef, (docSnap) => {
-        if (docSnap.exists()) setUserProfile(docSnap.data());
-      });
-    });
-    return () => { unsubAuth(); if (unsubProfile) unsubProfile(); };
-  }, []);
+
 
 
   useEffect(() => {
