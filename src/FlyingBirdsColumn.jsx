@@ -35,7 +35,7 @@ export default function FlyingBirdsColumn({ db, uid, birds, pairs, onPickBird })
   const map = new Map();
   birds.forEach((b) => b.name && map.set(b.name.toLowerCase(), { id: b.id, name: b.name, group: 'Flying Roster', canDelete: true }));
   pairs.forEach((p) => getBabies(p).forEach((b) => {
-    if (!b?.name || map.has(b.name.toLowerCase())) return;
+    if (!b?.name || b.promotedToBreeder || map.has(b.name.toLowerCase())) return;
     const days = getAgeDays(b.comeDate);
     const group = days === null || days <= 104 ? 'Baby Pigeon (0-104d)' : 'Adult Pigeon (>104d)';
     map.set(b.name.toLowerCase(), { id: null, name: b.name, group, canDelete: false });
