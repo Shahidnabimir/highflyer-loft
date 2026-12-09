@@ -33,8 +33,7 @@ export default function FlyingReleaseTab({ db, uid, allNames, flyingNow, missing
         }));
         await batch.commit();
       }
-      setSelected([]);
-      setPickerOpen(false);
+      setSelected([]); setPickerOpen(false);
     } catch (err) { alert('Could not start flight: ' + err.message); }
   };
 
@@ -79,12 +78,13 @@ export default function FlyingReleaseTab({ db, uid, allNames, flyingNow, missing
         <div style={s.card}>
           <h3 style={{ margin: '0 0 8px', color: '#0369a1' }}>2. Log Landing ({flyingNow.length} In Air)</h3>
           {flyingNow.map((l) => (
-            <div key={l.id} style={{ ...s.row, justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderTop: '1px solid #e2e8f0' }}>
-              <span><strong>{l.pigeonName}</strong> ({l.date} • {l.startTime})</span>
-              <div style={{ display: 'flex', gap: 4 }}>
-                <input type="time" style={{ padding: 4 }} value={landInputs[l.id] || ''} onChange={(e) => setLandInputs({ ...landInputs, [l.id]: e.target.value })} />
-                <button style={s.darkBtn} onClick={() => saveLand(l)}>Save</button>
-                <button style={s.logoutBtn} onClick={() => onMarkMissing(l.id)}>Missing</button>
+            <div key={l.id} style={{ padding: '8px 0', borderTop: '1px solid #e2e8f0' }}>
+              <div style={{ marginBottom: 6 }}><strong>{l.pigeonName}</strong> <span style={{ fontSize: 12, color: '#64748b' }}>({l.date} • Start: {l.startTime})</span></div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                <input type="time" style={{ padding: 5, borderRadius: 6, border: '1px solid #cbd5e1' }} value={landInputs[l.id] || ''} onChange={(e) => setLandInputs({ ...landInputs, [l.id]: e.target.value })} />
+                <button type="button" style={{ ...s.greenBtn, padding: '5px 10px', fontSize: 12 }} onClick={() => saveLand(l)}>✅ Save Land</button>
+                <button type="button" style={{ ...s.logoutBtn, padding: '5px 10px', fontSize: 12 }} onClick={() => onMarkMissing(l.id, 'Taken by Falcon')}>🦅 Taken by Falcon</button>
+                <button type="button" style={{ ...s.darkBtn, padding: '5px 10px', fontSize: 12 }} onClick={() => onMarkMissing(l.id, 'Not Coming Back')}>⏳ Not Coming Back</button>
               </div>
             </div>
           ))}
