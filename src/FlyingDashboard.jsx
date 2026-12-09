@@ -49,7 +49,7 @@ export default function FlyingDashboard({ userId, user }) {
       {tab === 'birds' && <FlyingBirdsColumn db={db} uid={uid} birds={birds} pairs={pairs} onPickBird={() => setTab('release')} />}
       {tab === 'ranking' && <FlyingTopTab logs={logs} />}
       {tab === 'missing' && <FlyingMissingTab db={db} missing={missing} />}
-      {tab === 'release' && <FlyingReleaseTab db={db} uid={uid} allNames={allNames} flyingNow={flyingNow} missing={missing} onMarkMissing={(id) => { updateDoc(doc(db, 'flight_logs', id), { status: 'MISSING' }); setTab('missing'); }} />}
+      {tab === 'release' && <FlyingReleaseTab db={db} uid={uid} allNames={allNames} flyingNow={flyingNow} missing={missing} onMarkMissing={(id, reason) => { updateDoc(doc(db, 'flight_logs', id), { status: 'MISSING', missingReason: reason }); setTab('missing'); }} />}
     </div>
   );
 }
