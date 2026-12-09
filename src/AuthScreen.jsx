@@ -24,23 +24,23 @@ export default function AuthScreen({ auth }) {
     }
   }, [auth]);
 
-  const sendOtpLink = async (e, isRegister) => {
+   const sendOtpLink = async (e, isRegister) => {
     e.preventDefault();
     const clean = email.trim().toLowerCase();
     if (!clean.includes("@")) return alert("Enter a valid Gmail address.");
     setLoading(true);
     try {
       const snap = await getDocs(query(collection(db, "users"), where("email", "==", clean)));
-      if (!isRegister && snap.empty) {
+      const vipSnap = await getDoc(doc(db, "settings", "vip_access"));
+      const isVip = vipSnap.exists() && (vipSnap.data().emails || []).includes(clean);
+      if (!isRegister && snap.empty && !isVip) {
         setLoading(false);
-        return alert("Error: Account not found! New users cannot generate OTP from Sign In—tap 'Create an account' first.");
+        return alert("Error: Account not found! New users must tap 'Create an account' first (or tap the 'G' button below if you signed up with Google).");
       }
       if (isRegister && !snap.empty) {
         setLoading(false);
         return alert("This Gmail is already registered! Please use Sign In instead.");
       }
-      const vipSnap = await getDoc(doc(db, "settings", "vip_access"));
-      const isVip = vipSnap.exists() && (vipSnap.data().emails || []).includes(clean);
       if (isRegister && !isVip && utr.trim().length < 6) {
         setLoading(false);
         return alert("Please pay ₹45 via UPI and enter your valid 12-digit UTR to generate your registration OTP link!");
@@ -49,10 +49,11 @@ export default function AuthScreen({ auth }) {
       if (fullName.trim()) window.localStorage.setItem("hflp_name", fullName.trim());
       if (utr.trim()) window.localStorage.setItem("hflp_utr", utr.trim());
       await sendSignInLinkToEmail(auth, clean, { url: window.location.origin, handleCodeInApp: true });
-      alert(`OTP / Verification link sent to ${clean}! Open your Gmail inbox and tap the link to enter.`);
+      alert(`Sign-in link sent to ${clean}! Open your Gmail inbox (and check Spam) and tap the link to enter.`);
     } catch (err) { alert(err.message.replace("Firebase:", "").trim()); }
     setLoading(false);
   };
+
 
   const pillInput = { width: "100%", padding: "10px 14px", borderRadius: 12, border: "none", background: "#e8f0ea", color: "#0f172a", fontSize: 13, boxSizing: "border-box" };
   const greenPill = { width: "100%", padding: "12px", borderRadius: 22, border: "none", background: "#2e6f40", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer" };
