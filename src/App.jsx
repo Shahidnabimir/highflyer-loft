@@ -133,7 +133,9 @@ export default function App() {
 
   const params = new URLSearchParams(window.location.search);
   const publicTourneyId = params.get("live");
-  if (publicTourneyId || params.get("scores")) return <PublicScoreboard initialId={publicTourneyId} db={db} />;
+  if (publicTourneyId || params.get("scores")) {
+  return <ErrorCatcher><PublicScoreboard initialId={publicTourneyId} db={db} /></ErrorCatcher>;
+}
 
   if (authLoading) return <div style={{ padding: 40, textAlign: "center", fontWeight: "bold", color: "#064e3b" }}>🕊️ Loading High-Flyer Loft...</div>;
   if (!user) return <AuthScreen auth={auth} />;
@@ -192,7 +194,7 @@ export default function App() {
 
         {mainTab === "admin" && isAdmin && <AdminDashboard user={user} userProfile={userProfile} />}
         {mainTab === "flying" && <ErrorCatcher><FlyingDashboard userId={user.uid} /></ErrorCatcher>}
-        {mainTab === "tournament" && <TournamentDashboard user={user} />}
+        {mainTab === "tournament" && <ErrorCatcher><TournamentDashboard user={user} /></ErrorCatcher>}
 
         {mainTab === "breeding" && (
           <>
