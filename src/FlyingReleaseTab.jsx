@@ -8,6 +8,7 @@ export default function FlyingReleaseTab({ db, uid, allNames, flyingNow, missing
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState([]);
   const [startTime, setStartTime] = useState('06:00');
+  const [openClockId, setOpenClockId] = useState(null);
   const [landInputs, setLandInputs] = useState({});
 
   const busySet = new Set([
@@ -36,12 +37,13 @@ export default function FlyingReleaseTab({ db, uid, allNames, flyingNow, missing
 
   const saveLand = async (log) => {
     const lt = landInputs[log.id];
-    if (!lt) return alert('Tap the clock box and select landing time first.');
+    if (!lt) return alert('Select landing time first.');
     const mins = calcFlightMins(log.startTime, lt);
     await updateDoc(doc(db, 'flight_logs', log.id), { landTime: lt, totalMinutes: mins, durationLabel: formatHrsMins(mins), status: 'LANDED' });
+    setOpenClockId(null);
   };
 
-  const boxBtn = (bg, color, border) => ({ padding: '5px 8px', borderRadius: 6, border: `1.5px solid ${border}`, background: bg, color, fontWeight: 700, fontSize: 12, cursor: 'pointer', flexShrink: 0 });
+  const boxBtn = (bg, color, border) => ({ padding: '6px 10px', borderRadius: 6, border: `1.5px solid ${border}`, background: bg, color, fontWeight: 700, fontSize: 13, cursor: 'pointer' });
 
   return (
     <div>
@@ -76,20 +78,24 @@ export default function FlyingReleaseTab({ db, uid, allNames, flyingNow, missing
         <div style={s.card}>
           <h3 style={{ margin: '0 0 10px', color: '#0369a1' }}>2. Log Landing ({flyingNow.length} In Air)</h3>
           {flyingNow.map((l) => (
-            <div key={l.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', marginBottom: 8, marginLeft: 4, borderRadius: 8, background: '#f8fafc', border: '1px solid #cbd5e1', borderLeft: '4px solid #0284c7', gap: 6 }}>
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontWeight: 700, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.pigeonName}</div>
-                <div style={{ fontSize: 11, color: '#64748b', paddingLeft: 4 }}>Start: {l.startTime}</div>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', border: '1.5px solid #16a34a', borderRadius: 6, background: '#fff', padding: '2px 4px' }}>
-                  <span style={{ fontSize: 12 }}>🕒</span>
-                  <input type="time" style={{ border: 'none', background: 'transparent', fontSize: 11, width: 72 }} value={landInputs[l.id] || ''} onChange={(e) => setLandInputs({ ...landInputs, [l.id]: e.target.value })} />
-                  <button type="button" onClick={() => saveLand(l)} style={{ background: '#16a34a', color: '#fff', border: 'none', borderRadius: 4, padding: '3px 6px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>Save</button>
+            <div key={l.id} style={{ padding: '10px', marginBottom: 8, marginLeft: 4, borderRadius: 8, background: '#f8fafc', border: '1px solid #cbd5e1', borderLeft: '4px solid #0284c7' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>{l.pigeonName}</div>
+                  <div style={{ fontSize: 12, color: '#475569', paddingLeft: 4, marginTop: 2 }}>📅 {l.date} • Start: <b>{l.startTime}</b></div>
                 </div>
-                <button type="button" title="Taken by Falcon" onClick={() => onMarkMissing(l.id, 'Falcon')} style={boxBtn('#fee2e2', '#b91c1c', '#fca5a5')}>🦅</button>
-                <button type="button" title="Pending / Not Back" onClick={() => onMarkMissing(l.id, 'Pending')} style={boxBtn('#fef3c7', '#92400e', '#fcd34d')}>⏳</button>
+                <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                  <button type="button" title="Log Landing Time" onClick={() => setOpenClockId(openClockId === l.id ? null : l.id)} style={boxBtn('#dcfce7', '#15803d', '#86efac')}>🕒</button>
+                  <button type="button" title="Taken by Falcon" onClick={() => onMarkMissing(l.id, 'Falcon')} style={boxBtn('#fee2e2', '#b91c1c', '#fca5a5')}>🦅</button>
+                  <button type="button" title="Pending / Not Back" onClick={() => onMarkMissing(l.id, 'Pending')} style={boxBtn('#fef3c7', '#92400e', '#fcd34d')}>⏳</button>
+                </div>
               </div>
+              {openClockId === l.id && (
+                <div style={{ ...s.row, marginTop: 8, paddingTop: 8, borderTop: '1px solid #e2e8f0', alignItems: 'center' }}>
+                  <input type="time" style={s.input} value={landInputs[l.id] || ''} onChange={(e) => setLandInputs({ ...landInputs, [l.id]: e.target.value })} />
+                  <button type="button" style={s.greenBtn} onClick={() => saveLand(l)}>✅ Save Land</button>
+                </div>
+              )}
             </div>
           ))}
         </div>
