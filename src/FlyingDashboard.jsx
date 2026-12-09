@@ -197,7 +197,7 @@ export default function FlyingDashboard({ userId, user }) {
         )
         .slice(0, 8)
     : [];
-   const rankedPigeons = buildPigeonStats(logs).filter((p) =>
+  const rankedPigeons = buildPigeonStats(logs).filter((p) =>
     String(p.name || '').toLowerCase().includes(search.toLowerCase())
   );
   const filteredBirds = birds.filter((b) =>
