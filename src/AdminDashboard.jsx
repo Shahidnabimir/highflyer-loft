@@ -63,8 +63,8 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
     setGranting(false);
   };
 
-  const handleApprove365Days = async (targetUser) => {
-    const expiryMs = Date.now() + 365 * 24 * 60 * 60 * 1000;
+  const handleApprove180Days = async (targetUser) => {
+    const expiryMs = Date.now() + 180 * 24 * 60 * 60 * 1000;
     await updateDoc(doc(db, "users", targetUser.id), {
       paymentStatus: "paid",
       subscriptionExpiry: new Date(expiryMs).toISOString(),
