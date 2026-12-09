@@ -39,9 +39,6 @@ export default function SideDrawer({ open, onClose, user, userProfile, mainTab, 
           </button>
         ))}
 
-        <div style={{ marginTop: '14px', fontSize: '11px', fontWeight: 'bold', color: '#64748b' }}>CONTEXTUAL TOOLS</div>
-        <button onClick={() => { onClose(); window.print(); }} style={{ ...s.darkBtn, marginTop: '6px', fontSize: '12px', textAlign: 'left' }}>🖨️ Print Current Screen / Sheet</button>
-
         <div style={{ marginTop: 'auto', paddingTop: '12px', borderTop: '1px solid #e2e8f0' }}>
           <button onClick={onLogout} style={{ ...s.logoutBtn, width: '100%', padding: '10px', fontWeight: 'bold' }}>🚪 Logout</button>
         </div>
