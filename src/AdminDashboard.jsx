@@ -1,3 +1,4 @@
+import AdminVipBox from './AdminVipBox.jsx';
 import React, { useState, useEffect } from "react";
 import { getFirestore, doc, updateDoc, collection, onSnapshot, query, where, getDocs } from "firebase/firestore";
 import { getAuth, signOut } from "firebase/auth";
@@ -96,10 +97,11 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
     }
   };
 
+return (
+  <div>
+    {isAdmin && <AdminVipBox />}
+    {isAdmin && (
 
-  return (
-    <div>
-      {isAdmin && (
         <section style={{ ...s.card, marginBottom: 16, borderColor: "#059669", background: "#ecfdf5" }}>
           <h3 style={{ margin: "0 0 8px", fontSize: 15, color: "#064e3b" }}>
             Give Free Access (No Payment Needed)
