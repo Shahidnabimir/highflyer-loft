@@ -3,10 +3,10 @@ import { getFirestore, doc, updateDoc } from "firebase/firestore";
 import { s } from "./styles.js";
 import PigeonLogo from "./PigeonLogo.jsx";
 
-const YOUR_UPI_ID = "YOUR_REAL_UPI@okaxis";
+const YOUR_UPI_ID = "YOUR_REAL_UPI@okaxis"; // Put your GPay / PhonePe / Paytm UPI ID here
 const YOUR_NAME = "Shahid Nabi Mir";
-const PLAN_AMOUNT = 100;
-const PLAN_DAYS = 365;
+const PLAN_AMOUNT = 45;
+const PLAN_DAYS = 180;
 
 export default function SubscriptionGate({ user, userProfile, onLogout }) {
   const db = getFirestore();
@@ -15,7 +15,7 @@ export default function SubscriptionGate({ user, userProfile, onLogout }) {
 
   const isPending = userProfile?.paymentStatus === "pending";
   const autoRef = useMemo(() => "HFLP" + Math.floor(100000 + Math.random() * 900000), []);
-  const upiLink = `upi://pay?pa=${encodeURIComponent(YOUR_UPI_ID)}&pn=${encodeURIComponent(YOUR_NAME)}&am=${PLAN_AMOUNT}&cu=INR&tn=${encodeURIComponent(autoRef + " 365 Days")}`;
+  const upiLink = `upi://pay?pa=${encodeURIComponent(YOUR_UPI_ID)}&pn=${encodeURIComponent(YOUR_NAME)}&am=${PLAN_AMOUNT}&cu=INR&tn=${encodeURIComponent(autoRef + " 6 Months")}`;
 
   const handleSubmitUtr = async (e) => {
     e.preventDefault();
@@ -28,7 +28,7 @@ export default function SubscriptionGate({ user, userProfile, onLogout }) {
         paymentRef: autoRef,
         paymentSubmittedAt: new Date().toISOString()
       });
-      alert("Payment submitted! Your 365-day plan will unlock once verified.");
+      alert("Payment submitted! Your 6-month (180 days) plan will unlock once verified.");
     } catch (err) {
       alert(err.message);
     }
@@ -48,8 +48,8 @@ export default function SubscriptionGate({ user, userProfile, onLogout }) {
       <div style={s.authCard}>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", marginBottom: 14 }}>
           <PigeonLogo size={72} />
-          <span style={{ ...s.badge, marginTop: 10 }}>365-DAY MEMBERSHIP</span>
-          <h2 style={{ margin: "8px 0 4px", color: "#0f172a" }}>₹{PLAN_AMOUNT} / {PLAN_DAYS} Days</h2>
+          <span style={{ ...s.badge, marginTop: 10 }}>6 MONTHS (180 DAYS) MEMBERSHIP</span>
+          <h2 style={{ margin: "8px 0 4px", color: "#0f172a" }}>₹{PLAN_AMOUNT} / 6 Months</h2>
           <p style={{ margin: 0, fontSize: 12, color: "#64748b" }}>
             Account: <strong>{user.email}</strong>
           </p>
@@ -76,7 +76,7 @@ export default function SubscriptionGate({ user, userProfile, onLogout }) {
               <label style={s.label}>Enter 12-Digit UPI UTR / Transaction ID after payment</label>
               <input type="text" placeholder="e.g. 432198765432" value={utr} onChange={(e) => setUtr(e.target.value)} required style={s.input} />
               <button type="submit" disabled={submitting} style={s.darkBtn}>
-                {submitting ? "Submitting..." : "Submit Payment & Unlock 365 Days"}
+                {submitting ? "Submitting..." : "Submit Payment & Unlock 6 Months"}
               </button>
             </form>
           </div>
