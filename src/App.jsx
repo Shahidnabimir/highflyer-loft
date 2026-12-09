@@ -139,12 +139,19 @@ export default function App() {
     );
   }
 
+    const FREE_VIP_EMAILS = [
+    "friend1@gmail.com",
+    "munsif2@gmail.com",
+    "committee3@gmail.com"
+  ];
+  const isVipEmail = FREE_VIP_EMAILS.includes((user.email || "").toLowerCase().trim());
+
   const isAdmin = userProfile?.role === "admin";
   const expiryMs = userProfile?.subscriptionExpiryMs ? Number(userProfile.subscriptionExpiryMs) : userProfile?.subscriptionExpiry ? new Date(userProfile.subscriptionExpiry).getTime() : 0;
   const daysRemaining = expiryMs > Date.now() ? Math.ceil((expiryMs - Date.now()) / (1000 * 60 * 60 * 24)) : 0;
   const isGiftOrPaid = userProfile?.paymentStatus === "free_admin_gift" || userProfile?.paymentStatus === "paid";
-  const hasActivePlan = isAdmin || daysRemaining > 0 || (isGiftOrPaid && !expiryMs);
-  if (!hasActivePlan) return <SubscriptionGate user={user} userProfile={userProfile} onLogout={() => signOut(auth)} />;
+  const hasActivePlan = isAdmin || isVipEmail || daysRemaining > 0 || (isGiftOrPaid && !expiryMs);
+
 
   const activePairs = savedPairs.filter((p) => !p.archived);
   const rosterMales = loftBirds.filter((b) => b.gender === "Male");
