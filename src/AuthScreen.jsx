@@ -5,7 +5,9 @@ import AuthHeroSvg from "./AuthHeroSvg.jsx";
 import PigeonLogo from "./PigeonLogo.jsx";
 import RegisterSubBox from "./RegisterSubBox.jsx";
 
-export default function AuthScreen({ auth }) {
+const EMAILJS_SERVICE_ID = "service_s2m1xaf";
+const EMAILJS_TEMPLATE_ID = "template_cbkwzvn";
+const EMAILJS_PUBLIC_KEY = "f5-_hqgKBMHPvfz2L";export default function AuthScreen({ auth }) {
   const db = getFirestore();
   const [screen, setScreen] = useState("welcome");
   const [fullName, setFullName] = useState("");
@@ -32,6 +34,11 @@ export default function AuthScreen({ auth }) {
     try {
       const snap = await getDocs(query(collection(db, "users"), where("email", "==", clean)));
       const vipSnap = await getDoc(doc(db, "settings", "vip_access"));
+      const res = await fetch("https://emailjs.com", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ service_id: EMAILJS_SERVICE_ID, template_id: EMAILJS_TEMPLATE_ID, user_id: EMAILJS_PUBLIC_KEY, template_params: { to_email: clean, otp_code: code } })
+      });
+
       const isVip = vipSnap.exists() && (vipSnap.data().emails || []).includes(clean);
       if (!isRegister && snap.empty && !isVip) {
         setLoading(false);
