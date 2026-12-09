@@ -139,10 +139,10 @@ export default function App() {
     );
   }
 
-    const FREE_VIP_EMAILS = [
-    "friend1@gmail.com",
-    "munsif2@gmail.com",
-    "committee3@gmail.com"
+  const FREE_VIP_EMAILS = [
+  "friend1@gmail.com",
+  "munsif2@gmail.com",
+  "committee3@gmail.com"
   ];
   const isVipEmail = FREE_VIP_EMAILS.includes((user.email || "").toLowerCase().trim());
 
