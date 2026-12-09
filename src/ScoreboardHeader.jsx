@@ -5,6 +5,8 @@ import { getTourneyStatus, getChampion, calcBirdMinutes, formatHrsMins } from '.
 export default function ScoreboardHeader({ tournament }) {
   const { badge, isEnded } = getTourneyStatus(tournament);
   const champ = isEnded ? getChampion(tournament.lofts) : null;
+  const windowStr = tournament.matchEndDate && tournament.matchEndDate !== tournament.matchDate
+    ? `${tournament.matchDate} → ${tournament.matchEndDate}` : tournament.matchDate;
 
   let bestBird = null;
   let latestFirst = null;
@@ -26,18 +28,18 @@ export default function ScoreboardHeader({ tournament }) {
   });
 
   return (
-    <div style={{ ...s.card, borderLeft: '5px solid #16a34a' }}>
-      <div style={{ ...s.row, justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid #e2e8f0', paddingBottom: '6px' }}>
+    <div style={{ ...s.card, borderLeft: '5px solid #16a34a', color: '#0f172a' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', paddingBottom: '8px', gap: 8, flexWrap: 'wrap' }}>
         <div>
           <div style={{ fontWeight: 'bold', fontSize: '13px', color: '#1e3a8a' }}>👤 {tournament.organiser} • 📞 {tournament.phone}</div>
-          <h2 style={{ margin: '2px 0 0 0', fontSize: '18px' }}>{tournament.name}</h2>
+          <h2 style={{ margin: '4px 0 0 0', fontSize: '20px', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase' }}>{tournament.name}</h2>
         </div>
         <span style={{ padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 'bold', background: isEnded ? '#1e293b' : '#dc2626', color: '#fff' }}>{badge}</span>
       </div>
-      <div style={{ fontSize: '12px', marginTop: '6px' }}>
-        <strong>Date:</strong> {tournament.matchDate} | <strong>Udaan:</strong> {tournament.releaseTime} | <strong>Border:</strong> {tournament.borderLine} | <strong>Cut-off:</strong> {tournament.endTime}
+      <div style={{ fontSize: '12px', marginTop: '8px', color: '#1e293b' }}>
+        <strong>Date:</strong> {windowStr} | <strong>Udaan:</strong> {tournament.releaseTime} | <strong>Border:</strong> {tournament.borderLine} | <strong>Cut-off:</strong> {tournament.endTime}
       </div>
-      <div style={{ fontSize: '12px', marginTop: '4px', padding: '5px 8px', background: '#f8fafc', borderRadius: '6px' }}>
+      <div style={{ fontSize: '12px', marginTop: '6px', padding: '6px 8px', background: '#f1f5f9', borderRadius: '6px', color: '#0f172a' }}>
         <strong>💰 Prizes:</strong> 🥇 1st: <strong>{tournament.prize1 || '-'}</strong> | 🥈 2nd: <strong>{tournament.prize2 || '-'}</strong> | 🥉 3rd: <strong>{tournament.prize3 || '-'}</strong>
       </div>
       {(isEnded || bestBird || latestFirst) && (
