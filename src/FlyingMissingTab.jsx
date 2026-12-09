@@ -24,16 +24,16 @@ export default function FlyingMissingTab({ db, uid, missing }) {
         missing.map((m) => {
           const isFalcon = m.missingReason === 'Falcon' || m.missingReason === 'Taken by Falcon';
           return (
-            <div key={m.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', marginBottom: 8, marginLeft: 4, borderRadius: 8, background: isFalcon ? '#fef2f2' : '#fffbeb', border: '1px solid #cbd5e1', borderLeft: `4px solid ${isFalcon ? '#dc2626' : '#d97706'}`, gap: 6 }}>
+            <div key={m.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px', marginBottom: 8, marginLeft: 4, borderRadius: 8, background: isFalcon ? '#fef2f2' : '#fffbeb', border: '1px solid #cbd5e1', borderLeft: `4px solid ${isFalcon ? '#dc2626' : '#d97706'}`, gap: 6, flexWrap: 'wrap' }}>
               <div>
-                <div style={{ fontWeight: 700, fontSize: 13 }}>{isFalcon ? '🦅' : '⏳'} {m.pigeonName}</div>
-                <div style={{ fontSize: 11, color: '#475569', paddingLeft: 18 }}>
-                  {isFalcon ? 'Falcon' : 'Pending'} • {m.date} ({m.startTime} • {daysAway(m.date)})
+                <div style={{ fontWeight: 700, fontSize: 14 }}>{isFalcon ? '🦅' : '⏳'} {m.pigeonName}</div>
+                <div style={{ fontSize: 12, color: '#475569', paddingLeft: 20, marginTop: 2 }}>
+                  {isFalcon ? 'Falcon' : 'Pending'} • 📅 {m.date} ({m.startTime} • {daysAway(m.date)})
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
-                {!isFalcon && <button style={{ ...s.greenBtn, padding: '5px 8px', fontSize: 11 }} onClick={() => updateDoc(doc(db, 'flight_logs', m.id), { status: 'RETURNED', returnedDate: todayStr })}>Came Back</button>}
-                <button style={{ ...s.logoutBtn, padding: '5px 8px', fontSize: 11 }} onClick={() => deleteBird(m)}>🗑️ Delete Bird</button>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button style={{ ...s.greenBtn, padding: '5px 9px', fontSize: 11 }} onClick={() => updateDoc(doc(db, 'flight_logs', m.id), { status: 'RETURNED', returnedDate: todayStr })}>✅ Came Back</button>
+                <button style={{ ...s.logoutBtn, padding: '5px 9px', fontSize: 11 }} onClick={() => deleteBird(m)}>🗑️ Delete</button>
               </div>
             </div>
           );
