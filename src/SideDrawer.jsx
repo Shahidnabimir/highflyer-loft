@@ -5,7 +5,7 @@ export default function SideDrawer({ open, onClose, user, userProfile, mainTab, 
   if (!open) return null;
   const daysLeft = userProfile?.subscriptionExpiryMs
     ? Math.max(0, Math.ceil((userProfile.subscriptionExpiryMs - Date.now()) / 86400000))
-    : 365;
+    : 180;
 
   const navItems = [
     { id: 'breeding', label: '🕊️ Breeding & Pedigree' },
