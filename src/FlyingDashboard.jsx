@@ -24,10 +24,10 @@ export default function FlyingDashboard({ userId, user }) {
     return () => { u1(); u2(); u3(); };
   }, [db, uid]);
 
-  const allNames = Array.from(new Set([...birds.map((b) => b.name).filter(Boolean), ...pairs.flatMap((p) => getBabies(p).map((b) => b?.name).filter(Boolean))]));
-  const flyingNow = logs.filter((l) => !l.landTime && l.status === 'FLYING');
-  const missing = logs.filter((l) => l.status === 'MISSING');
-  const topCount = buildPigeonStats(logs).length;
+    const allNames = Array.from(new Set([
+    ...birds.map((b) => b.name).filter(Boolean),
+    ...pairs.flatMap((p) => getBabies(p).filter((b) => !b.promotedToBreeder).map((b) => b?.name).filter(Boolean))
+  ]));
 
   const box = (act, tone = '#059669') => ({
     padding: '10px 6px', borderRadius: 8, cursor: 'pointer', textAlign: 'center',
