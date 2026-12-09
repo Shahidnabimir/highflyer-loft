@@ -204,7 +204,6 @@ export default function FlyingDashboard({ userId, user }) {
     String(b.name || '').toLowerCase().includes(search.toLowerCase())
   );
 
-
   const boxStyle = (active, alertTone = false) => ({
     ...s.statCard,
     cursor: 'pointer',
