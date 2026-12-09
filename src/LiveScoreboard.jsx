@@ -36,12 +36,12 @@ export default function LiveScoreboard({ tournament, user, onBack }) {
       <ScoreboardHeader tournament={tournament} />
 
       <div style={{ ...s.card, overflowX: 'auto', padding: '10px' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', minWidth: '580px' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', textAlign: 'left' }}>
           <thead>
             <tr style={{ background: '#1e3a8a', color: '#fff', textAlign: 'left' }}>
-              <th style={{ padding: '8px' }}>Loft Owner</th>
-              {Array.from({ length: count }, (_, i) => <th key={i} style={{ padding: '8px', borderLeft: '1px solid #3b82f6' }}>Bird {i + 1}</th>)}
-              <th style={{ padding: '8px', borderLeft: '1px solid #3b82f6', background: '#0f172a' }}>Line Total</th>
+              <th style={{ padding: '8px 10px' }}>Loft Owner</th>
+              {Array.from({ length: count }, (_, i) => <th key={i} style={{ padding: '8px', borderLeft: '1px solid #3b82f6', textAlign: 'center' }}>Bird {i + 1}</th>)}
+              <th style={{ padding: '8px', borderLeft: '1px solid #3b82f6', background: '#0f172a', textAlign: 'center' }}>Line Total</th>
             </tr>
           </thead>
           <tbody>
@@ -50,26 +50,26 @@ export default function LiveScoreboard({ tournament, user, onBack }) {
               const fDate = getLoftDate(tournament, loft);
               return (
                 <tr key={loft.id} style={{ borderBottom: '1px solid #cbd5e1', background: out ? '#fef2f2' : rank === 0 && loft.totalMinutes > 0 ? '#fefce8' : '#fff' }}>
-                  <td style={{ padding: '8px', fontWeight: 'bold' }}>
-                    {out ? '❌' : `#${rank + 1}`} {loft.loftName} (Form #{loft.serialNo || '01'})
-                    <div style={{ fontSize: '10px', fontWeight: 'normal', color: '#64748b' }}>District: {loft.district || '-'} | Ustad: {loft.ustad || '-'} | Date: {fDate || 'TBD'}</div>
+                  <td style={{ padding: '8px 10px', fontWeight: 'bold', textAlign: 'left', color: '#0f172a' }}>
+                    {out ? '❌' : `#${rank + 1}`} {loft.loftName} <span style={{ fontWeight: 'normal', color: '#475569' }}>(Form #{loft.serialNo || '01'})</span>
+                    <div style={{ fontSize: '11px', fontWeight: 'normal', color: '#64748b', marginTop: 2 }}>District: {loft.district || '-'} | Ustad: {loft.ustad || '-'} | Date: {fDate || 'TBD'}</div>
                   </td>
                   {Array.from({ length: count }, (_, i) => {
                     const time = loft.birds?.[i], pend = loft.pendingRoof?.[i], gps = loft.gpsChecks?.[i];
                     const mins = calcBirdMinutes(tournament.releaseTime, tournament.borderLine, tournament.endTime, time);
                     const isRoofBlink = Boolean(pend && !time && !out);
                     return (
-                      <td key={i} style={{ padding: '6px', borderLeft: '1px solid #e2e8f0', verticalAlign: 'top', animation: isRoofBlink ? 'blinkRoof 1s infinite' : 'none' }}>
+                      <td key={i} style={{ padding: '6px', borderLeft: '1px solid #e2e8f0', verticalAlign: 'middle', textAlign: 'center', animation: isRoofBlink ? 'blinkRoof 1s infinite' : 'none' }}>
                         {out ? <span style={{ color: '#dc2626', fontSize: '10px' }}>OUT</span>
                           : time === 'VOID' ? <span style={{ color: '#dc2626', fontWeight: 'bold', fontSize: '10px' }}>🦅 LOST</span>
-                          : time ? <div><strong>✅ {time}</strong> ({mins > 0 ? formatHrsMins(mins) : '⛔ BORDER'}){gps?.lat && <div style={{ fontSize: '9px', color: gps.ok ? '#15803d' : '#b91c1c' }}>📍 {gps.lat}, {gps.lng}</div>}</div>
-                          : pend ? <div style={{ fontSize: '10px', fontWeight: 'bold' }}>🚨 ON ROOF: {pend}<br />(Waiting Cage)</div>
+                          : time ? <div><strong>✅ {time}</strong><div style={{ fontSize: '10px' }}>{mins > 0 ? formatHrsMins(mins) : '⛔ BORDER'}</div>{gps?.lat && <div style={{ fontSize: '9px', color: gps.ok ? '#15803d' : '#b91c1c' }}>📍 {gps.dist}m</div>}</div>
+                          : pend ? <div style={{ fontSize: '10px', fontWeight: 'bold' }}>🚨 ROOF: {pend}<br />(Cage Wait)</div>
                           : <span style={{ color: '#94a3b8' }}>-</span>}
                       </td>
                     );
                   })}
-                  <td style={{ padding: '8px', borderLeft: '1px solid #cbd5e1', fontWeight: 'bold', fontSize: '12px', color: out ? '#dc2626' : '#166534' }}>
-                    {out ? '❌ CANCELLED (>7m)' : formatHrsMins(loft.totalMinutes)}
+                  <td style={{ padding: '8px', borderLeft: '1px solid #cbd5e1', fontWeight: 'bold', fontSize: '12px', textAlign: 'center', color: out ? '#dc2626' : '#166534' }}>
+                    {out ? '❌ OUT (>7m)' : formatHrsMins(loft.totalMinutes)}
                   </td>
                 </tr>
               );
