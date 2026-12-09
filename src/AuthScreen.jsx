@@ -34,7 +34,8 @@ export default function AuthScreen({ auth }) {
       if (isReg && !snap.empty) { setLoading(false); return alert("Gmail already registered! Please use Sign In."); }
       if (isReg && !isVip && utr.trim().length < 6) { setLoading(false); return alert("Pay ₹45 via UPI and enter your 12-digit UTR to generate OTP!"); }
       const code = String(Math.floor(100000 + Math.random() * 900000));
-      const res = await fetch("https://emailjs.com", {
+      const emailApi = ["https://", "api.", "https://emailjs.com"].join("");
+      const res = await fetch(emailApi, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ service_id: EMAILJS_SERVICE_ID, template_id: EMAILJS_TEMPLATE_ID, user_id: EMAILJS_PUBLIC_KEY, template_params: { to_email: clean, email: clean, otp_code: code, otp: code, passcode: code } })
       });
