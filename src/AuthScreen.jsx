@@ -26,7 +26,7 @@ const EMAILJS_PUBLIC_KEY = "f5-_hqgKBMHPvfz2L";export default function AuthScree
     }
   }, [auth]);
 
-   const sendOtpLink = async (e, isRegister) => {
+     const handleSendOtp = async (e, isReg) => {
     e.preventDefault();
     const clean = email.trim().toLowerCase();
     if (!clean.includes("@")) return alert("Enter a valid Gmail address.");
@@ -34,32 +34,28 @@ const EMAILJS_PUBLIC_KEY = "f5-_hqgKBMHPvfz2L";export default function AuthScree
     try {
       const snap = await getDocs(query(collection(db, "users"), where("email", "==", clean)));
       const vipSnap = await getDoc(doc(db, "settings", "vip_access"));
-      const res = await fetch("https://emailjs.com", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ service_id: EMAILJS_SERVICE_ID, template_id: EMAILJS_TEMPLATE_ID, user_id: EMAILJS_PUBLIC_KEY, template_params: { to_email: clean, otp_code: code } })
-      });
-
       const isVip = vipSnap.exists() && (vipSnap.data().emails || []).includes(clean);
-      if (!isRegister && snap.empty && !isVip) {
-        setLoading(false);
-        return alert("Error: Account not found! New users must tap 'Create an account' first (or tap the 'G' button below if you signed up with Google).");
-      }
-      if (isRegister && !snap.empty) {
-        setLoading(false);
-        return alert("This Gmail is already registered! Please use Sign In instead.");
-      }
-      if (isRegister && !isVip && utr.trim().length < 6) {
-        setLoading(false);
-        return alert("Please pay ₹45 via UPI and enter your valid 12-digit UTR to generate your registration OTP link!");
-      }
-      window.localStorage.setItem("hflp_email", clean);
-      if (fullName.trim()) window.localStorage.setItem("hflp_name", fullName.trim());
-      if (utr.trim()) window.localStorage.setItem("hflp_utr", utr.trim());
-      await sendSignInLinkToEmail(auth, clean, { url: window.location.origin, handleCodeInApp: true });
-      alert(`Sign-in link sent to ${clean}! Open your Gmail inbox (and check Spam) and tap the link to enter.`);
-    } catch (err) { alert(err.message.replace("Firebase:", "").trim()); }
+      if (!isReg && snap.empty && !isVip) { setLoading(false); return alert("Account not found! New users must tap 'Create an account' first."); }
+      if (isReg && !snap.empty) { setLoading(false); return alert("Gmail already registered! Please use Sign In."); }
+      if (isReg && !isVip && utr.trim().length < 6) { setLoading(false); return alert("Pay ₹45 via UPI and enter your 12-digit UTR to generate OTP!"); }
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      const res = await fetch("https://emailjs.com", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          service_id: EMAILJS_SERVICE_ID,
+          template_id: EMAILJS_TEMPLATE_ID,
+          user_id: EMAILJS_PUBLIC_KEY,
+          template_params: { to_email: clean, email: clean, otp_code: code, otp: code }
+        })
+      });
+      if (!res.ok) throw new Error("OTP email failed—check EmailJS keys.");
+      setSentOtp(code);
+      alert(`6-digit OTP sent to ${clean}!`);
+    } catch (err) { alert(err.message); }
     setLoading(false);
   };
+
 
 
   const pillInput = { width: "100%", padding: "10px 14px", borderRadius: 12, border: "none", background: "#e8f0ea", color: "#0f172a", fontSize: 13, boxSizing: "border-box" };
