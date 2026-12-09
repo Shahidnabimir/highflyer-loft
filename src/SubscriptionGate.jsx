@@ -3,7 +3,7 @@ import { getFirestore, doc, updateDoc } from "firebase/firestore";
 import { s } from "./styles.js";
 import PigeonLogo from "./PigeonLogo.jsx";
 
-const YOUR_UPI_ID = "YOUR_UPI_ID@okicici"; // Put your GPay / PhonePe / Paytm UPI ID here
+const YOUR_UPI_ID = "YOUR_REAL_UPI@okaxis";
 const YOUR_NAME = "Shahid Nabi Mir";
 const PLAN_AMOUNT = 100;
 const PLAN_DAYS = 365;
