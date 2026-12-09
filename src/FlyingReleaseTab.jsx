@@ -16,17 +16,21 @@ export default function FlyingReleaseTab({ db, uid, allNames, flyingNow, onMarkM
 
   const release = async (e) => {
     e.preventDefault();
-    if (!selected.length || !startTime || !uid) return alert('Select at least 1 pigeon and start time.');
-    const today = new Date().toISOString().slice(0, 10);
-    for (let i = 0; i < selected.length; i += 450) {
-      const batch = writeBatch(db);
-      selected.slice(i, i + 450).forEach((pigeonName) => batch.set(doc(collection(db, 'flight_logs')), {
-        loftId: uid, pigeonName, date: today, startTime, landTime: '', totalMinutes: 0, status: 'FLYING', createdAt: serverTimestamp()
-      }));
-      await batch.commit();
+    if (!selected.length || !startTime || !uid) return alert('Pick at least 1 pigeon and start time.');
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      for (let i = 0; i < selected.length; i += 450) {
+        const batch = writeBatch(db);
+        selected.slice(i, i + 450).forEach((pigeonName) => batch.set(doc(collection(db, 'flight_logs')), {
+          loftId: uid, pigeonName, date: today, startTime, landTime: '', totalMinutes: 0, status: 'FLYING', createdAt: serverTimestamp()
+        }));
+        await batch.commit();
+      }
+      setSelected([]);
+      setPickerOpen(false);
+    } catch (err) {
+      alert('Could not start flight: ' + err.message);
     }
-    setSelected([]);
-    setPickerOpen(false);
   };
 
   const saveLand = async (log) => {
