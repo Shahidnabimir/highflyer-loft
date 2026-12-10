@@ -17,13 +17,14 @@ import PublicScoreboard from "./PublicScoreboard.jsx";
 
 const firebaseConfig = {
   apiKey: "AIzaSyActPxNdpNbE7KFBQH_2u_hzvhBW5J8coc",
-  authDomain: "https://firebaseapp.com",
+  authDomain: "highflyerloft-dcecd" + ".firebaseapp.com",
   projectId: "highflyerloft-dcecd",
   storageBucket: "highflyerloft-dcecd.firebasestorage.app",
   messagingSenderId: "146565013311",
   appId: "1:146565013311:web:c72c9c2524b49729763d8a",
   measurementId: "G-0V54SNQP29"
 };
+
 
 
 const app = initializeApp(firebaseConfig);
@@ -72,16 +73,20 @@ export default function App() {
       const userRef = doc(db, "users", u.uid);
       const snap = await getDoc(userRef);
       if (!snap.exists()) {
+        const cleanMail = (u.email || "").toLowerCase();
+        const oldSnap = await getDocs(query(collection(db, "users"), where("email", "==", cleanMail)));
+        const oldData = !oldSnap.empty ? oldSnap.docs[0].data() : null;
         const savedUtr = window.localStorage.getItem("hflp_utr") || "";
         const savedName = window.localStorage.getItem("hflp_name") || u.displayName || "";
         window.localStorage.removeItem("hflp_utr");
         window.localStorage.removeItem("hflp_name");
-        await setDoc(userRef, {
-          email: (u.email || "").toLowerCase(), ownerName: savedName, phone: u.phoneNumber || "",
+        await setDoc(userRef, oldData ? { ...oldData, email: cleanMail } : {
+          email: cleanMail, ownerName: savedName, phone: u.phoneNumber || "",
           role: "user", status: "active", paymentStatus: savedUtr ? "pending" : "unpaid",
           lastUtr: savedUtr, createdAt: serverTimestamp()
         });
       }
+
       unsubProfile = onSnapshot(userRef, (docSnap) => {
         if (docSnap.exists()) setUserProfile(docSnap.data());
       });
