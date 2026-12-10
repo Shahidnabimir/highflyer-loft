@@ -2,13 +2,14 @@ import React, { useState, useEffect } from 'react';
 import emailjs from '@emailjs/browser';
 import { getFirestore, doc, setDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
 import { s } from './styles.js';
+import TournamentForm from './TournamentForm.jsx';
 
 const ADMIN_EMAIL = 'zoho5780@gmail.com';
 const EMAILJS_SERVICE_ID = 'service_s2m1xaf';
 const EMAILJS_TEMPLATE_ID = 'template_cbkwzvn';
 const EMAILJS_PUBLIC_KEY = 'f5-_hqgKBMHPvfz2L';
 
-export default function OrganiserRequestForm({ user, onClose }) {
+export default function OrganiserRequestForm({ user, onClose, onCreated }) {
   const db = getFirestore();
   const [fullName, setFullName] = useState('');
   const [clubName, setClubName] = useState('');
@@ -24,6 +25,10 @@ export default function OrganiserRequestForm({ user, onClose }) {
       setExisting(snap.exists() ? snap.data() : null);
     });
   }, [db, user]);
+
+  if (existing?.status === 'approved') {
+    return <TournamentForm user={user} onCreated={onCreated || onClose} />;
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault();
