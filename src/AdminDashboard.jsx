@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from "react";
-import { getFirestore, doc, updateDoc, collection, onSnapshot, query, where, getDocs } from "firebase/firestore";
+import { getFirestore, doc, updateDoc, collection, onSnapshot, query, where, getDocs, writeBatch } from "firebase/firestore";
 import { getAuth, signOut } from "firebase/auth";
 import { s } from "./styles.js";
 import AdminVipBox from "./AdminVipBox.jsx";
 
-export default function AdminDashboard({ user, userProfile, onLogout, appVersion = "1.9", onCheckUpdate, stats = {}, daysRemaining = 0 }) {
+export default function AdminDashboard({ user, userProfile, onLogout, appVersion = "2.0", onCheckUpdate, stats = {}, daysRemaining = 0 }) {
   const db = getFirestore();
   const [ownerName, setOwnerName] = useState("");
   const [loftName, setLoftName] = useState("");
@@ -14,7 +14,7 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
   const [freeEmail, setFreeEmail] = useState("");
   const [granting, setGranting] = useState(false);
 
-  const isAdmin = userProfile?.role === "admin";
+  const isAdmin = userProfile?.role === "admin" || (user?.email || "").toLowerCase() === "zoho5780@gmail.com";
 
   useEffect(() => {
     if (userProfile) {
@@ -32,6 +32,26 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
     });
   }, [db, isAdmin]);
 
+  const restoreOldData = async () => {
+    const oldId = userProfile?.legacyUid || window.prompt("Paste your old loftId from Firestore:");
+    if (!oldId || !user?.uid) return;
+    try {
+      const cols = ["breeding_pairs", "loft_birds", "flying_pigeons", "flight_logs"];
+      let count = 0;
+      for (const colName of cols) {
+        const snap = await getDocs(query(collection(db, colName), where("loftId", "==", oldId.trim())));
+        const batch = writeBatch(db);
+        snap.docs.forEach((d) => { batch.update(d.ref, { loftId: user.uid }); count++; });
+        if (!snap.empty) await batch.commit();
+      }
+      const tSnap = await getDocs(query(collection(db, "tournaments"), where("organizerUid", "==", oldId.trim())));
+      const tBatch = writeBatch(db);
+      tSnap.docs.forEach((d) => { tBatch.update(d.ref, { organizerUid: user.uid }); count++; });
+      if (!tSnap.empty) await tBatch.commit();
+      alert(`Success! Restored ${count} records to your Admin account.`);
+    } catch (err) { alert("Restore error: " + err.message); }
+  };
+
   const handleGrantFreeAccess = async (e) => {
     e.preventDefault();
     const cleanMail = freeEmail.trim().toLowerCase();
@@ -40,52 +60,36 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
     try {
       const snap = await getDocs(query(collection(db, "users"), where("email", "==", cleanMail)));
       if (snap.empty) {
-        alert("User hasn't logged in yet—use the 'Free VIP Gmail Access' box above to pre-approve them!");
+        alert("User hasn't logged in yet—use 'Free VIP Gmail Access' above to pre-approve them!");
       } else {
         const expiryMs = Date.now() + 180 * 24 * 60 * 60 * 1000;
         for (const d of snap.docs) {
-          await updateDoc(doc(db, "users", d.id), {
-            paymentStatus: "free_admin_gift",
-            subscriptionExpiry: new Date(expiryMs).toISOString(),
-            subscriptionExpiryMs: expiryMs
-          });
+          await updateDoc(doc(db, "users", d.id), { paymentStatus: "free_admin_gift", subscriptionExpiry: new Date(expiryMs).toISOString(), subscriptionExpiryMs: expiryMs });
         }
         alert(`Done! ${cleanMail} now has FREE access for 6 Months (180 days).`);
         setFreeEmail("");
       }
-    } catch (err) {
-      alert(err.message);
-    }
+    } catch (err) { alert(err.message); }
     setGranting(false);
   };
 
   const handleApprove180Days = async (targetUser) => {
     const expiryMs = Date.now() + 180 * 24 * 60 * 60 * 1000;
-    await updateDoc(doc(db, "users", targetUser.id), {
-      paymentStatus: "paid",
-      subscriptionExpiry: new Date(expiryMs).toISOString(),
-      subscriptionExpiryMs: expiryMs
-    });
+    await updateDoc(doc(db, "users", targetUser.id), { paymentStatus: "paid", subscriptionExpiry: new Date(expiryMs).toISOString(), subscriptionExpiryMs: expiryMs });
     alert(`Activated 6-Month (180 days) plan for ${targetUser.email}!`);
   };
+
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
     if (!user?.uid) return;
     setSaving(true);
     try {
-      await updateDoc(doc(db, "users", user.uid), {
-        ownerName: ownerName.trim(),
-        loftName: loftName.trim(),
-        clubCity: clubCity.trim()
-      });
+      await updateDoc(doc(db, "users", user.uid), { ownerName: ownerName.trim(), loftName: loftName.trim(), clubCity: clubCity.trim() });
       alert("Profile saved!");
-    } catch (err) {
-      alert(err.message);
-    }
+    } catch (err) { alert(err.message); }
     setSaving(false);
   };
-
 
   const handleLogoutClick = () => {
     if (window.confirm("Are you sure you want to logout?")) {
@@ -96,37 +100,32 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
 
   return (
     <div>
+      {isAdmin && (
+        <button type="button" onClick={restoreOldData} style={{ ...s.darkBtn, width: "100%", marginBottom: 14, padding: 12 }}>
+          🔄 Restore All My Previous Loft & Tournament Data
+        </button>
+      )}
+
       {isAdmin && <AdminVipBox />}
 
       {isAdmin && (
         <section style={{ ...s.card, marginBottom: 16, borderColor: "#059669", background: "#ecfdf5" }}>
-          <h3 style={{ margin: "0 0 8px", fontSize: 15, color: "#064e3b" }}>
-            Give Free 6 Months (Existing Users)
-          </h3>
+          <h3 style={{ margin: "0 0 8px", fontSize: 15, color: "#064e3b" }}>Give Free 6 Months (Existing Users)</h3>
           <form onSubmit={handleGrantFreeAccess} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <input type="email" placeholder="Type user's Gmail address" value={freeEmail} onChange={(e) => setFreeEmail(e.target.value)} required style={{ ...s.input, flex: 2 }} />
-            <button type="submit" disabled={granting} style={{ ...s.greenBtn, padding: "8px 14px", fontSize: 12 }}>
-              {granting ? "Activating..." : "Give Free 6 Months (180d)"}
-            </button>
+            <button type="submit" disabled={granting} style={{ ...s.greenBtn, padding: "8px 14px", fontSize: 12 }}>{granting ? "Activating..." : "Give Free 6 Months (180d)"}</button>
           </form>
         </section>
       )}
 
       {isAdmin && pendingUsers.length > 0 && (
         <section style={{ ...s.card, marginBottom: 16, borderColor: "#f59e0b", background: "#fffbeb" }}>
-          <h3 style={{ margin: "0 0 10px", fontSize: 15, color: "#b45309" }}>
-            Pending ₹45 Approvals — 6 Months ({pendingUsers.length})
-          </h3>
+          <h3 style={{ margin: "0 0 10px", fontSize: 15, color: "#b45309" }}>Pending ₹45 Approvals — 6 Months ({pendingUsers.length})</h3>
           <div style={{ display: "grid", gap: 8 }}>
             {pendingUsers.map((u) => (
               <div key={u.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, padding: 10, background: "#fff", borderRadius: 8, border: "1px solid #fde68a" }}>
-                <div>
-                  <strong style={{ fontSize: 13 }}>{u.email}</strong>
-                  <div style={{ fontSize: 12, color: "#64748b" }}>UTR: <strong>{u.lastUtr}</strong></div>
-                </div>
-                <button type="button" onClick={() => handleApprove180Days(u)} style={{ ...s.greenBtn, padding: "6px 12px", fontSize: 12 }}>
-                  Approve 6 Months (180d)
-                </button>
+                <div><strong style={{ fontSize: 13 }}>{u.email}</strong><div style={{ fontSize: 12, color: "#64748b" }}>UTR: <strong>{u.lastUtr}</strong></div></div>
+                <button type="button" onClick={() => handleApprove180Days(u)} style={{ ...s.greenBtn, padding: "6px 12px", fontSize: 12 }}>Approve 6 Months (180d)</button>
               </div>
             ))}
           </div>
@@ -138,9 +137,7 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
           <div>
             <h3 style={{ margin: 0, color: "#064e3b" }}>{ownerName || loftName || "My Loft Profile"}</h3>
             <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>{user?.email || user?.phoneNumber}</div>
-            <div style={{ fontSize: 12, color: "#059669", fontWeight: 700, marginTop: 2 }}>
-              {isAdmin ? "Admin Lifetime Access" : `Active Plan: ${daysRemaining} days left`}
-            </div>
+            <div style={{ fontSize: 12, color: "#059669", fontWeight: 700, marginTop: 2 }}>{isAdmin ? "Admin Lifetime Access" : `Active Plan: ${daysRemaining} days left`}</div>
           </div>
           <span style={{ ...s.badge, background: "#059669", color: "#fff" }}>v{appVersion}</span>
         </div>
