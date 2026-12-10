@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from "react";
-import { getFirestore, doc, updateDoc, collection, onSnapshot, query, where, getDocs, writeBatch } from "firebase/firestore";
+import { getFirestore, doc, updateDoc, collection, onSnapshot, query, where, getDocs } from "firebase/firestore";
 import { getAuth, signOut } from "firebase/auth";
 import { s } from "./styles.js";
 import AdminVipBox from "./AdminVipBox.jsx";
+import AdminOrganiserBox from "./AdminOrganiserBox.jsx";
 
 export default function AdminDashboard({ user, userProfile, onLogout, appVersion = "2.0", onCheckUpdate, stats = {}, daysRemaining = 0 }) {
   const db = getFirestore();
