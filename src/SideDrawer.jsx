@@ -6,7 +6,7 @@ const BUSINESS_INFO = {
   address: 'Tral, Pulwama, Jammu & Kashmir - 192123, India',
   email: 'zoho5780@gmail.com',
   phone: '+91-XXXXXXXXXX',
-  website: 'https://vercel.app'
+  website: 'https://highflyer-loft.vercel.app/'
 };
 
 export default function SideDrawer({ open, onClose, user, userProfile, mainTab, setMainTab, onLogout }) {
