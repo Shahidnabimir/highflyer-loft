@@ -5,9 +5,9 @@ import AuthHeroSvg from "./AuthHeroSvg.jsx";
 import PigeonLogo from "./PigeonLogo.jsx";
 import RegisterSubBox from "./RegisterSubBox.jsx";
 
-const EMAILJS_SERVICE_ID = "service_s2m1xaf";
-const EMAILJS_TEMPLATE_ID = "template_cbkwzvn";
-const EMAILJS_PUBLIC_KEY = "f5-_hqgKBMHPvfz2L";
+const EMAILJS_SERVICE_ID = "YOUR_SERVICE_ID";
+const EMAILJS_TEMPLATE_ID = "YOUR_TEMPLATE_ID";
+const EMAILJS_PUBLIC_KEY = "YOUR_PUBLIC_KEY";
 
 export default function AuthScreen({ auth }) {
   const db = getFirestore();
@@ -21,7 +21,7 @@ export default function AuthScreen({ auth }) {
 
   const internalPass = (mail) => `HFLP_${btoa(mail).slice(0, 14)}_99#`;
 
-    const handleSendOtp = async (e, isReg) => {
+  const handleSendOtp = async (e, isReg) => {
     e.preventDefault();
     const clean = email.trim().toLowerCase();
     if (!clean.includes("@")) return alert("Enter a valid Gmail address.");
@@ -34,38 +34,8 @@ export default function AuthScreen({ auth }) {
       if (isReg && !snap.empty) { setLoading(false); return alert("Gmail already registered! Please use Sign In."); }
       if (isReg && !isVip && utr.trim().length < 6) { setLoading(false); return alert("Pay ₹45 via UPI and enter your 12-digit UTR to generate OTP!"); }
       const code = String(Math.floor(100000 + Math.random() * 900000));
-      const res = await fetch("https://emailjs.com", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          service_id: EMAILJS_SERVICE_ID,
-          template_id: EMAILJS_TEMPLATE_ID,
-          user_id: EMAILJS_PUBLIC_KEY,
-          template_params: { to_email: clean, email: clean, otp_code: code, otp: code, passcode: code }
-        })
-      });
-      if (!res.ok) throw new Error("EmailJS Error: " + (await res.text()));
-      setSentOtp(code);
-      alert(`6-digit OTP sent to ${clean}!`);
-    } catch (err) { alert(err.message); }
-    setLoading(false);
-  };
-
-   const handleSendOtp = async (e, isReg) => {
-   e.preventDefault();
-   const clean = email.trim().toLowerCase();
-   if (!clean.includes("@")) return alert("Enter a valid Gmail address.");
-   setLoading(true);
-   try {
-     const snap = await getDocs(query(collection(db, "users"), where("email", "==", clean)));
-     const vipSnap = await getDoc(doc(db, "settings", "vip_access"));
-     const isVip = vipSnap.exists() && (vipSnap.data().emails || []).includes(clean);
-     if (!isReg && snap.empty && !isVip) { setLoading(false); return alert("Account not found! New users must tap 'Create an account' first."); }
-     if (isReg && !snap.empty) { setLoading(false); return alert("Gmail already registered! Please use Sign In."); }
-     if (isReg && !isVip && utr.trim().length < 6) { setLoading(false); return alert("Pay ₹45 via UPI and enter your 12-digit UTR to generate OTP!"); }
-     const code = String(Math.floor(100000 + Math.random() * 900000));
-     if (!window.emailjs) throw new Error("EmailJS script not loaded yet—refresh the page and try again.");
-     await window.emailjs.send(
+      if (!window.emailjs) throw new Error("EmailJS script still loading—refresh the page and try again.");
+      await window.emailjs.send(
         EMAILJS_SERVICE_ID,
         EMAILJS_TEMPLATE_ID,
         { to_email: clean, email: clean, otp_code: code, otp: code, passcode: code },
@@ -77,6 +47,19 @@ export default function AuthScreen({ auth }) {
     setLoading(false);
   };
 
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    if (userOtp.trim() !== sentOtp) return alert("Incorrect 6-digit OTP! Check your Gmail and try again.");
+    const clean = email.trim().toLowerCase();
+    setLoading(true);
+    try {
+      if (fullName.trim()) window.localStorage.setItem("hflp_name", fullName.trim());
+      if (utr.trim()) window.localStorage.setItem("hflp_utr", utr.trim());
+      try { await signInWithEmailAndPassword(auth, clean, internalPass(clean)); }
+      catch { await createUserWithEmailAndPassword(auth, clean, internalPass(clean)); }
+    } catch (err) { alert(err.message.replace("Firebase:", "").trim()); }
+    setLoading(false);
+  };
 
   const pillInput = { width: "100%", padding: "10px 14px", borderRadius: 12, border: "none", background: "#e8f0ea", color: "#0f172a", fontSize: 13, boxSizing: "border-box" };
   const greenPill = { width: "100%", padding: "12px", borderRadius: 22, border: "none", background: "#2e6f40", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer" };
