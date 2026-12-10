@@ -1,0 +1,10 @@
+{
+  "headers": [
+    {
+      "source": "/(index.html|sw.js|version.json|manifest.json)",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store, no-cache, must-revalidate, max-age=0" }
+      ]
+    }
+  ]
+}
