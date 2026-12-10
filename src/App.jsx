@@ -1,7 +1,7 @@
 import React, { useState, useEffect, Suspense, lazy } from "react";
 import { initializeApp } from "firebase/app";
 import { getAuth, signOut, onAuthStateChanged } from "firebase/auth";
-import { initializeFirestore, persistentLocalCache, collection, addDoc, updateDoc, doc, getDoc, getDocs, setDoc, query, where, onSnapshot, serverTimestamp } from "firebase/firestore";
+import { initializeFirestore, persistentLocalCache, collection, addDoc, updateDoc, doc, query, where, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
 import { s } from "./styles.js";
 import { getBabies, getAgeDays, findPigeonDetails, checkMatingRelation } from "./pedigree.js";
 import RecordsList from "./RecordsList.jsx";
@@ -43,8 +43,12 @@ export default function App() {
   const [maleName, setMaleName] = useState("");
   const [femaleName, setFemaleName] = useState("");
   const [pairingDate, setPairingDate] = useState("");
-  const [savedPairs, setSavedPairs] = useState([]);
-  const [loftBirds, setLoftBirds] = useState([]);
+  const [savedPairs, setSavedPairs] = useState(() => {
+    try { return JSON.parse(window.localStorage.getItem("hflp_cached_pairs")) || []; } catch { return []; }
+  });
+  const [loftBirds, setLoftBirds] = useState(() => {
+    try { return JSON.parse(window.localStorage.getItem("hflp_cached_birds")) || []; } catch { return []; }
+  });
   const [search, setSearch] = useState("");
   const [viewMode, setViewMode] = useState("roster");
   const [mainTab, setMainTab] = useState("breeding");
@@ -68,13 +72,12 @@ export default function App() {
 
   useEffect(() => {
     let unsubProfile = null;
-    const unsubAuth = onAuthStateChanged(auth, async (u) => {
+    const unsubAuth = onAuthStateChanged(auth, (u) => {
       setUser(u);
       setAuthLoading(false);
       if (unsubProfile) unsubProfile();
       if (!u) {
-        window.localStorage.removeItem("hflp_cached_user");
-        window.localStorage.removeItem("hflp_cached_profile");
+        ["hflp_cached_user", "hflp_cached_profile", "hflp_cached_pairs", "hflp_cached_birds"].forEach((k) => window.localStorage.removeItem(k));
         return setUserProfile(null);
       }
       window.localStorage.setItem("hflp_cached_user", JSON.stringify({ uid: u.uid, email: u.email, displayName: u.displayName || "", phoneNumber: u.phoneNumber || "" }));
@@ -89,30 +92,8 @@ export default function App() {
       window.localStorage.removeItem("hflp_new_login");
 
 
-                                               try {
-        const snap = await getDoc(userRef);
-        if (!snap.exists()) {
-          const cleanMail = (u.email || "").toLowerCase();
-          const oldSnap = await getDocs(query(collection(db, "users"), where("email", "==", cleanMail)));
-          const oldDoc = !oldSnap.empty ? oldSnap.docs[0] : null;
-          const oldData = oldDoc ? oldDoc.data() : null;
-          const savedUtr = window.localStorage.getItem("hflp_utr") || "";
-          const savedName = window.localStorage.getItem("hflp_name") || u.displayName || "";
-          window.localStorage.removeItem("hflp_utr");
-          window.localStorage.removeItem("hflp_name");
-          await setDoc(userRef, {
-            email: cleanMail, ownerName: oldData?.ownerName || savedName, loftName: oldData?.loftName || "",
-            clubCity: oldData?.clubCity || "", legacyUid: oldDoc ? oldDoc.id : "", role: "user", status: "active",
-            paymentStatus: oldData?.paymentStatus || (savedUtr ? "pending" : "unpaid"),
-            subscriptionExpiryMs: oldData?.subscriptionExpiryMs || 0, lastUtr: savedUtr || oldData?.lastUtr || "",
-            activeSessionId: deviceId, createdAt: serverTimestamp()
-          });
-        } else if (isFreshLogin || !snap.data().activeSessionId) {
-          await updateDoc(userRef, { activeSessionId: deviceId });
-        }
-      } catch (err) { console.error(err); }
 
-      unsubProfile = onSnapshot(userRef, (docSnap) => {
+                                               unsubProfile = onSnapshot(userRef, (docSnap) => {
         if (docSnap.exists()) {
           const data = docSnap.data();
           if (data.activeSessionId && data.activeSessionId !== deviceId && !isFreshLogin) {
@@ -120,10 +101,25 @@ export default function App() {
             signOut(auth);
             return;
           }
+          if (isFreshLogin && data.activeSessionId !== deviceId) {
+            updateDoc(userRef, { activeSessionId: deviceId }).catch(() => {});
+          }
           setUserProfile(data);
           window.localStorage.setItem("hflp_cached_profile", JSON.stringify(data));
         } else {
-          setUserProfile({ email: u.email, role: "user", status: "active", paymentStatus: "unpaid" });
+          const cleanMail = (u.email || "").toLowerCase();
+          const savedUtr = window.localStorage.getItem("hflp_utr") || "";
+          const savedName = window.localStorage.getItem("hflp_name") || u.displayName || "";
+          window.localStorage.removeItem("hflp_utr");
+          window.localStorage.removeItem("hflp_name");
+          const freshProfile = {
+            email: cleanMail, ownerName: savedName, loftName: "", clubCity: "",
+            role: "user", status: "active", paymentStatus: savedUtr ? "pending" : "unpaid",
+            lastUtr: savedUtr, activeSessionId: deviceId
+          };
+          setUserProfile(freshProfile);
+          window.localStorage.setItem("hflp_cached_profile", JSON.stringify(freshProfile));
+          setDoc(userRef, { ...freshProfile, createdAt: serverTimestamp() }).catch(() => {});
         }
       });
     });
@@ -135,8 +131,16 @@ export default function App() {
     const ids = Array.from(new Set([user.uid, userProfile.legacyUid].filter(Boolean)));
     const q1 = query(collection(db, "breeding_pairs"), where("loftId", "in", ids));
     const q2 = query(collection(db, "loft_birds"), where("loftId", "in", ids));
-    const u1 = onSnapshot(q1, (snap) => setSavedPairs(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));
-    const u2 = onSnapshot(q2, (snap) => setLoftBirds(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));
+    const u1 = onSnapshot(q1, (snap) => {
+      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      setSavedPairs(list);
+      window.localStorage.setItem("hflp_cached_pairs", JSON.stringify(list));
+    });
+    const u2 = onSnapshot(q2, (snap) => {
+      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      setLoftBirds(list);
+      window.localStorage.setItem("hflp_cached_birds", JSON.stringify(list));
+    });
     const u3 = onSnapshot(doc(db, "settings", "vip_access"), (snap) => { if (snap.exists()) setDynamicVips(snap.data().emails || []); });
     return () => { u1(); u2(); u3(); };
   }, [user, userProfile]);
@@ -177,6 +181,7 @@ export default function App() {
     }
     if (makeBreeder) setViewMode("roster");
   };
+
 
 
   const fallback = <div style={{ padding: 40, textAlign: "center", fontWeight: "bold", color: "#064e3b" }}>🕊️ Loading High-Flyer Loft...</div>;
