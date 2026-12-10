@@ -6,6 +6,7 @@ import AuthHeroSvg from "./AuthHeroSvg.jsx";
 import PigeonLogo from "./PigeonLogo.jsx";
 import RegisterSubBox from "./RegisterSubBox.jsx";
 
+const ADMIN_EMAIL = "zoho5780@gmail.com";
 const EMAILJS_SERVICE_ID = "service_s2m1xaf";
 const EMAILJS_TEMPLATE_ID = "template_cbkwzvn";
 const EMAILJS_PUBLIC_KEY = "f5-_hqgKBMHPvfz2L";
@@ -29,27 +30,17 @@ export default function AuthScreen({ auth }) {
     setLoading(true);
     try {
       const snap = await getDocs(query(collection(db, "users"), where("email", "==", clean)));
-      if (!isReg && snap.empty) {
-        setLoading(false);
-        return alert("Error: Account not found! You are not registered yet—tap 'Create an account' first.");
-      }
-      if (isReg && !snap.empty) {
-        setLoading(false);
-        return alert("This Gmail is already registered! Please use Sign In instead.");
-      }
+      if (!isReg && snap.empty) { setLoading(false); return alert("Error: Account not found! Tap 'Create an account' first."); }
+      if (isReg && !snap.empty) { setLoading(false); return alert("This Gmail is already registered! Please use Sign In instead."); }
       const vipSnap = await getDoc(doc(db, "settings", "vip_access"));
       const isVip = vipSnap.exists() && (vipSnap.data().emails || []).includes(clean);
-      if (isReg && !isVip && utr.trim().length < 6) {
-        setLoading(false);
-        return alert("Pay ₹45 via UPI and enter your 12-digit UTR to generate OTP!");
-      }
+      if (isReg && !isVip && utr.trim().length < 6) { setLoading(false); return alert("Pay ₹45 via UPI and enter your 12-digit UTR to generate OTP!"); }
       const code = String(Math.floor(100000 + Math.random() * 900000));
-      await emailjs.send(
-        EMAILJS_SERVICE_ID,
-        EMAILJS_TEMPLATE_ID,
-        { to_email: clean, email: clean, otp_code: code, otp: code, passcode: code },
-        { publicKey: EMAILJS_PUBLIC_KEY }
-      );
+      await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, { to_email: clean, email: clean, otp_code: code, otp: code, passcode: code }, { publicKey: EMAILJS_PUBLIC_KEY });
+      if (isReg && !isVip && utr.trim()) {
+        const note = `NEW ₹45 PAYMENT (SIGNUP)\nName: ${fullName.trim()}\nGmail: ${clean}\nUTR: ${utr.trim()}`;
+        emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, { to_email: ADMIN_EMAIL, email: ADMIN_EMAIL, otp_code: note, otp: note, passcode: note }, { publicKey: EMAILJS_PUBLIC_KEY }).catch(() => {});
+      }
       setSentOtp(code);
       alert(`6-digit OTP sent to ${clean}!`);
     } catch (err) { alert(err?.text || err?.message || "Failed to send OTP"); }
@@ -64,14 +55,9 @@ export default function AuthScreen({ auth }) {
     try {
       if (fullName.trim()) window.localStorage.setItem("hflp_name", fullName.trim());
       if (utr.trim()) window.localStorage.setItem("hflp_utr", utr.trim());
-      try {
-        await signInWithEmailAndPassword(auth, clean, internalPass(clean));
-      } catch {
-        await createUserWithEmailAndPassword(auth, clean, internalPass(clean));
-      }
-    } catch (err) {
-      alert(err.message.replace("Firebase:", "").trim());
-    }
+      try { await signInWithEmailAndPassword(auth, clean, internalPass(clean)); }
+      catch { await createUserWithEmailAndPassword(auth, clean, internalPass(clean)); }
+    } catch (err) { alert(err.message.replace("Firebase:", "").trim()); }
     setLoading(false);
   };
 
