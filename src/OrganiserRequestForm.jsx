@@ -43,13 +43,13 @@ export default function OrganiserRequestForm({ user, onClose, onCreated }) {
         phone: phone.trim(), notes: notes.trim(), status: 'pending', createdAt: serverTimestamp()
       };
       await setDoc(doc(db, 'organiser_requests', user.uid), payload);
-      const summary = `NEW ORGANISER REQUEST:\nName: ${payload.fullName}\nClub: ${payload.clubName}\nCity: ${payload.city}\nPhone: ${payload.phone}\nGmail: ${payload.email}\nNotes: ${payload.notes || '-'}`;
+      const msg = `NEW ORGANISER APPLICATION | Name: ${payload.fullName} | Club: ${payload.clubName} | City: ${payload.city} | Phone: ${payload.phone} | Gmail: ${payload.email} | Info: ${payload.notes || 'None'}`;
       await emailjs.send(
         EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID,
-        { to_email: ADMIN_EMAIL, email: ADMIN_EMAIL, otp_code: summary, otp: summary, passcode: summary },
+        { to_email: ADMIN_EMAIL, email: ADMIN_EMAIL, otp_code: msg, otp: msg, passcode: msg, message: msg },
         { publicKey: EMAILJS_PUBLIC_KEY }
       );
-      alert('Application sent to Admin! Once verified, you will be able to organise tournaments.');
+      alert('Details sent to Admin Gmail! Once inspected and approved, you can create your tournament.');
     } catch (err) { alert(err?.text || err?.message || 'Submission failed'); }
     setSending(false);
   };
@@ -63,11 +63,11 @@ export default function OrganiserRequestForm({ user, onClose, onCreated }) {
       {existing?.status === 'pending' ? (
         <div style={{ padding: 12, borderRadius: 8, background: '#fffbeb', border: '1px solid #fcd34d', fontSize: 13, color: '#78350f' }}>
           <strong>⏳ Verification Under Review</strong>
-          <div style={{ marginTop: 4 }}>Your details ({existing.fullName} • {existing.clubName} • {existing.phone}) have been sent to Admin for inspection.</div>
+          <div style={{ marginTop: 4 }}>Your details ({existing.fullName} • {existing.clubName} • {existing.phone}) are under Admin inspection.</div>
         </div>
       ) : (
         <form onSubmit={handleSubmit} style={s.col}>
-          <div style={{ fontSize: 12, color: '#475569' }}>To prevent fake tournaments, submit your real organiser & club details for Admin inspection first.</div>
+          <div style={{ fontSize: 12, color: '#475569' }}>Submit your real organiser & club details. Admin will inspect them and unlock your tournament creation access.</div>
           <input type="text" placeholder="Real Full Name *" value={fullName} onChange={(e) => setFullName(e.target.value)} required style={s.input} />
           <input type="text" placeholder="Club / Committee Name *" value={clubName} onChange={(e) => setClubName(e.target.value)} required style={s.input} />
           <div style={s.row}>
