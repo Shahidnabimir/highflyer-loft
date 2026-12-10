@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import emailjs from "@emailjs/browser";
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from "firebase/auth";
 import { getFirestore, collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
 import AuthHeroSvg from "./AuthHeroSvg.jsx";
 import PigeonLogo from "./PigeonLogo.jsx";
@@ -70,11 +70,7 @@ export default function AuthScreen({ auth }) {
         await createUserWithEmailAndPassword(auth, clean, internalPass(clean));
       }
     } catch (err) {
-      if (err.code === "auth/email-already-in-use") {
-        alert("This Gmail was previously linked with Google—tap the 'G' button below once to enter directly!");
-      } else {
-        alert(err.message.replace("Firebase:", "").trim());
-      }
+      alert(err.message.replace("Firebase:", "").trim());
     }
     setLoading(false);
   };
@@ -116,8 +112,6 @@ export default function AuthScreen({ auth }) {
               <button type="submit" disabled={loading} style={greenPill}>{loading ? "Verifying..." : "Verify OTP & Enter Loft"}</button>
             </form>
           )}
-          <div style={{ margin: "12px 0 6px", fontSize: 11, color: "#94a3b8" }}>Or 1-tap login with Google</div>
-          <button type="button" onClick={() => signInWithPopup(auth, new GoogleAuthProvider()).catch((e) => alert(e.message))} style={{ width: 40, height: 40, borderRadius: "50%", border: "1.5px solid #cbd5e1", background: "#fff", fontWeight: 800, color: "#ea4335", fontSize: 15, cursor: "pointer" }}>G</button>
         </div>
       </div>
     </div>
