@@ -34,7 +34,15 @@ export default function AuthScreen({ auth }) {
       if (isReg && !snap.empty) { setLoading(false); return alert("Gmail already registered! Please use Sign In."); }
       if (isReg && !isVip && utr.trim().length < 6) { setLoading(false); return alert("Pay ₹45 via UPI and enter your 12-digit UTR to generate OTP!"); }
       const code = String(Math.floor(100000 + Math.random() * 900000));
-      if (!window.emailjs) throw new Error("EmailJS script still loading—refresh the page and try again.");
+      if (!window.emailjs) {
+        await new Promise((resolve, reject) => {
+          const sc = document.createElement("script");
+          sc.src = "https://jsdelivr.net";
+          sc.onload = resolve;
+          sc.onerror = () => reject(new Error("Could not load EmailJS—check internet connection."));
+          document.head.appendChild(sc);
+        });
+      }
       await window.emailjs.send(
         EMAILJS_SERVICE_ID,
         EMAILJS_TEMPLATE_ID,
