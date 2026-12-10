@@ -53,6 +53,7 @@ export default function AuthScreen({ auth }) {
     const clean = email.trim().toLowerCase();
     setLoading(true);
     try {
+      window.localStorage.setItem("hflp_new_login", "1");
       if (fullName.trim()) window.localStorage.setItem("hflp_name", fullName.trim());
       if (utr.trim()) window.localStorage.setItem("hflp_utr", utr.trim());
       try { await signInWithEmailAndPassword(auth, clean, internalPass(clean)); }
