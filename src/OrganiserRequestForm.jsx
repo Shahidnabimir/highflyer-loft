@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import emailjs from '@emailjs/browser';
-import { getFirestore, doc, setDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { getFirestore, doc, setDoc, onSnapshot, serverTimestamp, collection, query, where } from 'firebase/firestore';
 import { s } from './styles.js';
 import TournamentForm from './TournamentForm.jsx';
 
@@ -19,12 +19,21 @@ export default function OrganiserRequestForm({ user, onClose, onCreated }) {
   const [existing, setExisting] = useState(null);
   const [sending, setSending] = useState(false);
 
+  const cleanEmail = (user?.email || '').toLowerCase().trim();
+
   useEffect(() => {
-    if (!user?.uid) return;
-    return onSnapshot(doc(db, 'organiser_requests', user.uid), (snap) => {
-      setExisting(snap.exists() ? snap.data() : null);
+    if (!cleanEmail) return;
+    const q = query(collection(db, 'organiser_requests'), where('email', '==', cleanEmail));
+    return onSnapshot(q, (snap) => {
+      if (!snap.empty) {
+        const docs = snap.docs.map(d => d.data());
+        const approvedDoc = docs.find(d => d.status === 'approved');
+        setExisting(approvedDoc || docs[0]);
+      } else {
+        setExisting(null);
+      }
     });
-  }, [db, user]);
+  }, [db, cleanEmail]);
 
   if (existing?.status === 'approved') {
     return <TournamentForm user={user} onCreated={onCreated || onClose} />;
@@ -38,7 +47,7 @@ export default function OrganiserRequestForm({ user, onClose, onCreated }) {
     setSending(true);
     try {
       const payload = {
-        uid: user.uid, email: (user.email || '').toLowerCase(),
+        uid: user.uid, email: cleanEmail,
         fullName: fullName.trim(), clubName: clubName.trim(), city: city.trim(),
         phone: phone.trim(), notes: notes.trim(), status: 'pending', createdAt: serverTimestamp()
       };
