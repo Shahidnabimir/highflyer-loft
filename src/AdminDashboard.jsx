@@ -33,26 +33,6 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
     });
   }, [db, isAdmin]);
 
-  const restoreOldData = async () => {
-    const oldId = userProfile?.legacyUid || window.prompt("Paste your old loftId from Firestore:");
-    if (!oldId || !user?.uid) return;
-    try {
-      const cols = ["breeding_pairs", "loft_birds", "flying_pigeons", "flight_logs"];
-      let count = 0;
-      for (const colName of cols) {
-        const snap = await getDocs(query(collection(db, colName), where("loftId", "==", oldId.trim())));
-        const batch = writeBatch(db);
-        snap.docs.forEach((d) => { batch.update(d.ref, { loftId: user.uid }); count++; });
-        if (!snap.empty) await batch.commit();
-      }
-      const tSnap = await getDocs(query(collection(db, "tournaments"), where("organizerUid", "==", oldId.trim())));
-      const tBatch = writeBatch(db);
-      tSnap.docs.forEach((d) => { tBatch.update(d.ref, { organizerUid: user.uid }); count++; });
-      if (!tSnap.empty) await tBatch.commit();
-      alert(`Success! Restored ${count} records to your Admin account.`);
-    } catch (err) { alert("Restore error: " + err.message); }
-  };
-
   const handleGrantFreeAccess = async (e) => {
     e.preventDefault();
     const cleanMail = freeEmail.trim().toLowerCase();
@@ -80,7 +60,6 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
     alert(`Activated 6-Month (180 days) plan for ${targetUser.email}!`);
   };
 
-
   const handleSaveProfile = async (e) => {
     e.preventDefault();
     if (!user?.uid) return;
@@ -92,6 +71,7 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
     setSaving(false);
   };
 
+
   const handleLogoutClick = () => {
     if (window.confirm("Are you sure you want to logout?")) {
       if (onLogout) onLogout();
@@ -99,21 +79,18 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
     }
   };
 
+  const cleanInput = { ...s.input, background: "#fff", color: "#0f172a" };
+
   return (
     <div>
-      {isAdmin && (
-        <button type="button" onClick={restoreOldData} style={{ ...s.darkBtn, width: "100%", marginBottom: 14, padding: 12 }}>
-          🔄 Restore All My Previous Loft & Tournament Data
-        </button>
-      )}
-
+      {isAdmin && <AdminOrganiserBox />}
       {isAdmin && <AdminVipBox />}
 
       {isAdmin && (
         <section style={{ ...s.card, marginBottom: 16, borderColor: "#059669", background: "#ecfdf5" }}>
           <h3 style={{ margin: "0 0 8px", fontSize: 15, color: "#064e3b" }}>Give Free 6 Months (Existing Users)</h3>
           <form onSubmit={handleGrantFreeAccess} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <input type="email" placeholder="Type user's Gmail address" value={freeEmail} onChange={(e) => setFreeEmail(e.target.value)} required style={{ ...s.input, flex: 2 }} />
+            <input type="email" placeholder="Type user's Gmail address" value={freeEmail} onChange={(e) => setFreeEmail(e.target.value)} required style={{ ...cleanInput, flex: 2 }} />
             <button type="submit" disabled={granting} style={{ ...s.greenBtn, padding: "8px 14px", fontSize: 12 }}>{granting ? "Activating..." : "Give Free 6 Months (180d)"}</button>
           </form>
         </section>
@@ -144,9 +121,9 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
         </div>
 
         <form onSubmit={handleSaveProfile} style={s.col}>
-          <div><label style={s.label}>Loft Owner Name</label><input type="text" placeholder="Enter your full name" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} style={s.input} /></div>
-          <div><label style={s.label}>Loft Name</label><input type="text" placeholder="e.g., Royal High-Flyer Loft" value={loftName} onChange={(e) => setLoftName(e.target.value)} style={s.input} /></div>
-          <div><label style={s.label}>Club / City</label><input type="text" placeholder="Enter your city or club name" value={clubCity} onChange={(e) => setClubCity(e.target.value)} style={s.input} /></div>
+          <div><label style={s.label}>Loft Owner Name</label><input type="text" placeholder="Enter your full name" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} style={cleanInput} /></div>
+          <div><label style={s.label}>Loft Name</label><input type="text" placeholder="e.g., Royal High-Flyer Loft" value={loftName} onChange={(e) => setLoftName(e.target.value)} style={cleanInput} /></div>
+          <div><label style={s.label}>Club / City</label><input type="text" placeholder="Enter your city or club name" value={clubCity} onChange={(e) => setClubCity(e.target.value)} style={cleanInput} /></div>
           <button type="submit" disabled={saving} style={s.greenBtn}>{saving ? "Saving..." : "Save Profile"}</button>
         </form>
       </section>
