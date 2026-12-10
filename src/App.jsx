@@ -1,19 +1,20 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense, lazy } from "react";
 import { initializeApp } from "firebase/app";
 import { getAuth, signOut, onAuthStateChanged } from "firebase/auth";
-import { getFirestore, collection, addDoc, updateDoc, doc, getDoc, getDocs, setDoc, query, where, onSnapshot, serverTimestamp } from "firebase/firestore";
+import { initializeFirestore, persistentLocalCache, collection, addDoc, updateDoc, doc, getDoc, getDocs, setDoc, query, where, onSnapshot, serverTimestamp } from "firebase/firestore";
 import { s } from "./styles.js";
 import { getBabies, getAgeDays, findPigeonDetails, checkMatingRelation } from "./pedigree.js";
 import RecordsList from "./RecordsList.jsx";
 import BirdsRoster from "./BirdsRoster.jsx";
-import FlyingDashboard from "./FlyingDashboard.jsx";
-import TournamentDashboard from "./TournamentDashboard.jsx";
-import AuthScreen from "./AuthScreen.jsx";
-import AdminDashboard from "./AdminDashboard.jsx";
-import SubscriptionGate from "./SubscriptionGate.jsx";
 import SideDrawer from "./SideDrawer.jsx";
 import ErrorCatcher from "./ErrorCatcher.jsx";
-import PublicScoreboard from "./PublicScoreboard.jsx";
+
+const FlyingDashboard = lazy(() => import("./FlyingDashboard.jsx"));
+const TournamentDashboard = lazy(() => import("./TournamentDashboard.jsx"));
+const AuthScreen = lazy(() => import("./AuthScreen.jsx"));
+const AdminDashboard = lazy(() => import("./AdminDashboard.jsx"));
+const SubscriptionGate = lazy(() => import("./SubscriptionGate.jsx"));
+const PublicScoreboard = lazy(() => import("./PublicScoreboard.jsx"));
 
 const firebaseConfig = {
   apiKey: "AIzaSyActPxNdpNbE7KFBQH_2u_hzvhBW5J8coc",
@@ -27,13 +28,17 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const db = getFirestore(app);
+const db = initializeFirestore(app, { localCache: persistentLocalCache() });
 
 export default function App() {
-  const [user, setUser] = useState(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const [user, setUser] = useState(() => {
+    try { return JSON.parse(window.localStorage.getItem("hflp_cached_user")); } catch { return null; }
+  });
+  const [authLoading, setAuthLoading] = useState(() => !window.localStorage.getItem("hflp_cached_user"));
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [userProfile, setUserProfile] = useState(null);
+  const [userProfile, setUserProfile] = useState(() => {
+    try { return JSON.parse(window.localStorage.getItem("hflp_cached_profile")); } catch { return null; }
+  });
   const [dynamicVips, setDynamicVips] = useState([]);
   const [maleName, setMaleName] = useState("");
   const [femaleName, setFemaleName] = useState("");
@@ -43,7 +48,7 @@ export default function App() {
   const [search, setSearch] = useState("");
   const [viewMode, setViewMode] = useState("roster");
   const [mainTab, setMainTab] = useState("breeding");
-  const APP_VERSION = "2.0";
+  const APP_VERSION = "2.2";
   const [updateAvailable, setUpdateAvailable] = useState(false);
 
   useEffect(() => {
@@ -67,19 +72,24 @@ export default function App() {
       setUser(u);
       setAuthLoading(false);
       if (unsubProfile) unsubProfile();
-      if (!u) return setUserProfile(null);
+      if (!u) {
+        window.localStorage.removeItem("hflp_cached_user");
+        window.localStorage.removeItem("hflp_cached_profile");
+        return setUserProfile(null);
+      }
+      window.localStorage.setItem("hflp_cached_user", JSON.stringify({ uid: u.uid, email: u.email, displayName: u.displayName || "", phoneNumber: u.phoneNumber || "" }));
 
       let deviceId = window.localStorage.getItem("hflp_device_id");
       if (!deviceId) {
         deviceId = "DEV_" + Math.random().toString(36).slice(2) + Date.now();
         window.localStorage.setItem("hflp_device_id", deviceId);
       }
-
       const userRef = doc(db, "users", u.uid);
       const isFreshLogin = window.localStorage.getItem("hflp_new_login") === "1";
       window.localStorage.removeItem("hflp_new_login");
 
-      try {
+
+                                               try {
         const snap = await getDoc(userRef);
         if (!snap.exists()) {
           const cleanMail = (u.email || "").toLowerCase();
@@ -111,6 +121,7 @@ export default function App() {
             return;
           }
           setUserProfile(data);
+          window.localStorage.setItem("hflp_cached_profile", JSON.stringify(data));
         } else {
           setUserProfile({ email: u.email, role: "user", status: "active", paymentStatus: "unpaid" });
         }
@@ -118,7 +129,6 @@ export default function App() {
     });
     return () => { unsubAuth(); if (unsubProfile) unsubProfile(); };
   }, []);
-
 
   useEffect(() => {
     if (!user || !userProfile) return;
@@ -168,13 +178,15 @@ export default function App() {
     if (makeBreeder) setViewMode("roster");
   };
 
+
+  const fallback = <div style={{ padding: 40, textAlign: "center", fontWeight: "bold", color: "#064e3b" }}>🕊️ Loading High-Flyer Loft...</div>;
   const params = new URLSearchParams(window.location.search);
   const publicTourneyId = params.get("live");
-  if (publicTourneyId || params.get("scores")) return <ErrorCatcher><PublicScoreboard initialId={publicTourneyId} db={db} /></ErrorCatcher>;
+  if (publicTourneyId || params.get("scores")) return <ErrorCatcher><Suspense fallback={fallback}><PublicScoreboard initialId={publicTourneyId} db={db} /></Suspense></ErrorCatcher>;
 
-  if (authLoading) return <div style={{ padding: 40, textAlign: "center", fontWeight: "bold", color: "#064e3b" }}>🕊️ Loading High-Flyer Loft...</div>;
-  if (!user) return <AuthScreen auth={auth} />;
-  if (!userProfile) return <div style={{ padding: 40, textAlign: "center", fontWeight: "bold", color: "#064e3b" }}>Loading Loft Profile...</div>;
+  if (authLoading) return fallback;
+  if (!user) return <Suspense fallback={fallback}><AuthScreen auth={auth} /></Suspense>;
+  if (!userProfile) return fallback;
   if (userProfile?.status === "banned") {
     return (
       <div style={s.authBg}><div style={s.authCard}><h3 style={{ color: "#dc2626" }}>Account Suspended by Admin</h3>
@@ -190,7 +202,7 @@ export default function App() {
   const daysRemaining = expiryMs > Date.now() ? Math.ceil((expiryMs - Date.now()) / (1000 * 60 * 60 * 24)) : 0;
   const isGiftOrPaid = userProfile?.paymentStatus === "free_admin_gift" || userProfile?.paymentStatus === "paid";
   const hasActivePlan = isAdmin || isVipEmail || daysRemaining > 0 || (isGiftOrPaid && !expiryMs);
-  if (!hasActivePlan) return <SubscriptionGate user={user} userProfile={userProfile} onLogout={() => signOut(auth)} />;
+  if (!hasActivePlan) return <Suspense fallback={fallback}><SubscriptionGate user={user} userProfile={userProfile} onLogout={() => signOut(auth)} /></Suspense>;
 
   const activePairs = savedPairs.filter((p) => !p.archived);
   const rosterMales = loftBirds.filter((b) => b.gender === "Male");
@@ -202,7 +214,6 @@ export default function App() {
   const adultPigeons = allOffspring.filter((b) => b.ageDays !== null && b.ageDays > 104 && !b.promotedToBreeder);
   const cardStyle = (mode) => ({ ...s.statCard, cursor: "pointer", border: viewMode === mode ? "2px solid #059669" : "1px solid #e2e8f0", background: viewMode === mode ? "#ecfdf5" : "#fff" });
   const navBtnStyle = (tab) => ({ flex: 1, padding: "10px 8px", borderRadius: 8, border: mainTab === tab ? "2px solid #059669" : "1px solid #cbd5e1", background: mainTab === tab ? "#059669" : "#fff", color: mainTab === tab ? "#fff" : "#0f172a", fontWeight: 700, fontSize: 12, cursor: "pointer" });
-
 
   return (
     <div style={s.pageBg}>
@@ -227,9 +238,11 @@ export default function App() {
           {isAdmin && <button type="button" onClick={() => setMainTab("admin")} style={navBtnStyle("admin")}>Admin Panel</button>}
         </div>
 
-        {mainTab === "admin" && isAdmin && <AdminDashboard user={user} userProfile={{ ...userProfile, role: "admin" }} />}
-        {mainTab === "flying" && <ErrorCatcher><FlyingDashboard userId={user.uid} legacyUid={userProfile?.legacyUid || ""} /></ErrorCatcher>}
-        {mainTab === "tournament" && <ErrorCatcher><TournamentDashboard user={user} userProfile={userProfile} /></ErrorCatcher>}
+        <Suspense fallback={fallback}>
+          {mainTab === "admin" && isAdmin && <AdminDashboard user={user} userProfile={{ ...userProfile, role: "admin" }} appVersion={APP_VERSION} onCheckUpdate={handleAppUpdate} />}
+          {mainTab === "flying" && <ErrorCatcher><FlyingDashboard userId={user.uid} legacyUid={userProfile?.legacyUid || ""} /></ErrorCatcher>}
+          {mainTab === "tournament" && <ErrorCatcher><TournamentDashboard user={user} userProfile={userProfile} /></ErrorCatcher>}
+        </Suspense>
 
         {mainTab === "breeding" && (
           <>
