@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import emailjs from "@emailjs/browser";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
 import { getFirestore, collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
 import AuthHeroSvg from "./AuthHeroSvg.jsx";
@@ -34,20 +35,11 @@ export default function AuthScreen({ auth }) {
       if (isReg && !snap.empty) { setLoading(false); return alert("Gmail already registered! Please use Sign In."); }
       if (isReg && !isVip && utr.trim().length < 6) { setLoading(false); return alert("Pay ₹45 via UPI and enter your 12-digit UTR to generate OTP!"); }
       const code = String(Math.floor(100000 + Math.random() * 900000));
-      if (!window.emailjs) {
-        await new Promise((resolve, reject) => {
-          const sc = document.createElement("script");
-          sc.src = "https://jsdelivr.net";
-          sc.onload = resolve;
-          sc.onerror = () => reject(new Error("Could not load EmailJS—check internet connection."));
-          document.head.appendChild(sc);
-        });
-      }
-      await window.emailjs.send(
+      await emailjs.send(
         EMAILJS_SERVICE_ID,
         EMAILJS_TEMPLATE_ID,
         { to_email: clean, email: clean, otp_code: code, otp: code, passcode: code },
-        EMAILJS_PUBLIC_KEY
+        { publicKey: EMAILJS_PUBLIC_KEY }
       );
       setSentOtp(code);
       alert(`6-digit OTP sent to ${clean}!`);
