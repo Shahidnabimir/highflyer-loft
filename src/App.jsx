@@ -68,7 +68,17 @@ export default function App() {
       setAuthLoading(false);
       if (unsubProfile) unsubProfile();
       if (!u) return setUserProfile(null);
+
+      let deviceId = window.localStorage.getItem("hflp_device_id");
+      if (!deviceId) {
+        deviceId = "DEV_" + Math.random().toString(36).slice(2) + Date.now();
+        window.localStorage.setItem("hflp_device_id", deviceId);
+      }
+
       const userRef = doc(db, "users", u.uid);
+      const isFreshLogin = window.localStorage.getItem("hflp_new_login") === "1";
+      window.localStorage.removeItem("hflp_new_login");
+
       try {
         const snap = await getDoc(userRef);
         if (!snap.exists()) {
@@ -85,13 +95,25 @@ export default function App() {
             clubCity: oldData?.clubCity || "", legacyUid: oldDoc ? oldDoc.id : "", role: "user", status: "active",
             paymentStatus: oldData?.paymentStatus || (savedUtr ? "pending" : "unpaid"),
             subscriptionExpiryMs: oldData?.subscriptionExpiryMs || 0, lastUtr: savedUtr || oldData?.lastUtr || "",
-            createdAt: serverTimestamp()
+            activeSessionId: deviceId, createdAt: serverTimestamp()
           });
+        } else if (isFreshLogin || !snap.data().activeSessionId) {
+          await updateDoc(userRef, { activeSessionId: deviceId });
         }
       } catch (err) { console.error(err); }
+
       unsubProfile = onSnapshot(userRef, (docSnap) => {
-        if (docSnap.exists()) setUserProfile(docSnap.data());
-        else setUserProfile({ email: u.email, role: "user", status: "active", paymentStatus: "unpaid" });
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          if (data.activeSessionId && data.activeSessionId !== deviceId && !isFreshLogin) {
+            alert("You were logged out because this Gmail was signed in on another device.");
+            signOut(auth);
+            return;
+          }
+          setUserProfile(data);
+        } else {
+          setUserProfile({ email: u.email, role: "user", status: "active", paymentStatus: "unpaid" });
+        }
       });
     });
     return () => { unsubAuth(); if (unsubProfile) unsubProfile(); };
@@ -206,8 +228,8 @@ export default function App() {
         </div>
 
         {mainTab === "admin" && isAdmin && <AdminDashboard user={user} userProfile={{ ...userProfile, role: "admin" }} />}
-        {mainTab === "flying" && <ErrorCatcher><FlyingDashboard userId={user.uid} /></ErrorCatcher>}
-        {mainTab === "tournament" && <ErrorCatcher><TournamentDashboard user={user} /></ErrorCatcher>}
+        {mainTab === "flying" && <ErrorCatcher><FlyingDashboard userId={user.uid} legacyUid={userProfile?.legacyUid || ""} /></ErrorCatcher>}
+        {mainTab === "tournament" && <ErrorCatcher><TournamentDashboard user={user} userProfile={userProfile} /></ErrorCatcher>}
 
         {mainTab === "breeding" && (
           <>
