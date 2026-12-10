@@ -55,8 +55,21 @@ export default function AuthScreen({ auth }) {
     try {
       if (fullName.trim()) window.localStorage.setItem("hflp_name", fullName.trim());
       if (utr.trim()) window.localStorage.setItem("hflp_utr", utr.trim());
-      try { await signInWithEmailAndPassword(auth, clean, internalPass(clean)); }
-      catch { await createUserWithEmailAndPassword(auth, clean, internalPass(clean)); }
+      try {
+        await signInWithEmailAndPassword(auth, clean, internalPass(clean));
+      } catch {
+        try {
+          await createUserWithEmailAndPassword(auth, clean, internalPass(clean));
+        } catch (e2) {
+          if (e2.code === "auth/email-already-in-use") {
+            const gp = new GoogleAuthProvider();
+            gp.setCustomParameters({ login_hint: clean });
+            await signInWithPopup(auth, gp);
+          } else {
+            throw e2;
+          }
+        }
+      }
     } catch (err) { alert(err.message.replace("Firebase:", "").trim()); }
     setLoading(false);
   };
