@@ -51,19 +51,32 @@ export default function AuthScreen({ auth }) {
     setLoading(false);
   };
 
-  const handleVerifyOtp = async (e) => {
-    e.preventDefault();
-    if (userOtp.trim() !== sentOtp) return alert("Incorrect 6-digit OTP! Check your Gmail and try again.");
-    const clean = email.trim().toLowerCase();
-    setLoading(true);
-    try {
-      if (fullName.trim()) window.localStorage.setItem("hflp_name", fullName.trim());
-      if (utr.trim()) window.localStorage.setItem("hflp_utr", utr.trim());
-      try { await signInWithEmailAndPassword(auth, clean, internalPass(clean)); }
-      catch { await createUserWithEmailAndPassword(auth, clean, internalPass(clean)); }
-    } catch (err) { alert(err.message.replace("Firebase:", "").trim()); }
+   const handleSendOtp = async (e, isReg) => {
+   e.preventDefault();
+   const clean = email.trim().toLowerCase();
+   if (!clean.includes("@")) return alert("Enter a valid Gmail address.");
+   setLoading(true);
+   try {
+     const snap = await getDocs(query(collection(db, "users"), where("email", "==", clean)));
+     const vipSnap = await getDoc(doc(db, "settings", "vip_access"));
+     const isVip = vipSnap.exists() && (vipSnap.data().emails || []).includes(clean);
+     if (!isReg && snap.empty && !isVip) { setLoading(false); return alert("Account not found! New users must tap 'Create an account' first."); }
+     if (isReg && !snap.empty) { setLoading(false); return alert("Gmail already registered! Please use Sign In."); }
+     if (isReg && !isVip && utr.trim().length < 6) { setLoading(false); return alert("Pay ₹45 via UPI and enter your 12-digit UTR to generate OTP!"); }
+     const code = String(Math.floor(100000 + Math.random() * 900000));
+     if (!window.emailjs) throw new Error("EmailJS script not loaded yet—refresh the page and try again.");
+     await window.emailjs.send(
+        EMAILJS_SERVICE_ID,
+        EMAILJS_TEMPLATE_ID,
+        { to_email: clean, email: clean, otp_code: code, otp: code, passcode: code },
+        EMAILJS_PUBLIC_KEY
+      );
+      setSentOtp(code);
+      alert(`6-digit OTP sent to ${clean}!`);
+    } catch (err) { alert(err?.text || err?.message || "Failed to send OTP"); }
     setLoading(false);
   };
+
 
   const pillInput = { width: "100%", padding: "10px 14px", borderRadius: 12, border: "none", background: "#e8f0ea", color: "#0f172a", fontSize: 13, boxSizing: "border-box" };
   const greenPill = { width: "100%", padding: "12px", borderRadius: 22, border: "none", background: "#2e6f40", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer" };
