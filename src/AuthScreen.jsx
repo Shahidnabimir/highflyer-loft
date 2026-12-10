@@ -59,6 +59,7 @@ export default function AuthScreen({ auth }) {
     setLoading(false);
   };
 
+
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
     if (userOtp.trim() !== sentOtp) return alert("Incorrect 6-digit OTP! Check your Gmail and try again.");
