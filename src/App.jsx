@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { initializeApp } from "firebase/app";
 import { getAuth, signOut, onAuthStateChanged } from "firebase/auth";
-import { getFirestore, collection, addDoc, updateDoc, doc, getDoc, setDoc, query, where, onSnapshot, serverTimestamp } from "firebase/firestore";
+import { getFirestore, collection, addDoc, updateDoc, doc, getDoc, getDocs, setDoc, query, where, onSnapshot, serverTimestamp } from "firebase/firestore";
 import { s } from "./styles.js";
 import { getBabies, getAgeDays, findPigeonDetails, checkMatingRelation } from "./pedigree.js";
 import RecordsList from "./RecordsList.jsx";
@@ -25,8 +25,6 @@ const firebaseConfig = {
   measurementId: "G-0V54SNQP29"
 };
 
-
-
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
@@ -45,7 +43,7 @@ export default function App() {
   const [search, setSearch] = useState("");
   const [viewMode, setViewMode] = useState("roster");
   const [mainTab, setMainTab] = useState("breeding");
-  const APP_VERSION = "1.9";
+  const APP_VERSION = "2.0";
   const [updateAvailable, setUpdateAvailable] = useState(false);
 
   useEffect(() => {
@@ -63,7 +61,7 @@ export default function App() {
     window.location.reload(true);
   };
 
-    useEffect(() => {
+  useEffect(() => {
     let unsubProfile = null;
     const unsubAuth = onAuthStateChanged(auth, async (u) => {
       setUser(u);
@@ -71,24 +69,29 @@ export default function App() {
       if (unsubProfile) unsubProfile();
       if (!u) return setUserProfile(null);
       const userRef = doc(db, "users", u.uid);
-      const snap = await getDoc(userRef);
-      if (!snap.exists()) {
-        const cleanMail = (u.email || "").toLowerCase();
-        const oldSnap = await getDocs(query(collection(db, "users"), where("email", "==", cleanMail)));
-        const oldData = !oldSnap.empty ? oldSnap.docs[0].data() : null;
-        const savedUtr = window.localStorage.getItem("hflp_utr") || "";
-        const savedName = window.localStorage.getItem("hflp_name") || u.displayName || "";
-        window.localStorage.removeItem("hflp_utr");
-        window.localStorage.removeItem("hflp_name");
-        await setDoc(userRef, oldData ? { ...oldData, email: cleanMail } : {
-          email: cleanMail, ownerName: savedName, phone: u.phoneNumber || "",
-          role: "user", status: "active", paymentStatus: savedUtr ? "pending" : "unpaid",
-          lastUtr: savedUtr, createdAt: serverTimestamp()
-        });
-      }
-
+      try {
+        const snap = await getDoc(userRef);
+        if (!snap.exists()) {
+          const cleanMail = (u.email || "").toLowerCase();
+          const oldSnap = await getDocs(query(collection(db, "users"), where("email", "==", cleanMail)));
+          const oldDoc = !oldSnap.empty ? oldSnap.docs[0] : null;
+          const oldData = oldDoc ? oldDoc.data() : null;
+          const savedUtr = window.localStorage.getItem("hflp_utr") || "";
+          const savedName = window.localStorage.getItem("hflp_name") || u.displayName || "";
+          window.localStorage.removeItem("hflp_utr");
+          window.localStorage.removeItem("hflp_name");
+          await setDoc(userRef, {
+            email: cleanMail, ownerName: oldData?.ownerName || savedName, loftName: oldData?.loftName || "",
+            clubCity: oldData?.clubCity || "", legacyUid: oldDoc ? oldDoc.id : "", role: "user", status: "active",
+            paymentStatus: oldData?.paymentStatus || (savedUtr ? "pending" : "unpaid"),
+            subscriptionExpiryMs: oldData?.subscriptionExpiryMs || 0, lastUtr: savedUtr || oldData?.lastUtr || "",
+            createdAt: serverTimestamp()
+          });
+        }
+      } catch (err) { console.error(err); }
       unsubProfile = onSnapshot(userRef, (docSnap) => {
         if (docSnap.exists()) setUserProfile(docSnap.data());
+        else setUserProfile({ email: u.email, role: "user", status: "active", paymentStatus: "unpaid" });
       });
     });
     return () => { unsubAuth(); if (unsubProfile) unsubProfile(); };
@@ -96,14 +99,15 @@ export default function App() {
 
 
   useEffect(() => {
-    if (!user) return;
-    const q1 = query(collection(db, "breeding_pairs"), where("loftId", "==", user.uid));
-    const q2 = query(collection(db, "loft_birds"), where("loftId", "==", user.uid));
+    if (!user || !userProfile) return;
+    const ids = Array.from(new Set([user.uid, userProfile.legacyUid].filter(Boolean)));
+    const q1 = query(collection(db, "breeding_pairs"), where("loftId", "in", ids));
+    const q2 = query(collection(db, "loft_birds"), where("loftId", "in", ids));
     const u1 = onSnapshot(q1, (snap) => setSavedPairs(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));
     const u2 = onSnapshot(q2, (snap) => setLoftBirds(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));
     const u3 = onSnapshot(doc(db, "settings", "vip_access"), (snap) => { if (snap.exists()) setDynamicVips(snap.data().emails || []); });
     return () => { u1(); u2(); u3(); };
-  }, [user]);
+  }, [user, userProfile]);
 
   const handleSavePair = async (e) => {
     e.preventDefault();
@@ -144,13 +148,11 @@ export default function App() {
 
   const params = new URLSearchParams(window.location.search);
   const publicTourneyId = params.get("live");
-  if (publicTourneyId || params.get("scores")) {
-  return <ErrorCatcher><PublicScoreboard initialId={publicTourneyId} db={db} /></ErrorCatcher>;
-}
+  if (publicTourneyId || params.get("scores")) return <ErrorCatcher><PublicScoreboard initialId={publicTourneyId} db={db} /></ErrorCatcher>;
 
   if (authLoading) return <div style={{ padding: 40, textAlign: "center", fontWeight: "bold", color: "#064e3b" }}>🕊️ Loading High-Flyer Loft...</div>;
   if (!user) return <AuthScreen auth={auth} />;
-  if (!userProfile) return <div style={{ padding: 40, textAlign: "center" }}>Loading Loft Profile...</div>;
+  if (!userProfile) return <div style={{ padding: 40, textAlign: "center", fontWeight: "bold", color: "#064e3b" }}>Loading Loft Profile...</div>;
   if (userProfile?.status === "banned") {
     return (
       <div style={s.authBg}><div style={s.authCard}><h3 style={{ color: "#dc2626" }}>Account Suspended by Admin</h3>
@@ -161,7 +163,7 @@ export default function App() {
 
   const myEmailLower = (user.email || "").toLowerCase().trim();
   const isVipEmail = dynamicVips.includes(myEmailLower);
-  const isAdmin = userProfile?.role === "admin";
+  const isAdmin = userProfile?.role === "admin" || myEmailLower === "zoho5780@gmail.com";
   const expiryMs = userProfile?.subscriptionExpiryMs ? Number(userProfile.subscriptionExpiryMs) : userProfile?.subscriptionExpiry ? new Date(userProfile.subscriptionExpiry).getTime() : 0;
   const daysRemaining = expiryMs > Date.now() ? Math.ceil((expiryMs - Date.now()) / (1000 * 60 * 60 * 24)) : 0;
   const isGiftOrPaid = userProfile?.paymentStatus === "free_admin_gift" || userProfile?.paymentStatus === "paid";
@@ -203,7 +205,7 @@ export default function App() {
           {isAdmin && <button type="button" onClick={() => setMainTab("admin")} style={navBtnStyle("admin")}>Admin Panel</button>}
         </div>
 
-        {mainTab === "admin" && isAdmin && <AdminDashboard user={user} userProfile={userProfile} />}
+        {mainTab === "admin" && isAdmin && <AdminDashboard user={user} userProfile={{ ...userProfile, role: "admin" }} />}
         {mainTab === "flying" && <ErrorCatcher><FlyingDashboard userId={user.uid} /></ErrorCatcher>}
         {mainTab === "tournament" && <ErrorCatcher><TournamentDashboard user={user} /></ErrorCatcher>}
 
@@ -252,7 +254,7 @@ export default function App() {
         )}
       </main>
 
-      <SideDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} user={user} userProfile={userProfile} mainTab={mainTab} setMainTab={setMainTab} onLogout={() => signOut(auth)} />
+      <SideDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} user={user} userProfile={{ ...userProfile, role: isAdmin ? "admin" : userProfile?.role }} mainTab={mainTab} setMainTab={setMainTab} onLogout={() => signOut(auth)} />
     </div>
   );
 }
