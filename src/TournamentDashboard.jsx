@@ -1,76 +1,60 @@
 import React, { useState, useEffect } from 'react';
-import { getAuth } from 'firebase/auth';
-import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, serverTimestamp } from 'firebase/firestore';
-import { s } from './styles.js';
+import { getFirestore, collection, onSnapshot } from 'firebase/firestore';
 import { getTourneyStatus } from './tournamentUtils.js';
 import TournamentMenuBox from './TournamentMenuBox.jsx';
 import TournamentForm from './TournamentForm.jsx';
+import OrganiserRequestForm from './OrganiserRequestForm.jsx';
 import TournamentCard from './TournamentCard.jsx';
 import TournamentBoard from './TournamentBoard.jsx';
 import LiveScoreboard from './LiveScoreboard.jsx';
 
-export default function TournamentDashboard({ user }) {
+export default function TournamentDashboard({ user, userProfile }) {
   const db = getFirestore();
-  const uid = user?.uid || getAuth().currentUser?.uid;
   const [list, setList] = useState([]);
   const [view, setView] = useState('live');
   const [year, setYear] = useState(new Date().getFullYear());
-  const [editing, setEditing] = useState(null);
   const [activeId, setActiveId] = useState(null);
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     return onSnapshot(collection(db, 'tournaments'), (snap) => {
-      const seen = new Set();
-      setList(snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((i) => (seen.has(i.id) ? false : seen.add(i.id))));
+      setList(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     });
   }, [db]);
 
-  const handleSave = async (data) => {
-    try {
-      if (data.id) {
-        const { id, ...rest } = data;
-        await updateDoc(doc(db, 'tournaments', id), rest);
-      } else {
-        const ref = await addDoc(collection(db, 'tournaments'), { ...data, createdAt: serverTimestamp() });
-        setActiveId(ref.id);
-      }
-      setView('mine');
-      setEditing(null);
-    } catch (err) {
-      alert('Error saving tournament: ' + err.message);
-    }
-  };
-
-  const handleDelete = async (id) => {
-    if (window.confirm('Delete this tournament permanently?')) {
-      try { await deleteDoc(doc(db, 'tournaments', id)); setActiveId(null); } catch (err) { alert(err.message); }
-    }
-  };
+  const myIds = [user?.uid, userProfile?.legacyUid, (user?.email || '').toLowerCase()].filter(Boolean);
+  const isAdmin = userProfile?.role === 'admin' || (user?.email || '').toLowerCase() === 'zoho5780@gmail.com';
+  const canOrganise = isAdmin || Boolean(userProfile?.isOrganiser);
+  const isMyOrg = (t) => isAdmin || myIds.includes(t.organizerUid) || myIds.includes(t.createdBy);
 
   const active = list.find((t) => t.id === activeId);
-  if (active && !editing) {
-    return view === 'mine'
-      ? <TournamentBoard tournament={active} user={user} onBack={() => setActiveId(null)} onEdit={setEditing} onDelete={handleDelete} />
-      : <LiveScoreboard tournament={active} user={user} onBack={() => setActiveId(null)} />;
+  if (active) {
+    return isMyOrg(active)
+      ? <TournamentBoard tournament={active} user={user} onBack={() => setActiveId(null)} />
+      : <LiveScoreboard tournament={active} user={user} userProfile={userProfile} onBack={() => setActiveId(null)} />;
   }
 
-  const myList = list.filter((t) => uid && (t.organizerUid === uid || t.createdBy === uid));
-  const filtered = view === 'mine' ? myList : list.filter((t) => {
-    const { isMatchDay, isEnded } = getTourneyStatus(t);
+  const mine = list.filter(isMyOrg);
+  const filtered = list.filter((t) => {
+    if (view === 'mine') return isMyOrg(t);
+    const { isMatchDay, isEnded, matchYear } = getTourneyStatus(t);
     if (view === 'live') return isMatchDay && !isEnded;
     if (view === 'upcoming') return !isMatchDay && !isEnded;
-    return isEnded && t.matchDate?.startsWith(String(year));
+    return isEnded && matchYear === year;
   });
 
   return (
     <div>
-      <TournamentMenuBox view={view} setView={setView} year={year} setYear={setYear} myCount={myList.length}
-        onOrganise={() => { setActiveId(null); setEditing(editing ? null : {}); }} />
-      {editing && <TournamentForm user={user} initial={editing.id ? editing : null} onSave={handleSave} onCancel={() => setEditing(null)} />}
-      {!editing && filtered.length === 0 && (
-        <div style={{ ...s.card, textAlign: 'center', color: '#64748b' }}>No {view} tournaments found.</div>
+      <TournamentMenuBox view={view} setView={setView} year={year} setYear={setYear} onOrganise={() => setCreating(!creating)} myCount={mine.length} />
+      {creating && (canOrganise
+        ? <TournamentForm user={user} onCreated={(id) => { setCreating(false); setActiveId(id); }} />
+        : <OrganiserRequestForm user={user} onClose={() => setCreating(false)} />
       )}
-      {!editing && filtered.map((t) => <TournamentCard key={t.id} t={t} onSelect={(item) => setActiveId(item.id)} />)}
+      {filtered.length === 0 ? (
+        <div style={{ padding: '20px', textAlign: 'center', color: '#64748b', background: '#fff', borderRadius: '10px' }}>No tournaments found in this tab.</div>
+      ) : (
+        filtered.map((t) => <TournamentCard key={t.id} t={t} onSelect={(item) => setActiveId(item.id)} />)
+      )}
     </div>
   );
 }
