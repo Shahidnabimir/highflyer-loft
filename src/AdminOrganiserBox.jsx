@@ -10,25 +10,36 @@ export default function AdminOrganiserBox() {
   useEffect(() => {
     return onSnapshot(collection(db, 'organiser_requests'), (snap) => {
       setRequests(snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((r) => r.status === 'pending'));
-    }, (err) => console.error('Organiser box error:', err));
+    }, (err) => alert('Organiser read error: ' + err.message));
   }, [db]);
 
   const approve = async (req) => {
     if (!window.confirm(`Approve "${req.fullName}" (${req.clubName}) to organise tournaments?`)) return;
-    await updateDoc(doc(db, 'users', req.uid), { isOrganiser: true });
-    await updateDoc(doc(db, 'organiser_requests', req.id), { status: 'approved' });
-    alert(`Approved! ${req.fullName} can now organise tournaments.`);
+    try {
+      const byMail = await getDocs(query(collection(db, 'users'), where('email', '==', (req.email || '').toLowerCase())));
+      if (!byMail.empty) {
+        await Promise.all(byMail.docs.map((d) => updateDoc(doc(db, 'users', d.id), { isOrganiser: true })));
+      } else {
+        await updateDoc(doc(db, 'users', req.uid), { isOrganiser: true });
+      }
+      await updateDoc(doc(db, 'organiser_requests', req.id), { status: 'approved' });
+      alert(`✅ Approved! ${req.fullName} can now organise tournaments.`);
+    } catch (err) {
+      alert('Approve failed (check Firestore role=admin): ' + err.message);
+    }
   };
 
   const approveByEmail = async (e) => {
     e.preventDefault();
     const clean = manualEmail.trim().toLowerCase();
     if (!clean) return;
-    const snap = await getDocs(query(collection(db, 'users'), where('email', '==', clean)));
-    if (snap.empty) return alert('User not found! Ask them to create an account first.');
-    await Promise.all(snap.docs.map((d) => updateDoc(doc(db, 'users', d.id), { isOrganiser: true })));
-    alert(`Approved! ${clean} can now organise tournaments.`);
-    setManualEmail('');
+    try {
+      const snap = await getDocs(query(collection(db, 'users'), where('email', '==', clean)));
+      if (snap.empty) return alert('User not found! Ask them to create an account first.');
+      await Promise.all(snap.docs.map((d) => updateDoc(doc(db, 'users', d.id), { isOrganiser: true })));
+      alert(`✅ Approved! ${clean} can now organise tournaments.`);
+      setManualEmail('');
+    } catch (err) { alert('Error: ' + err.message); }
   };
 
   const reject = async (req) => {
@@ -42,7 +53,7 @@ export default function AdminOrganiserBox() {
         🏆 Organiser Approvals ({requests.length} Pending)
       </h3>
       <form onSubmit={approveByEmail} style={{ display: 'flex', gap: 6, marginBottom: requests.length ? 10 : 0 }}>
-        <input type="email" placeholder="Approve organiser by Gmail..." value={manualEmail} onChange={(e) => setManualEmail(e.target.value)} style={s.input} required />
+        <input type="email" placeholder="Approve organiser by Gmail..." value={manualEmail} onChange={(e) => setManualEmail(e.target.value)} style={{ ...s.input, background: '#fff', color: '#0f172a' }} required />
         <button type="submit" style={{ ...s.greenBtn, padding: '8px 12px', fontSize: 12 }}>Approve</button>
       </form>
       <div style={{ display: 'grid', gap: 8 }}>
