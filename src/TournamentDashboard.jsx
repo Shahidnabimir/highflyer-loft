@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getFirestore, collection, onSnapshot } from 'firebase/firestore';
+import { getFirestore, collection, doc, updateDoc, onSnapshot } from 'firebase/firestore';
 import { getTourneyStatus } from './tournamentUtils.js';
 import TournamentMenuBox from './TournamentMenuBox.jsx';
 import TournamentForm from './TournamentForm.jsx';
@@ -24,8 +24,18 @@ export default function TournamentDashboard({ user, userProfile }) {
 
   const myIds = [user?.uid, userProfile?.legacyUid, (user?.email || '').toLowerCase()].filter(Boolean);
   const isAdmin = userProfile?.role === 'admin' || (user?.email || '').toLowerCase() === 'zoho5780@gmail.com';
-  const canOrganise = isAdmin || Boolean(userProfile?.isOrganiser);
+  const remaining = Number(userProfile?.tournamentsAllowed ?? 0);
+  const canOrganise = isAdmin || (Boolean(userProfile?.isOrganiser) && remaining > 0);
   const isMyOrg = (t) => isAdmin || myIds.includes(t.organizerUid) || myIds.includes(t.createdBy);
+
+  const handleCreated = async (id) => {
+    if (!isAdmin && user?.uid && remaining < 999) {
+      const next = Math.max(0, remaining - 1);
+      await updateDoc(doc(db, 'users', user.uid), { tournamentsAllowed: next, isOrganiser: next > 0 });
+    }
+    setCreating(false);
+    setActiveId(id);
+  };
 
   const active = list.find((t) => t.id === activeId);
   if (active) {
@@ -47,7 +57,7 @@ export default function TournamentDashboard({ user, userProfile }) {
     <div>
       <TournamentMenuBox view={view} setView={setView} year={year} setYear={setYear} onOrganise={() => setCreating(!creating)} myCount={mine.length} />
       {creating && (canOrganise
-        ? <TournamentForm user={user} onCreated={(id) => { setCreating(false); setActiveId(id); }} />
+        ? <TournamentForm user={user} onCreated={handleCreated} />
         : <OrganiserRequestForm user={user} onClose={() => setCreating(false)} />
       )}
       {filtered.length === 0 ? (
