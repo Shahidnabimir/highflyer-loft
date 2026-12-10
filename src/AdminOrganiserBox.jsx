@@ -1,15 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { getFirestore, collection, doc, updateDoc, deleteDoc, onSnapshot } from 'firebase/firestore';
+import { getFirestore, collection, doc, updateDoc, deleteDoc, onSnapshot, query, where, getDocs } from 'firebase/firestore';
 import { s } from './styles.js';
 
 export default function AdminOrganiserBox() {
   const db = getFirestore();
   const [requests, setRequests] = useState([]);
+  const [manualEmail, setManualEmail] = useState('');
 
   useEffect(() => {
     return onSnapshot(collection(db, 'organiser_requests'), (snap) => {
       setRequests(snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((r) => r.status === 'pending'));
-    });
+    }, (err) => console.error('Organiser box error:', err));
   }, [db]);
 
   const approve = async (req) => {
@@ -19,18 +20,31 @@ export default function AdminOrganiserBox() {
     alert(`Approved! ${req.fullName} can now organise tournaments.`);
   };
 
+  const approveByEmail = async (e) => {
+    e.preventDefault();
+    const clean = manualEmail.trim().toLowerCase();
+    if (!clean) return;
+    const snap = await getDocs(query(collection(db, 'users'), where('email', '==', clean)));
+    if (snap.empty) return alert('User not found! Ask them to create an account first.');
+    await Promise.all(snap.docs.map((d) => updateDoc(doc(db, 'users', d.id), { isOrganiser: true })));
+    alert(`Approved! ${clean} can now organise tournaments.`);
+    setManualEmail('');
+  };
+
   const reject = async (req) => {
     if (!window.confirm(`Reject and remove request from "${req.fullName}"?`)) return;
     await deleteDoc(doc(db, 'organiser_requests', req.id));
   };
 
-  if (requests.length === 0) return null;
-
   return (
     <section style={{ ...s.card, marginBottom: 16, borderColor: '#0284c7', background: '#f0f9ff' }}>
-      <h3 style={{ margin: '0 0 10px', fontSize: 15, color: '#0369a1' }}>
-        🏆 Pending Organiser Requests ({requests.length})
+      <h3 style={{ margin: '0 0 8px', fontSize: 15, color: '#0369a1' }}>
+        🏆 Organiser Approvals ({requests.length} Pending)
       </h3>
+      <form onSubmit={approveByEmail} style={{ display: 'flex', gap: 6, marginBottom: requests.length ? 10 : 0 }}>
+        <input type="email" placeholder="Approve organiser by Gmail..." value={manualEmail} onChange={(e) => setManualEmail(e.target.value)} style={s.input} required />
+        <button type="submit" style={{ ...s.greenBtn, padding: '8px 12px', fontSize: 12 }}>Approve</button>
+      </form>
       <div style={{ display: 'grid', gap: 8 }}>
         {requests.map((r) => (
           <div key={r.id} style={{ padding: 10, background: '#fff', borderRadius: 8, border: '1px solid #bae6fd', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
