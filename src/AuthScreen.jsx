@@ -31,7 +31,7 @@ export default function AuthScreen({ auth }) {
       const snap = await getDocs(query(collection(db, "users"), where("email", "==", clean)));
       if (!isReg && snap.empty) {
         setLoading(false);
-        return alert("Account not found! New users cannot generate OTP from Sign In—please tap 'Create an account' first.");
+        return alert("Error: Account not found! You are not registered yet—tap 'Create an account' first.");
       }
       if (isReg && !snap.empty) {
         setLoading(false);
@@ -67,17 +67,15 @@ export default function AuthScreen({ auth }) {
       try {
         await signInWithEmailAndPassword(auth, clean, internalPass(clean));
       } catch {
-        try {
-          await createUserWithEmailAndPassword(auth, clean, internalPass(clean));
-        } catch (e2) {
-          if (e2.code === "auth/email-already-in-use") {
-            const gp = new GoogleAuthProvider();
-            gp.setCustomParameters({ login_hint: clean });
-            await signInWithPopup(auth, gp);
-          } else throw e2;
-        }
+        await createUserWithEmailAndPassword(auth, clean, internalPass(clean));
       }
-    } catch (err) { alert(err.message.replace("Firebase:", "").trim()); }
+    } catch (err) {
+      if (err.code === "auth/email-already-in-use") {
+        alert("This Gmail was previously linked with Google—tap the 'G' button below once to enter directly!");
+      } else {
+        alert(err.message.replace("Firebase:", "").trim());
+      }
+    }
     setLoading(false);
   };
 
