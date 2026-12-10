@@ -29,11 +29,20 @@ export default function AuthScreen({ auth }) {
     setLoading(true);
     try {
       const snap = await getDocs(query(collection(db, "users"), where("email", "==", clean)));
+      if (!isReg && snap.empty) {
+        setLoading(false);
+        return alert("Account not found! New users cannot generate OTP from Sign In—please tap 'Create an account' first.");
+      }
+      if (isReg && !snap.empty) {
+        setLoading(false);
+        return alert("This Gmail is already registered! Please use Sign In instead.");
+      }
       const vipSnap = await getDoc(doc(db, "settings", "vip_access"));
       const isVip = vipSnap.exists() && (vipSnap.data().emails || []).includes(clean);
-      if (!isReg && snap.empty && !isVip) { setLoading(false); return alert("Account not found! New users must tap 'Create an account' first."); }
-      if (isReg && !snap.empty) { setLoading(false); return alert("Gmail already registered! Please use Sign In."); }
-      if (isReg && !isVip && utr.trim().length < 6) { setLoading(false); return alert("Pay ₹45 via UPI and enter your 12-digit UTR to generate OTP!"); }
+      if (isReg && !isVip && utr.trim().length < 6) {
+        setLoading(false);
+        return alert("Pay ₹45 via UPI and enter your 12-digit UTR to generate OTP!");
+      }
       const code = String(Math.floor(100000 + Math.random() * 900000));
       await emailjs.send(
         EMAILJS_SERVICE_ID,
@@ -65,9 +74,7 @@ export default function AuthScreen({ auth }) {
             const gp = new GoogleAuthProvider();
             gp.setCustomParameters({ login_hint: clean });
             await signInWithPopup(auth, gp);
-          } else {
-            throw e2;
-          }
+          } else throw e2;
         }
       }
     } catch (err) { alert(err.message.replace("Firebase:", "").trim()); }
