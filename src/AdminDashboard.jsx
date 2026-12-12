@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { getFirestore, doc, updateDoc, collection, onSnapshot, query, where, getDocs } from "firebase/firestore";
+import { getFirestore, doc, updateDoc, deleteDoc, collection, onSnapshot, query, where, getDocs } from "firebase/firestore";
 import { getAuth, signOut } from "firebase/auth";
 import { s } from "./styles.js";
 import AdminVipBox from "./AdminVipBox.jsx";
@@ -12,6 +12,7 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
   const [clubCity, setClubCity] = useState("");
   const [saving, setSaving] = useState(false);
   const [pendingUsers, setPendingUsers] = useState([]);
+  const [allUsers, setAllUsers] = useState([]);
   const [freeEmail, setFreeEmail] = useState("");
   const [granting, setGranting] = useState(false);
 
@@ -28,8 +29,9 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
   useEffect(() => {
     if (!isAdmin) return;
     return onSnapshot(collection(db, "users"), (snap) => {
-      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((u) => u.paymentStatus === "pending");
-      setPendingUsers(list);
+      const users = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      setAllUsers(users);
+      setPendingUsers(users.filter((u) => u.paymentStatus === "pending"));
     });
   }, [db, isAdmin]);
 
@@ -58,6 +60,15 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
     const expiryMs = Date.now() + 180 * 24 * 60 * 60 * 1000;
     await updateDoc(doc(db, "users", targetUser.id), { paymentStatus: "paid", subscriptionExpiry: new Date(expiryMs).toISOString(), subscriptionExpiryMs: expiryMs });
     alert(`Activated 6-Month (180 days) plan for ${targetUser.email}!`);
+  };
+
+  const handleRejectFakeUtr = async (targetUser) => {
+    if (!window.confirm(`Reject UTR ${targetUser.lastUtr} for ${targetUser.email} because no ₹45 payment was received?`)) return;
+    await updateDoc(doc(db, "users", targetUser.id), { paymentStatus: "rejected" });
+    if (targetUser.lastUtr) {
+      await deleteDoc(doc(db, "used_utrs", String(targetUser.lastUtr))).catch(() => {});
+    }
+    alert(`Rejected fake/unpaid UTR for ${targetUser.email}.`);
   };
 
   const handleSaveProfile = async (e) => {
@@ -98,14 +109,28 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
 
       {isAdmin && pendingUsers.length > 0 && (
         <section style={{ ...s.card, marginBottom: 16, borderColor: "#f59e0b", background: "#fffbeb" }}>
-          <h3 style={{ margin: "0 0 10px", fontSize: 15, color: "#b45309" }}>Pending ₹45 Approvals — 6 Months ({pendingUsers.length})</h3>
+          <h3 style={{ margin: "0 0 10px", fontSize: 15, color: "#b45309" }}>Pending ₹45 Approvals — Verify in GPay First ({pendingUsers.length})</h3>
           <div style={{ display: "grid", gap: 8 }}>
-            {pendingUsers.map((u) => (
-              <div key={u.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, padding: 10, background: "#fff", borderRadius: 8, border: "1px solid #fde68a" }}>
-                <div><strong style={{ fontSize: 13 }}>{u.email}</strong><div style={{ fontSize: 12, color: "#64748b" }}>UTR: <strong>{u.lastUtr}</strong></div></div>
-                <button type="button" onClick={() => handleApprove180Days(u)} style={{ ...s.greenBtn, padding: "6px 12px", fontSize: 12 }}>Approve 6 Months (180d)</button>
-              </div>
-            ))}
+            {pendingUsers.map((u) => {
+              const dupMatches = allUsers.filter((other) => other.id !== u.id && other.lastUtr && other.lastUtr === u.lastUtr);
+              return (
+                <div key={u.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, padding: 10, background: "#fff", borderRadius: 8, border: dupMatches.length ? "2px solid #dc2626" : "1px solid #fde68a" }}>
+                  <div>
+                    <strong style={{ fontSize: 13, color: "#0f172a" }}>{u.email}</strong>
+                    <div style={{ fontSize: 12, color: "#475569" }}>UTR: <strong style={{ userSelect: "all", color: "#064e3b" }}>{u.lastUtr}</strong></div>
+                    {dupMatches.length > 0 && (
+                      <div style={{ fontSize: 11, fontWeight: 800, color: "#dc2626", marginTop: 2 }}>
+                        ⚠️ DUPLICATE UTR! Also used by: {dupMatches.map((m) => m.email).join(", ")}
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <button type="button" onClick={() => handleApprove180Days(u)} style={{ ...s.greenBtn, padding: "6px 12px", fontSize: 12 }}>✅ Approve</button>
+                    <button type="button" onClick={() => handleRejectFakeUtr(u)} style={{ padding: "6px 10px", fontSize: 12, fontWeight: 700, borderRadius: 8, border: "1px solid #fecaca", background: "#fef2f2", color: "#dc2626", cursor: "pointer" }}>❌ Reject Fake</button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </section>
       )}
