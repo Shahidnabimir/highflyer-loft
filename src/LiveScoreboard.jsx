@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { getAuth } from 'firebase/auth';
 import { s } from './styles.js';
-import { getTourneyStatus, getReleaseStatus, getLoftDate, calcBirdMinutes, formatHrsMins } from './tournamentUtils.js';
+import { getTourneyStatus, getReleaseStatus, getLoftDate, calcBirdMinutes, formatHrsMins, formatTime12h } from './tournamentUtils.js';
 import MunsifGate from './MunsifGate.jsx';
 import ScoreboardHeader from './ScoreboardHeader.jsx';
 import { printFinalScorecard } from './printFinalScorecard.js';
@@ -77,8 +77,8 @@ export default function LiveScoreboard({ tournament, user, onBack }) {
                       <td key={i} style={{ padding: '6px', borderLeft: '1px solid #e2e8f0', verticalAlign: 'middle', textAlign: 'center', animation: isRoofBlink ? 'blinkRoof 1s infinite' : 'none' }}>
                         {out ? <span style={{ color: '#dc2626', fontSize: '10px' }}>OUT</span>
                           : time === 'VOID' ? <span style={{ color: '#dc2626', fontWeight: 'bold', fontSize: '10px' }}>🦅 LOST</span>
-                          : time ? <div><strong>✅ {time}</strong><div style={{ fontSize: '10px' }}>{mins > 0 ? formatHrsMins(mins) : '⛔ BORDER'}</div>{gps?.lat && <div style={{ fontSize: '9px', color: gps.ok ? '#15803d' : '#b91c1c' }}>📍 {gps.dist}m</div>}</div>
-                          : pend ? <div style={{ fontSize: '10px', fontWeight: 'bold' }}>🚨 ROOF: {pend}<br />(Cage Wait)</div>
+                          : time ? <div><strong>✅ {formatTime12h(time)}</strong><div style={{ fontSize: '10px' }}>{mins > 0 ? formatHrsMins(mins) : '⛔ BORDER'}</div>{gps?.lat && <div style={{ fontSize: '9px', color: gps.ok ? '#15803d' : '#b91c1c' }}>📍 {gps.dist}m</div>}</div>
+                          : pend ? <div style={{ fontSize: '10px', fontWeight: 'bold' }}>🚨 ROOF: {formatTime12h(pend)}<br />(Cage Wait)</div>
                           : <span style={{ color: '#94a3b8' }}>-</span>}
                       </td>
                     );
@@ -155,7 +155,7 @@ export default function LiveScoreboard({ tournament, user, onBack }) {
                       <td style={{ padding: '7px 8px', fontWeight: 600, color: '#0f172a' }}>{p.breed || 'Not Entered'}</td>
                       <td style={{ padding: '7px 8px', color: '#475569' }}>{p.ring || '-'}</td>
                       <td style={{ padding: '7px 8px', textAlign: 'right', fontWeight: 700, color: time === 'VOID' ? '#dc2626' : mins > 0 ? '#15803d' : '#64748b' }}>
-                        {time === 'VOID' ? '🦅 VOID' : time ? `${time} (${mins > 0 ? formatHrsMins(mins) : 'CUT'})` : 'Flying / Pending'}
+                        {time === 'VOID' ? '🦅 VOID' : time ? `${formatTime12h(time)} (${mins > 0 ? formatHrsMins(mins) : 'CUT'})` : 'Flying / Pending'}
                       </td>
                     </tr>
                   );
