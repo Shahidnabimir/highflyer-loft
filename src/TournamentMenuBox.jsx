@@ -1,7 +1,7 @@
 import React from 'react';
 import { s } from './styles.js';
 
-export default function TournamentMenuBox({ view, setView, year, setYear, onOrganise, myCount }) {
+export default function TournamentMenuBox({ view, setView, year, setYear, onOrganise, myCount, munsifCount = 0, canAccessMunsif = false }) {
   const years = Array.from({ length: 5 }, (_, i) => 2024 + i);
   const currentIdx = Math.max(0, years.indexOf(year));
   const tabs = [
@@ -10,12 +10,6 @@ export default function TournamentMenuBox({ view, setView, year, setYear, onOrga
     { id: 'upcoming', label: '📅 Upcoming' },
     { id: 'completed', label: '🏆 Completed' }
   ];
-
-  const copyUniversalLink = () => {
-    const link = `${window.location.origin}/?scores=1`;
-    navigator.clipboard?.writeText(`🕊️ High-Flyer Loft — Live, Ongoing & Completed Tournaments (No Login Needed):\n${link}`);
-    alert('Universal Public Scoreboard link copied! Share it on WhatsApp for all viewers.');
-  };
 
   const pill = (active) => ({
     flex: '1 1 22%', padding: '8px 4px', borderRadius: '8px', border: 'none', cursor: 'pointer',
@@ -26,16 +20,24 @@ export default function TournamentMenuBox({ view, setView, year, setYear, onOrga
   return (
     <div style={{ ...s.card, padding: '14px', marginBottom: '14px' }}>
       <div style={{ ...s.row, justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '6px' }}>
-        <strong style={{ fontSize: '16px' }}>🏆 Tournament Hub</strong>
+        <strong style={{ fontSize: '16px', color: '#0f172a' }}>🏆 Tournament Hub</strong>
         <div style={{ display: 'flex', gap: '6px' }}>
-          <button type="button" style={{ ...s.darkBtn, padding: '6px 10px', fontSize: '11px' }} onClick={copyUniversalLink}>📲 Public Link</button>
-          <button type="button" style={{ ...s.greenBtn, padding: '6px 10px', fontSize: '11px' }} onClick={onOrganise}>+ Organise</button>
+          <button
+            type="button"
+            style={{ padding: '6px 10px', borderRadius: '8px', border: view === 'munsif' ? '2px solid #1e3a8a' : '1px solid #1e3a8a', background: view === 'munsif' ? '#1e3a8a' : '#eff6ff', color: view === 'munsif' ? '#fff' : '#1e3a8a', fontWeight: 800, fontSize: '11px', cursor: 'pointer' }}
+            onClick={() => setView(view === 'munsif' ? 'live' : 'munsif')}
+          >
+            🛡️ Munsif Portal{canAccessMunsif && munsifCount > 0 ? ` (${munsifCount})` : ''}
+          </button>
+          <button type="button" style={{ ...s.greenBtn, padding: '6px 10px', fontSize: '11px' }} onClick={onOrganise}>
+            + Organise
+          </button>
         </div>
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
         {tabs.map((t) => (
-          <button key={t.id} style={pill(view === t.id)} onClick={() => setView(t.id)}>{t.label}</button>
+          <button key={t.id} type="button" style={pill(view === t.id)} onClick={() => setView(t.id)}>{t.label}</button>
         ))}
       </div>
 
