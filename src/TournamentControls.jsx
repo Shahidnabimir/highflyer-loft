@@ -12,7 +12,7 @@ export default function TournamentControls({ tournament, isOwner }) {
   const autoSerial = String(nextNum).padStart(2, '0');
 
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ loftName: '', district: '', ustad: '', phone: '', lat: '', lng: '', feeReceipt: '', payStatus: 'PAID' });
+  const [f, setF] = useState({ loftName: '', district: '', ustad: '', phone: '', lat: '', lng: '', feeAmount: '', payStatus: 'PAID' });
   const { isRegClosed } = getTourneyStatus(tournament);
 
   if (!isOwner || isRegClosed) return null;
@@ -22,14 +22,16 @@ export default function TournamentControls({ tournament, isOwner }) {
     e.preventDefault();
     try {
       const emptyPigeons = Array.from({ length: count }, () => ({ breed: '', ring: '' }));
+      const regDate = new Date().toISOString().slice(0, 10);
       const newLoft = {
-        id: Date.now().toString(), serialNo: autoSerial, ...f, munsif: '',
+        id: Date.now().toString(), serialNo: autoSerial, regDate, ...f,
+        feeReceipt: f.feeAmount, munsif: '',
         pigeonList: emptyPigeons, birds: Array(count).fill(''), gpsChecks: Array(count).fill(null), totalMinutes: 0
       };
       await updateDoc(doc(db, 'tournaments', tournament.id), { lofts: [...existing, newLoft] });
       setOpen(false);
       printEntrySheet(newLoft, tournament);
-      setF({ loftName: '', district: '', ustad: '', phone: '', lat: '', lng: '', feeReceipt: '', payStatus: 'PAID' });
+      setF({ loftName: '', district: '', ustad: '', phone: '', lat: '', lng: '', feeAmount: '', payStatus: 'PAID' });
     } catch (err) {
       alert('Could not save loft: ' + err.message);
     }
@@ -55,26 +57,29 @@ export default function TournamentControls({ tournament, isOwner }) {
 
       {open && (
         <form onSubmit={saveLoft} style={{ marginTop: '12px', borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
-          <div style={{ background: '#1e3a8a', color: '#fff', padding: '7px 10px', borderRadius: '6px', fontWeight: 800, fontSize: '12px', marginBottom: '8px' }}>
-            1. PARTICIPANT & LOFT COORDINATES (AUTO FORM #{autoSerial})
+          <div style={{ background: '#065f46', color: '#fff', padding: '7px 10px', borderRadius: '6px', fontWeight: 800, fontSize: '12px', marginBottom: '8px' }}>
+            1. PARTICIPANT &amp; LOFT GPS REGISTRATION DETAILS (FORM #{autoSerial})
           </div>
           <div style={s.row}>
-            <input style={s.input} placeholder="Loft / Owner Name *" value={f.loftName} onChange={set('loftName')} required />
+            <input style={s.input} placeholder="Participant / Loft Name *" value={f.loftName} onChange={set('loftName')} required />
+            <input style={s.input} placeholder="Ustad / Club Affiliation *" value={f.ustad} onChange={set('ustad')} required />
+          </div>
+          <div style={s.row}>
             <input style={s.input} placeholder="District *" value={f.district} onChange={set('district')} required />
+            <input style={s.input} placeholder="Contact Mobile *" value={f.phone} onChange={set('phone')} required />
           </div>
           <div style={s.row}>
-            <input style={s.input} placeholder="Ustad / Khaleefa / Club *" value={f.ustad} onChange={set('ustad')} required />
-            <input style={s.input} placeholder="Mobile / WhatsApp *" value={f.phone} onChange={set('phone')} required />
+            <input style={s.input} placeholder="Loft GPS Latitude (e.g. 33.931200) *" value={f.lat} onChange={set('lat')} required />
+            <input style={s.input} placeholder="Loft GPS Longitude (e.g. 75.114500) *" value={f.lng} onChange={set('lng')} required />
           </div>
           <div style={s.row}>
-            <input style={s.input} placeholder="Loft Latitude (e.g. 33.931200) *" value={f.lat} onChange={set('lat')} required />
-            <input style={s.input} placeholder="Loft Longitude (e.g. 75.114500) *" value={f.lng} onChange={set('lng')} required />
+            <input style={s.input} placeholder="Entry Fee Amount (e.g. ₹2,000) *" value={f.feeAmount} onChange={set('feeAmount')} required />
+            <select style={s.input} value={f.payStatus} onChange={set('payStatus')}>
+              <option value="PAID">PAID (✓ Paid)</option>
+              <option value="PENDING">PENDING</option>
+            </select>
           </div>
-          <div style={s.row}>
-            <input style={s.input} placeholder="Fee Amount & Receipt No." value={f.feeReceipt} onChange={set('feeReceipt')} />
-            <select style={s.input} value={f.payStatus} onChange={set('payStatus')}><option value="PAID">PAID</option><option value="PENDING">PENDING</option></select>
-          </div>
-          <button type="submit" style={{ ...s.greenBtn, marginTop: '8px' }}>Save & Print Form #{autoSerial}</button>
+          <button type="submit" style={{ ...s.greenBtn, marginTop: '8px' }}>Save &amp; Print Official Form #{autoSerial}</button>
         </form>
       )}
     </div>
