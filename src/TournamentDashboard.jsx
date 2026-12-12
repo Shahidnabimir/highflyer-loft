@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getFirestore, collection, addDoc, doc, updateDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { getFirestore, collection, addDoc, doc, updateDoc, deleteDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
 import { getTourneyStatus } from './tournamentUtils.js';
 import TournamentMenuBox from './TournamentMenuBox.jsx';
 import TournamentForm from './TournamentForm.jsx';
@@ -15,6 +15,7 @@ export default function TournamentDashboard({ user, userProfile }) {
   const [year, setYear] = useState(new Date().getFullYear());
   const [activeId, setActiveId] = useState(null);
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState(null);
 
   useEffect(() => {
     return onSnapshot(collection(db, 'tournaments'), (snap) => {
@@ -46,11 +47,59 @@ export default function TournamentDashboard({ user, userProfile }) {
     }
   };
 
+  const handleUpdateTournament = async (formData) => {
+    if (!editing?.id) return;
+    try {
+      await updateDoc(doc(db, 'tournaments', editing.id), {
+        ...formData,
+        updatedAt: serverTimestamp()
+      });
+      setEditing(null);
+    } catch (err) {
+      alert('Error updating tournament: ' + err.message);
+    }
+  };
+
+  const handleDeleteTournament = async (id) => {
+    if (!id) return;
+    if (!window.confirm('Are you sure you want to permanently delete this tournament?')) return;
+    try {
+      await deleteDoc(doc(db, 'tournaments', id));
+      setEditing(null);
+      setActiveId(null);
+    } catch (err) {
+      alert('Error deleting tournament: ' + err.message);
+    }
+  };
+
   const active = list.find((t) => t.id === activeId);
   if (active) {
-    return isMyOrg(active)
-      ? <TournamentBoard tournament={active} user={user} onBack={() => setActiveId(null)} />
-      : <LiveScoreboard tournament={active} user={user} userProfile={userProfile} onBack={() => setActiveId(null)} />;
+    if (editing && editing.id === active.id) {
+      return (
+        <TournamentForm
+          user={user}
+          initial={editing}
+          onSave={handleUpdateTournament}
+          onCancel={() => setEditing(null)}
+        />
+      );
+    }
+    return isMyOrg(active) ? (
+      <TournamentBoard
+        tournament={active}
+        user={user}
+        onBack={() => { setEditing(null); setActiveId(null); }}
+        onEdit={(t) => setEditing(t)}
+        onDelete={handleDeleteTournament}
+      />
+    ) : (
+      <LiveScoreboard
+        tournament={active}
+        user={user}
+        userProfile={userProfile}
+        onBack={() => setActiveId(null)}
+      />
+    );
   }
 
   const mine = list.filter(isMyOrg);
@@ -64,13 +113,22 @@ export default function TournamentDashboard({ user, userProfile }) {
 
   return (
     <div>
-      <TournamentMenuBox view={view} setView={setView} year={year} setYear={setYear} onOrganise={() => setCreating(!creating)} myCount={mine.length} />
+      <TournamentMenuBox
+        view={view}
+        setView={(v) => { setCreating(false); setEditing(null); setView(v); }}
+        year={year}
+        setYear={setYear}
+        onOrganise={() => setCreating((c) => !c)}
+        myCount={mine.length}
+      />
       {creating && (canOrganise
         ? <TournamentForm user={user} onSave={handleSaveTournament} onCancel={() => setCreating(false)} />
         : <OrganiserRequestForm user={user} onClose={() => setCreating(false)} />
       )}
       {filtered.length === 0 ? (
-        <div style={{ padding: '20px', textAlign: 'center', color: '#64748b', background: '#fff', borderRadius: '10px' }}>No tournaments found in this tab.</div>
+        <div style={{ padding: '20px', textAlign: 'center', color: '#64748b', background: '#fff', borderRadius: '10px' }}>
+          No tournaments found in this tab.
+        </div>
       ) : (
         filtered.map((t) => <TournamentCard key={t.id} t={t} onSelect={(item) => setActiveId(item.id)} />)
       )}
