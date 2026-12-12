@@ -36,13 +36,26 @@ export default function TournamentControls({ tournament, isOwner }) {
   };
 
   return (
-    <div style={s.card}>
-      <button style={open ? s.logoutBtn : s.greenBtn} onClick={() => setOpen(!open)}>
-        {open ? 'Close Form' : `+ Add Loft Registration (Form #${autoSerial})`}
-      </button>
+    <div style={{ ...s.card, padding: '12px', color: '#0f172a', borderLeft: '4px solid #16a34a' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        <div>
+          <strong style={{ fontSize: '14px', color: '#0f172a' }}>➕ Loft Registration</strong>
+          <div style={{ fontSize: '11px', color: '#64748b' }}>Register participating lofts before registration closes</div>
+        </div>
+        <button
+          type="button"
+          style={open
+            ? { padding: '8px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f1f5f9', color: '#0f172a', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }
+            : { ...s.greenBtn, width: 'auto', padding: '8px 14px', fontSize: '12px' }}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? '✕ Close Form' : `+ Add Loft (Form #${autoSerial})`}
+        </button>
+      </div>
+
       {open && (
-        <form onSubmit={saveLoft} style={{ marginTop: '12px' }}>
-          <div style={{ background: '#1e3a8a', color: '#fff', padding: '6px 10px', fontWeight: 'bold', fontSize: '12px' }}>
+        <form onSubmit={saveLoft} style={{ marginTop: '12px', borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
+          <div style={{ background: '#1e3a8a', color: '#fff', padding: '7px 10px', borderRadius: '6px', fontWeight: 800, fontSize: '12px', marginBottom: '8px' }}>
             1. PARTICIPANT & LOFT COORDINATES (AUTO FORM #{autoSerial})
           </div>
           <div style={s.row}>
