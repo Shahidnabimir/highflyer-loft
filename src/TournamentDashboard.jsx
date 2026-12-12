@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getFirestore, collection, doc, updateDoc, onSnapshot } from 'firebase/firestore';
+import { getFirestore, collection, addDoc, doc, updateDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
 import { getTourneyStatus } from './tournamentUtils.js';
 import TournamentMenuBox from './TournamentMenuBox.jsx';
 import TournamentForm from './TournamentForm.jsx';
@@ -28,13 +28,22 @@ export default function TournamentDashboard({ user, userProfile }) {
   const canOrganise = isAdmin || (Boolean(userProfile?.isOrganiser) && remaining > 0);
   const isMyOrg = (t) => isAdmin || myIds.includes(t.organizerUid) || myIds.includes(t.createdBy);
 
-  const handleCreated = async (id) => {
-    if (!isAdmin && user?.uid && remaining < 999) {
-      const next = Math.max(0, remaining - 1);
-      await updateDoc(doc(db, 'users', user.uid), { tournamentsAllowed: next, isOrganiser: next > 0 });
+  const handleSaveTournament = async (formData) => {
+    try {
+      const docRef = await addDoc(collection(db, 'tournaments'), {
+        ...formData,
+        createdBy: user?.uid || '',
+        createdAt: serverTimestamp()
+      });
+      if (!isAdmin && user?.uid && remaining < 999) {
+        const next = Math.max(0, remaining - 1);
+        await updateDoc(doc(db, 'users', user.uid), { tournamentsAllowed: next, isOrganiser: next > 0 });
+      }
+      setCreating(false);
+      setActiveId(docRef.id);
+    } catch (err) {
+      alert('Error creating tournament: ' + err.message);
     }
-    setCreating(false);
-    setActiveId(id);
   };
 
   const active = list.find((t) => t.id === activeId);
@@ -57,7 +66,7 @@ export default function TournamentDashboard({ user, userProfile }) {
     <div>
       <TournamentMenuBox view={view} setView={setView} year={year} setYear={setYear} onOrganise={() => setCreating(!creating)} myCount={mine.length} />
       {creating && (canOrganise
-        ? <TournamentForm user={user} onCreated={handleCreated} />
+        ? <TournamentForm user={user} onSave={handleSaveTournament} onCancel={() => setCreating(false)} />
         : <OrganiserRequestForm user={user} onClose={() => setCreating(false)} />
       )}
       {filtered.length === 0 ? (
