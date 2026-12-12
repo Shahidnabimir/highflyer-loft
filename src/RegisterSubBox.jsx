@@ -1,6 +1,6 @@
 import React from "react";
 
-const YOUR_UPI_ID = "YOUR_REAL_UPI@okaxis"; // Put your GPay / PhonePe / Paytm UPI ID here
+const YOUR_UPI_ID = "shahidsoob5780@okhdfcbank"; // Put your GPay / PhonePe / Paytm UPI ID here
 const YOUR_NAME = "Shahid Nabi Mir";
 
 export default function RegisterSubBox({ utr, setUtr, pillInput }) {
