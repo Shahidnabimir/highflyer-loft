@@ -24,10 +24,19 @@ export default function AuthScreen({ auth }) {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [utr, setUtr] = useState("");
+  const [vipList, setVipList] = useState([]);
   const [sentOtp, setSentOtp] = useState("");
   const [userOtp, setUserOtp] = useState("");
   const [loading, setLoading] = useState(false);
   const [installPrompt, setInstallPrompt] = useState(null);
+
+  useEffect(() => {
+    getDoc(doc(db, "settings", "vip_access")).then((snap) => {
+      if (snap.exists()) {
+        setVipList((snap.data().emails || []).map((m) => String(m).toLowerCase().trim()));
+      }
+    }).catch(() => {});
+  }, [db]);
 
   useEffect(() => {
     const handler = (e) => { e.preventDefault(); setInstallPrompt(e); };
@@ -41,19 +50,21 @@ export default function AuthScreen({ auth }) {
   };
 
   const internalPass = (mail) => `HFLP_${btoa(mail).slice(0, 14)}_99#`;
+  const cleanEmail = email.trim().toLowerCase();
+  const isVipEmail = cleanEmail === ADMIN_EMAIL || vipList.includes(cleanEmail);
 
   const handleSendOtp = async (e, isReg) => {
     e.preventDefault();
-    const clean = email.trim().toLowerCase();
-    if (!clean.includes("@")) return alert("Enter a valid Gmail address.");
+    if (!cleanEmail.includes("@")) return alert("Enter a valid Gmail address.");
     setLoading(true);
     try {
-      const snap = await getDocs(query(collection(db, "users"), where("email", "==", clean)));
-      if (!isReg && snap.empty) { setLoading(false); return alert("Error: Account not found! Tap 'Create an account' first."); }
+      const snap = await getDocs(query(collection(db, "users"), where("email", "==", cleanEmail)));
+      if (!isReg && snap.empty) { setLoading(false); return alert("Error: Account not found! Tap 'Create New Account' first."); }
       if (isReg && !snap.empty) { setLoading(false); return alert("This Gmail is already registered! Please use Sign In instead."); }
 
       const vipSnap = await getDoc(doc(db, "settings", "vip_access"));
-      const isVip = vipSnap.exists() && (vipSnap.data().emails || []).includes(clean);
+      const freshVips = vipSnap.exists() ? (vipSnap.data().emails || []).map((m) => String(m).toLowerCase().trim()) : vipList;
+      const isVip = cleanEmail === ADMIN_EMAIL || freshVips.includes(cleanEmail);
       const cleanUtr = utr.replace(/\D/g, "");
 
       if (isReg && !isVip) {
@@ -70,13 +81,13 @@ export default function AuthScreen({ auth }) {
       }
 
       const code = String(Math.floor(100000 + Math.random() * 900000));
-      await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, { to_email: clean, email: clean, otp_code: code, otp: code, passcode: code }, { publicKey: EMAILJS_PUBLIC_KEY });
+      await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, { to_email: cleanEmail, email: cleanEmail, otp_code: code, otp: code, passcode: code }, { publicKey: EMAILJS_PUBLIC_KEY });
       if (isReg && !isVip && cleanUtr) {
-        const note = `NEW ₹45 PAYMENT (SIGNUP)\nName: ${fullName.trim()}\nGmail: ${clean}\nUTR: ${cleanUtr}\nVerify in GPay before approving!`;
+        const note = `NEW ₹45 PAYMENT (SIGNUP)\nName: ${fullName.trim()}\nGmail: ${cleanEmail}\nUTR: ${cleanUtr}\nVerify in GPay before approving!`;
         emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, { to_email: ADMIN_EMAIL, email: ADMIN_EMAIL, otp_code: note, otp: note, passcode: note, message: note }, { publicKey: EMAILJS_PUBLIC_KEY }).catch(() => {});
       }
       setSentOtp(code);
-      alert(`6-digit OTP sent to ${clean}!`);
+      alert(`6-digit OTP sent to ${cleanEmail}!`);
     } catch (err) { alert(err?.text || err?.message || "Failed to send OTP"); }
     setLoading(false);
   };
@@ -85,19 +96,18 @@ export default function AuthScreen({ auth }) {
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
     if (userOtp.trim() !== sentOtp) return alert("Incorrect 6-digit OTP! Check your Gmail and try again.");
-    const clean = email.trim().toLowerCase();
     const cleanUtr = utr.replace(/\D/g, "");
     setLoading(true);
     try {
       window.localStorage.setItem("hflp_new_login", "1");
       if (fullName.trim()) window.localStorage.setItem("hflp_name", fullName.trim());
-      if (cleanUtr) window.localStorage.setItem("hflp_utr", cleanUtr);
+      if (!isVipEmail && cleanUtr) window.localStorage.setItem("hflp_utr", cleanUtr);
       let cred;
-      try { cred = await signInWithEmailAndPassword(auth, clean, internalPass(clean)); }
-      catch { cred = await createUserWithEmailAndPassword(auth, clean, internalPass(clean)); }
-      if (cleanUtr.length === 12 && cred?.user?.uid) {
+      try { cred = await signInWithEmailAndPassword(auth, cleanEmail, internalPass(cleanEmail)); }
+      catch { cred = await createUserWithEmailAndPassword(auth, cleanEmail, internalPass(cleanEmail)); }
+      if (!isVipEmail && cleanUtr.length === 12 && cred?.user?.uid) {
         await setDoc(doc(db, "used_utrs", cleanUtr), {
-          email: clean, uid: cred.user.uid, createdAt: serverTimestamp()
+          email: cleanEmail, uid: cred.user.uid, createdAt: serverTimestamp()
         }).catch(() => {});
       }
     } catch (err) { alert(err.message.replace("Firebase:", "").trim()); }
@@ -141,7 +151,13 @@ export default function AuthScreen({ auth }) {
             <form onSubmit={(e) => handleSendOtp(e, isReg)} style={{ display: "grid", gap: 10 }}>
               {isReg && <input type="text" placeholder="👤 Full Name / Loft Name *" value={fullName} onChange={(e) => setFullName(e.target.value)} required style={pillInput} />}
               <input type="email" placeholder="✉️ user@gmail.com *" value={email} onChange={(e) => setEmail(e.target.value)} required style={pillInput} />
-              {isReg && <RegisterSubBox utr={utr} setUtr={setUtr} pillInput={pillInput} />}
+              {isReg && (isVipEmail ? (
+                <div style={{ background: "#ecfdf5", border: "1.5px solid #10b981", borderRadius: 12, padding: 10, fontSize: 12, fontWeight: 700, color: "#065f46" }}>
+                  ⭐ VIP Free Access Approved — No ₹45 Payment Needed!
+                </div>
+              ) : (
+                <RegisterSubBox utr={utr} setUtr={setUtr} pillInput={pillInput} />
+              ))}
               <button type="submit" disabled={loading} style={greenPill}>{loading ? "Checking & Sending OTP..." : "Send 6-Digit OTP"}</button>
             </form>
           ) : (
