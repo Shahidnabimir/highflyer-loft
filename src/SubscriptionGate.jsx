@@ -4,7 +4,7 @@ import { getFirestore, doc, updateDoc } from "firebase/firestore";
 import { s } from "./styles.js";
 import PigeonLogo from "./PigeonLogo.jsx";
 
-const YOUR_UPI_ID = "YOUR_REAL_UPI@okaxis";
+const YOUR_UPI_ID = "shahidsoob5780@okhdfcbank";
 const YOUR_NAME = "Shahid Nabi Mir";
 const ADMIN_EMAIL = "zoho5780@gmail.com";
 const EMAILJS_SERVICE_ID = "service_s2m1xaf";
