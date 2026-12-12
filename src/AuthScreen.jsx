@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import emailjs from "@emailjs/browser";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from "firebase/auth";
-import { getFirestore, collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
+import { getFirestore, collection, query, where, getDocs, doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
 import AuthHeroSvg from "./AuthHeroSvg.jsx";
 import PigeonLogo from "./PigeonLogo.jsx";
 import RegisterSubBox from "./RegisterSubBox.jsx";
@@ -10,6 +10,13 @@ const ADMIN_EMAIL = "zoho5780@gmail.com";
 const EMAILJS_SERVICE_ID = "service_s2m1xaf";
 const EMAILJS_TEMPLATE_ID = "template_cbkwzvn";
 const EMAILJS_PUBLIC_KEY = "f5-_hqgKBMHPvfz2L";
+
+function isFakeUtrPattern(utr) {
+  if (!/^\d{12}$/.test(utr)) return true;
+  if (/^(\d)\1{11}$/.test(utr)) return true;
+  if (["123456789012", "012345678901", "987654321098"].includes(utr)) return true;
+  return false;
+}
 
 export default function AuthScreen({ auth }) {
   const db = getFirestore();
@@ -44,14 +51,29 @@ export default function AuthScreen({ auth }) {
       const snap = await getDocs(query(collection(db, "users"), where("email", "==", clean)));
       if (!isReg && snap.empty) { setLoading(false); return alert("Error: Account not found! Tap 'Create an account' first."); }
       if (isReg && !snap.empty) { setLoading(false); return alert("This Gmail is already registered! Please use Sign In instead."); }
+
       const vipSnap = await getDoc(doc(db, "settings", "vip_access"));
       const isVip = vipSnap.exists() && (vipSnap.data().emails || []).includes(clean);
-      if (isReg && !isVip && utr.trim().length < 6) { setLoading(false); return alert("Pay ₹45 via UPI and enter your 12-digit UTR to generate OTP!"); }
+      const cleanUtr = utr.replace(/\D/g, "");
+
+      if (isReg && !isVip) {
+        if (isFakeUtrPattern(cleanUtr)) {
+          setLoading(false);
+          return alert("❌ Invalid or fake 12-digit UTR! Pay ₹45 via GPay/PhonePe and enter the real 12-digit UPI UTR.");
+        }
+        const usedSnap = await getDoc(doc(db, "used_utrs", cleanUtr));
+        const dupUserSnap = await getDocs(query(collection(db, "users"), where("lastUtr", "==", cleanUtr)));
+        if (usedSnap.exists() || !dupUserSnap.empty) {
+          setLoading(false);
+          return alert("❌ Duplicate UTR! This 12-digit UTR has already been used on another Gmail account.");
+        }
+      }
+
       const code = String(Math.floor(100000 + Math.random() * 900000));
       await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, { to_email: clean, email: clean, otp_code: code, otp: code, passcode: code }, { publicKey: EMAILJS_PUBLIC_KEY });
-      if (isReg && !isVip && utr.trim()) {
-        const note = `NEW ₹45 PAYMENT (SIGNUP)\nName: ${fullName.trim()}\nGmail: ${clean}\nUTR: ${utr.trim()}`;
-        emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, { to_email: ADMIN_EMAIL, email: ADMIN_EMAIL, otp_code: note, otp: note, passcode: note }, { publicKey: EMAILJS_PUBLIC_KEY }).catch(() => {});
+      if (isReg && !isVip && cleanUtr) {
+        const note = `NEW ₹45 PAYMENT (SIGNUP)\nName: ${fullName.trim()}\nGmail: ${clean}\nUTR: ${cleanUtr}\nVerify in GPay before approving!`;
+        emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, { to_email: ADMIN_EMAIL, email: ADMIN_EMAIL, otp_code: note, otp: note, passcode: note, message: note }, { publicKey: EMAILJS_PUBLIC_KEY }).catch(() => {});
       }
       setSentOtp(code);
       alert(`6-digit OTP sent to ${clean}!`);
@@ -64,13 +86,20 @@ export default function AuthScreen({ auth }) {
     e.preventDefault();
     if (userOtp.trim() !== sentOtp) return alert("Incorrect 6-digit OTP! Check your Gmail and try again.");
     const clean = email.trim().toLowerCase();
+    const cleanUtr = utr.replace(/\D/g, "");
     setLoading(true);
     try {
       window.localStorage.setItem("hflp_new_login", "1");
       if (fullName.trim()) window.localStorage.setItem("hflp_name", fullName.trim());
-      if (utr.trim()) window.localStorage.setItem("hflp_utr", utr.trim());
-      try { await signInWithEmailAndPassword(auth, clean, internalPass(clean)); }
-      catch { await createUserWithEmailAndPassword(auth, clean, internalPass(clean)); }
+      if (cleanUtr) window.localStorage.setItem("hflp_utr", cleanUtr);
+      let cred;
+      try { cred = await signInWithEmailAndPassword(auth, clean, internalPass(clean)); }
+      catch { cred = await createUserWithEmailAndPassword(auth, clean, internalPass(clean)); }
+      if (cleanUtr.length === 12 && cred?.user?.uid) {
+        await setDoc(doc(db, "used_utrs", cleanUtr), {
+          email: clean, uid: cred.user.uid, createdAt: serverTimestamp()
+        }).catch(() => {});
+      }
     } catch (err) { alert(err.message.replace("Firebase:", "").trim()); }
     setLoading(false);
   };
@@ -113,12 +142,13 @@ export default function AuthScreen({ auth }) {
               {isReg && <input type="text" placeholder="👤 Full Name / Loft Name *" value={fullName} onChange={(e) => setFullName(e.target.value)} required style={pillInput} />}
               <input type="email" placeholder="✉️ user@gmail.com *" value={email} onChange={(e) => setEmail(e.target.value)} required style={pillInput} />
               {isReg && <RegisterSubBox utr={utr} setUtr={setUtr} pillInput={pillInput} />}
-              <button type="submit" disabled={loading} style={greenPill}>{loading ? "Sending OTP..." : "Send 6-Digit OTP"}</button>
+              <button type="submit" disabled={loading} style={greenPill}>{loading ? "Checking & Sending OTP..." : "Send 6-Digit OTP"}</button>
             </form>
           ) : (
             <form onSubmit={handleVerifyOtp} style={{ display: "grid", gap: 10 }}>
-              <input type="text" maxLength={6} placeholder="Enter 6-Digit OTP *" value={userOtp} onChange={(e) => setUserOtp(e.target.value)} required style={{ ...pillInput, textAlign: "center", fontSize: 18, letterSpacing: 6, fontWeight: 800 }} />
-              <button type="submit" disabled={loading} style={greenPill}>{loading ? "Verifying..." : "Verify OTP & Enter Loft"}</button>
+              <input type="text" maxLength={6} placeholder="Enter 6-Digit OTP from Gmail *" value={userOtp} onChange={(e) => setUserOtp(e.target.value)} required style={{ ...pillInput, textAlign: "center", letterSpacing: 6, fontWeight: 800, fontSize: 18 }} />
+              <button type="submit" disabled={loading} style={greenPill}>{loading ? "Verifying..." : "Verify & Open Loft"}</button>
+              <button type="button" onClick={() => setSentOtp("")} style={{ background: "none", border: "none", color: "#15803d", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Change Gmail / Resend OTP</button>
             </form>
           )}
         </div>
