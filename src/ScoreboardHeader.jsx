@@ -1,10 +1,11 @@
 import React from 'react';
 import { s } from './styles.js';
-import { getTourneyStatus, getChampion, calcBirdMinutes, formatHrsMins } from './tournamentUtils.js';
+import { getTourneyStatus, getChampion, getBahadurPigeon, calcBirdMinutes, formatHrsMins, formatTime12h } from './tournamentUtils.js';
 
 export default function ScoreboardHeader({ tournament }) {
   const { badge, isEnded } = getTourneyStatus(tournament);
   const champ = isEnded ? getChampion(tournament.lofts) : null;
+  const bahadur = getBahadurPigeon(tournament);
   const windowStr = tournament.matchEndDate && tournament.matchEndDate !== tournament.matchDate
     ? `${tournament.matchDate} → ${tournament.matchEndDate}` : tournament.matchDate;
 
@@ -43,19 +44,36 @@ export default function ScoreboardHeader({ tournament }) {
         </div>
       </div>
 
-      <div style={{ fontSize: '12px', marginTop: '8px', color: '#1e293b', textAlign: 'center' }}>
-        <strong>Date:</strong> {windowStr} | <strong>Udaan:</strong> {tournament.releaseTime} | <strong>Border:</strong> {tournament.borderLine} | <strong>Cut-off:</strong> {tournament.endTime}
+      <div style={{ fontSize: '12px', marginTop: '8px', color: '#1e293b', textAlign: 'center', lineHeight: 1.6 }}>
+        <div><strong>Date:</strong> {windowStr}</div>
+        <div>
+          <strong>Udaan:</strong> {formatTime12h(tournament.releaseTime)} | <strong>Border:</strong> {formatTime12h(tournament.borderLine)} | <strong>Cut-off:</strong> {formatTime12h(tournament.endTime)}
+        </div>
       </div>
 
-      <div style={{ fontSize: '12px', marginTop: '8px', padding: '7px 10px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', color: '#0f172a', textAlign: 'center' }}>
-        <strong>💰 Prizes:</strong> 🥇 1st: <strong>{tournament.prize1 || '-'}</strong> | 🥈 2nd: <strong>{tournament.prize2 || '-'}</strong> | 🥉 3rd: <strong>{tournament.prize3 || '-'}</strong>
+      <div style={{ fontSize: '12px', marginTop: '8px', padding: '7px 10px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', color: '#0f172a', textAlign: 'center', lineHeight: 1.6 }}>
+        <div>
+          <strong>💰 Prizes:</strong> 🥇 1st: <strong>{tournament.prize1 || '-'}</strong> | 🥈 2nd: <strong>{tournament.prize2 || '-'}</strong> | 🥉 3rd: <strong>{tournament.prize3 || '-'}</strong>
+        </div>
+        {tournament.bahadurPigeon && (
+          <div style={{ marginTop: '3px', color: '#b91c1c' }}>
+            <strong>🦅 Bahadur Pigeon Prize:</strong> <strong>{tournament.bahadurPigeon}</strong>
+          </div>
+        )}
       </div>
 
-      {(isEnded || bestBird || latestFirst) && (
-        <div style={{ marginTop: '8px', padding: '8px 10px', background: '#fef9c3', border: '1.5px solid #eab308', borderRadius: '8px', fontSize: '12px', color: '#713f12' }}>
+      {(isEnded || bahadur || bestBird || latestFirst) && (
+        <div style={{ marginTop: '8px', padding: '8px 10px', background: '#fef9c3', border: '1.5px solid #eab308', borderRadius: '8px', fontSize: '12px', color: '#713f12', lineHeight: 1.6 }}>
           {isEnded && champ && <div>🏆 <strong>Tournament Winner:</strong> {champ.loftName} — <strong>{formatHrsMins(champ.totalMinutes)}</strong></div>}
-          {bestBird && <div>🦅 <strong>Highest Flying Bird:</strong> {bestBird.info} ({bestBird.loftName}) — <strong>{formatHrsMins(bestBird.mins)}</strong></div>}
-          {latestFirst && <div>🐢 <strong>Day 1 Latest 1st Bird:</strong> {latestFirst.loftName} — landed at <strong>{latestFirst.t}</strong> ({formatHrsMins(latestFirst.mins)})</div>}
+          {bahadur ? (
+            <div style={{ color: '#991b1b' }}>
+              🦅 <strong>BAHADUR PIGEON:</strong> <strong>{bahadur.birdName}</strong>{bahadur.ring ? ` (Ring: ${bahadur.ring})` : ''} — <strong>{bahadur.loftName}</strong> — <strong>{formatHrsMins(bahadur.mins)}</strong>
+              {tournament.bahadurPigeon ? ` • Prize: ${tournament.bahadurPigeon}` : ''}
+            </div>
+          ) : (
+            bestBird && <div>🦅 <strong>Current Longest Bird:</strong> {bestBird.info} ({bestBird.loftName}) — <strong>{formatHrsMins(bestBird.mins)}</strong></div>
+          )}
+          {latestFirst && <div>🐢 <strong>Day 1 Latest 1st Bird:</strong> {latestFirst.loftName} — landed at <strong>{formatTime12h(latestFirst.t)}</strong> ({formatHrsMins(latestFirst.mins)})</div>}
         </div>
       )}
     </div>
