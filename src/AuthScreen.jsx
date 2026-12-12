@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import emailjs from "@emailjs/browser";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from "firebase/auth";
-import { getFirestore, collection, query, where, getDocs, doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
+import { getFirestore, collection, query, where, getDocs, doc, getDoc, setDoc, serverTimestamp, onSnapshot } from "firebase/firestore";
 import AuthHeroSvg from "./AuthHeroSvg.jsx";
 import PigeonLogo from "./PigeonLogo.jsx";
 import RegisterSubBox from "./RegisterSubBox.jsx";
@@ -31,11 +31,9 @@ export default function AuthScreen({ auth }) {
   const [installPrompt, setInstallPrompt] = useState(null);
 
   useEffect(() => {
-    getDoc(doc(db, "settings", "vip_access")).then((snap) => {
-      if (snap.exists()) {
-        setVipList((snap.data().emails || []).map((m) => String(m).toLowerCase().trim()));
-      }
-    }).catch(() => {});
+    return onSnapshot(doc(db, "settings", "vip_access"), (snap) => {
+      setVipList(snap.exists() ? (snap.data().emails || []).map((m) => String(m).toLowerCase().trim()) : []);
+    });
   }, [db]);
 
   useEffect(() => {
@@ -59,14 +57,20 @@ export default function AuthScreen({ auth }) {
     setLoading(true);
     try {
       const snap = await getDocs(query(collection(db, "users"), where("email", "==", cleanEmail)));
-      if (!isReg && snap.empty) { setLoading(false); return alert("Error: Account not found! Tap 'Create New Account' first."); }
-      if (isReg && !snap.empty) { setLoading(false); return alert("This Gmail is already registered! Please use Sign In instead."); }
-
       const vipSnap = await getDoc(doc(db, "settings", "vip_access"));
       const freshVips = vipSnap.exists() ? (vipSnap.data().emails || []).map((m) => String(m).toLowerCase().trim()) : vipList;
       const isVip = cleanEmail === ADMIN_EMAIL || freshVips.includes(cleanEmail);
-      const cleanUtr = utr.replace(/\D/g, "");
 
+      if (!isReg && snap.empty && !isVip) {
+        setLoading(false);
+        return alert("❌ Account not found! Tap 'Create New Account' first.");
+      }
+      if (isReg && !snap.empty) {
+        setLoading(false);
+        return alert("This Gmail is already registered! Please use Sign In instead.");
+      }
+
+      const cleanUtr = utr.replace(/\D/g, "");
       if (isReg && !isVip) {
         if (isFakeUtrPattern(cleanUtr)) {
           setLoading(false);
@@ -151,13 +155,12 @@ export default function AuthScreen({ auth }) {
             <form onSubmit={(e) => handleSendOtp(e, isReg)} style={{ display: "grid", gap: 10 }}>
               {isReg && <input type="text" placeholder="👤 Full Name / Loft Name *" value={fullName} onChange={(e) => setFullName(e.target.value)} required style={pillInput} />}
               <input type="email" placeholder="✉️ user@gmail.com *" value={email} onChange={(e) => setEmail(e.target.value)} required style={pillInput} />
-              {isReg && (isVipEmail ? (
+              {isVipEmail && (
                 <div style={{ background: "#ecfdf5", border: "1.5px solid #10b981", borderRadius: 12, padding: 10, fontSize: 12, fontWeight: 700, color: "#065f46" }}>
                   ⭐ VIP Free Access Approved — No ₹45 Payment Needed!
                 </div>
-              ) : (
-                <RegisterSubBox utr={utr} setUtr={setUtr} pillInput={pillInput} />
-              ))}
+              )}
+              {isReg && !isVipEmail && <RegisterSubBox utr={utr} setUtr={setUtr} pillInput={pillInput} />}
               <button type="submit" disabled={loading} style={greenPill}>{loading ? "Checking & Sending OTP..." : "Send 6-Digit OTP"}</button>
             </form>
           ) : (
