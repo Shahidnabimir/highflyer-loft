@@ -34,11 +34,13 @@ export function getTourneyStatus(t) {
     if (now >= endDt) isEnded = true;
   }
 
+  const matchYear = Number((maxDate || rangeStart || '').slice(0, 4)) || new Date().getFullYear();
+
   let badge = 'REGISTRATION OPEN';
   if (isEnded) badge = 'COMPLETED';
   else if (isMatchDay) badge = 'LIVE';
   else if (isRegClosed) badge = 'LOCKED (10D GAP)';
-  return { badge, isRegClosed, isMatchDay, isEnded };
+  return { badge, isRegClosed, isMatchDay, isEnded, matchYear };
 }
 
 export function getReleaseStatus(t, loft) {
