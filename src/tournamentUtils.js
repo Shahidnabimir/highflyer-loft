@@ -13,6 +13,16 @@ export function getLoftDate(t, loft) {
   return loft?.rescheduledDate || loft?.flightDate || t.matchDate || '';
 }
 
+export function formatTime12h(timeStr) {
+  if (!timeStr || !timeStr.includes(':')) return timeStr || '-';
+  const [hStr, mStr] = timeStr.split(':');
+  let h = Number(hStr);
+  const m = String(mStr).padStart(2, '0');
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${String(h).padStart(2, '0')}:${m} ${ampm}`;
+}
+
 export function getTourneyStatus(t) {
   const now = new Date();
   const todayStr = localTodayStr();
@@ -50,7 +60,7 @@ export function getReleaseStatus(t, loft) {
   const totalDeadlineMins = h * 60 + m + 7;
   const dh = String(Math.floor(totalDeadlineMins / 60) % 24).padStart(2, '0');
   const dm = String(totalDeadlineMins % 60).padStart(2, '0');
-  const deadlineStr = `${dh}:${dm}`;
+  const deadlineStr = formatTime12h(`${dh}:${dm}`);
   const todayStr = localTodayStr();
   const isToday = todayStr === activeDate;
 
@@ -89,3 +99,38 @@ export function getChampion(lofts = []) {
   return [...active].sort((a, b) => b.totalMinutes - a.totalMinutes)[0];
 }
 
+export function getBahadurPigeon(t) {
+  const lofts = t?.lofts || [];
+  if (!lofts.length) return null;
+  const { isEnded } = getTourneyStatus(t);
+
+  const allLoftsCompleted = lofts.every((l) => {
+    if (getReleaseStatus(t, l).isCancelled) return true;
+    const birds = l.birds || [];
+    return birds.length > 0 && birds.every((b) => Boolean(b));
+  });
+
+  if (!isEnded && !allLoftsCompleted) return null;
+
+  let topBird = null;
+  lofts.forEach((l) => {
+    if (getReleaseStatus(t, l).isCancelled) return;
+    (l.birds || []).forEach((time, idx) => {
+      const mins = calcBirdMinutes(t.releaseTime, t.borderLine, t.endTime, time);
+      if (mins > 0 && (!topBird || mins > topBird.mins)) {
+        const p = l.pigeonList?.[idx] || {};
+        topBird = {
+          birdName: p.breed || `Bird #${idx + 1}`,
+          ring: p.ring || '',
+          birdNo: idx + 1,
+          loftName: l.loftName,
+          district: l.district || '',
+          landTime: time,
+          mins
+        };
+      }
+    });
+  });
+
+  return topBird;
+}
