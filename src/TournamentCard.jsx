@@ -8,6 +8,11 @@ export default function TournamentCard({ t, onSelect }) {
   const windowStr = t.matchEndDate && t.matchEndDate !== t.matchDate
     ? `${t.matchDate} → ${t.matchEndDate}` : t.matchDate;
 
+  const orgs = [
+    t.organiser ? `${t.organiser}${t.phone ? ` (${t.phone})` : ''}` : '',
+    t.organiser2 ? `${t.organiser2}${t.phone2 ? ` (${t.phone2})` : ''}` : ''
+  ].filter(Boolean).join(' • ');
+
   return (
     <div
       onClick={() => onSelect(t)}
@@ -23,7 +28,12 @@ export default function TournamentCard({ t, onSelect }) {
       </div>
 
       <div style={{ fontSize: '12px', color: '#334155', marginTop: '6px' }}>
-        👤 <strong>{t.organiser}</strong> | 📅 {windowStr} | 🕊️ {(t.lofts || []).length} Lofts
+        👤 <strong>{orgs}</strong>
+      </div>
+
+      <div style={{ fontSize: '12px', color: '#334155', marginTop: '3px' }}>
+        📅 {windowStr} | 🕊️ {(t.lofts || []).length} Lofts
+        {t.feePerLoft && <span> | 💳 Fee/Loft: <strong style={{ color: '#065f46' }}>{t.feePerLoft}</strong></span>}
       </div>
 
       <div style={{ fontSize: '11px', color: '#475569', marginTop: '4px' }}>
