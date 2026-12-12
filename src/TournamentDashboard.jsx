@@ -123,7 +123,7 @@ export default function TournamentDashboard({ user, userProfile }) {
       />
       {creating && (canOrganise
         ? <TournamentForm user={user} onSave={handleSaveTournament} onCancel={() => setCreating(false)} />
-        : <OrganiserRequestForm user={user} onClose={() => setCreating(false)} />
+        : <OrganiserRequestForm user={user} onSave={handleSaveTournament} onClose={() => setCreating(false)} />
       )}
       {filtered.length === 0 ? (
         <div style={{ padding: '20px', textAlign: 'center', color: '#64748b', background: '#fff', borderRadius: '10px' }}>
