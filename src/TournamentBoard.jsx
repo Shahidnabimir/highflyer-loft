@@ -2,7 +2,7 @@ import React from 'react';
 import { getAuth } from 'firebase/auth';
 import { getFirestore, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { s } from './styles.js';
-import { getTourneyStatus, calcBirdMinutes } from './tournamentUtils.js';
+import { getTourneyStatus, calcBirdMinutes, formatTime12h } from './tournamentUtils.js';
 import TournamentControls from './TournamentControls.jsx';
 import BatchMunsifAssign from './BatchMunsifAssign.jsx';
 import LoftFlightCard from './LoftFlightCard.jsx';
@@ -18,13 +18,11 @@ export default function TournamentBoard({ tournament, user, onBack, onEdit, onDe
   const { badge, isRegClosed, isMatchDay, isEnded } = getTourneyStatus(tournament);
   const windowStr = tournament.matchEndDate && tournament.matchEndDate !== tournament.matchDate
     ? `${tournament.matchDate} → ${tournament.matchEndDate}` : tournament.matchDate;
+  const bahadurPrize = tournament.bahadurPigeon || tournament.bahadurPigeonPrize;
 
   const handleEditClick = () => {
-    if (typeof onEdit === 'function') {
-      onEdit(tournament);
-    } else {
-      alert('Edit handler not connected. Please refresh the app.');
-    }
+    if (typeof onEdit === 'function') onEdit(tournament);
+    else alert('Edit handler not connected. Please refresh the app.');
   };
 
   const handleDeleteClick = async () => {
@@ -61,36 +59,69 @@ export default function TournamentBoard({ tournament, user, onBack, onEdit, onDe
   const sorted = [...(tournament.lofts || [])].sort((a, b) => (b.totalMinutes || 0) - (a.totalMinutes || 0));
 
   return (
-    <div>
-      <button type="button" style={s.darkBtn} onClick={onBack}>← Back to Tournaments</button>
-      <div style={s.card}>
-        <div style={{ ...s.row, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-          <h2 style={{ margin: 0 }}>{tournament.name} ({badge})</h2>
-          {isOwner && !isRegClosed && (
-            <div style={s.row}>
-              <button type="button" style={{ ...s.darkBtn, padding: '6px 12px', fontSize: '12px' }} onClick={handleEditClick}>✏️ Edit</button>
-              <button type="button" style={{ ...s.logoutBtn, padding: '6px 12px', fontSize: '12px' }} onClick={handleDeleteClick}>🗑️ Delete</button>
-            </div>
-          )}
-        </div>
-        <p><strong>Window:</strong> {windowStr} | <strong>Udaan:</strong> {tournament.releaseTime} | <strong>Border:</strong> {tournament.borderLine} | <strong>Cut-off:</strong> {tournament.endTime}</p>
-        <p><strong>Prizes:</strong> 1st: {tournament.prize1 || '-'} | 2nd: {tournament.prize2 || '-'} | 3rd: {tournament.prize3 || '-'}</p>
+    <div style={{ color: '#0f172a' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px', flexWrap: 'wrap' }}>
+        <button type="button" style={{ ...s.darkBtn, width: 'auto', padding: '8px 14px', fontSize: '12px' }} onClick={onBack}>
+          ← Back to Tournaments
+        </button>
+        {(isAdmin || (isOwner && !isRegClosed)) && (
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button type="button" style={{ ...s.darkBtn, width: 'auto', padding: '8px 14px', fontSize: '12px', background: '#1e3a8a', color: '#fff' }} onClick={handleEditClick}>
+              ✏️ Edit
+            </button>
+            <button type="button" style={{ width: 'auto', padding: '8px 14px', fontSize: '12px', fontWeight: 700, borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', cursor: 'pointer' }} onClick={handleDeleteClick}>
+              🗑️ Delete
+            </button>
+          </div>
+        )}
       </div>
-      <TournamentControls tournament={tournament} isOwner={isOwner} />
-      {isOwner && <BatchMunsifAssign tournament={tournament} />}
-      {sorted.map((loft, rank) => (
-        <LoftFlightCard
-          key={loft.id}
-          loft={loft}
-          rank={rank}
-          tournament={tournament}
-          isOwner={isOwner}
-          canEdit={isOwner && isMatchDay && !isEnded}
-          isRegClosed={isRegClosed}
-          onLogLanding={handleLogLanding}
-          onRemove={isOwner && !isRegClosed ? removeLoft : null}
-        />
-      ))}
+
+      <div style={{ ...s.card, borderTop: '5px solid #dc2626', background: 'linear-gradient(180deg, #fff5f5 0%, #ffffff 42%)', color: '#0f172a', marginBottom: '12px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', borderBottom: '1px solid #fecaca', paddingBottom: '8px' }}>
+          <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 900, color: '#dc2626', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+            {tournament.name}
+          </h2>
+          <span style={{ padding: '4px 10px', borderRadius: '12px', fontSize: '10px', fontWeight: 800, background: isEnded ? '#1e293b' : '#16a34a', color: '#fff' }}>
+            {badge}
+          </span>
+        </div>
+
+        <div style={{ fontSize: '12px', marginTop: '8px', color: '#1e293b', lineHeight: 1.6 }}>
+          <div><strong>📅 Window:</strong> {windowStr} | <strong>🕊️ Lofts:</strong> {(tournament.lofts || []).length}</div>
+          <div>
+            <strong>⏰ Udaan:</strong> {formatTime12h(tournament.releaseTime)} | <strong>Border:</strong> {formatTime12h(tournament.borderLine)} | <strong>Cut-off:</strong> {formatTime12h(tournament.endTime)}
+          </div>
+          <div style={{ marginTop: '4px', padding: '6px 8px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+            <strong>💰 Prizes:</strong> 🥇 1st: <strong>{tournament.prize1 || '-'}</strong> | 🥈 2nd: <strong>{tournament.prize2 || '-'}</strong> | 🥉 3rd: <strong>{tournament.prize3 || '-'}</strong>
+            {bahadurPrize && <div style={{ color: '#b91c1c', marginTop: '2px' }}>🦅 <strong>Bahadur Pigeon:</strong> <strong>{bahadurPrize}</strong></div>}
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gap: '10px', marginBottom: '12px' }}>
+        <TournamentControls tournament={tournament} isOwner={isOwner} />
+        {isOwner && <BatchMunsifAssign tournament={tournament} />}
+      </div>
+
+      {sorted.length === 0 ? (
+        <div style={{ ...s.card, textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+          No lofts added yet. Tap <strong>+ Add Loft Registration</strong> above to register the first loft.
+        </div>
+      ) : (
+        sorted.map((loft, rank) => (
+          <LoftFlightCard
+            key={loft.id}
+            loft={loft}
+            rank={rank}
+            tournament={tournament}
+            isOwner={isOwner}
+            canEdit={isOwner && isMatchDay && !isEnded}
+            isRegClosed={isRegClosed}
+            onLogLanding={handleLogLanding}
+            onRemove={isOwner && !isRegClosed ? removeLoft : null}
+          />
+        ))
+      )}
     </div>
   );
 }
