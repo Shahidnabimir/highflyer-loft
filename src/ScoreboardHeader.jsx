@@ -9,6 +9,10 @@ export default function ScoreboardHeader({ tournament }) {
   const windowStr = tournament.matchEndDate && tournament.matchEndDate !== tournament.matchDate
     ? `${tournament.matchDate} → ${tournament.matchEndDate}` : tournament.matchDate;
 
+  const org1 = tournament.organiser ? `👤 ${tournament.organiser}${tournament.phone ? ` (${tournament.phone})` : ''}` : '';
+  const org2 = tournament.organiser2 ? `👤 ${tournament.organiser2}${tournament.phone2 ? ` (${tournament.phone2})` : ''}` : '';
+  const visibleOrganisers = [org1, org2].filter(Boolean).join('  •  ');
+
   let bestBird = null;
   let latestFirst = null;
   (tournament.lofts || []).forEach((l) => {
@@ -35,9 +39,7 @@ export default function ScoreboardHeader({ tournament }) {
           {tournament.name}
         </h2>
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '6px' }}>
-          <span style={{ fontWeight: 700, fontSize: '12px', color: '#1e3a8a' }}>
-            👤 {tournament.organiser} • 📞 {tournament.phone}
-          </span>
+          <span style={{ fontWeight: 700, fontSize: '12px', color: '#1e3a8a' }}>{visibleOrganisers}</span>
           <span style={{ padding: '3px 10px', borderRadius: '12px', fontSize: '10px', fontWeight: 800, letterSpacing: '0.4px', background: isEnded ? '#1e293b' : '#16a34a', color: '#fff' }}>
             {badge}
           </span>
@@ -45,7 +47,10 @@ export default function ScoreboardHeader({ tournament }) {
       </div>
 
       <div style={{ fontSize: '12px', marginTop: '8px', color: '#1e293b', textAlign: 'center', lineHeight: 1.6 }}>
-        <div><strong>Date:</strong> {windowStr}</div>
+        <div>
+          <strong>Date:</strong> {windowStr}
+          {tournament.feePerLoft && <span> | <strong>Entry Fee / Loft:</strong> <strong style={{ color: '#065f46' }}>{tournament.feePerLoft}</strong></span>}
+        </div>
         <div>
           <strong>Udaan:</strong> {formatTime12h(tournament.releaseTime)} | <strong>Border:</strong> {formatTime12h(tournament.borderLine)} | <strong>Cut-off:</strong> {formatTime12h(tournament.endTime)}
         </div>
@@ -62,7 +67,7 @@ export default function ScoreboardHeader({ tournament }) {
         )}
       </div>
 
-      {(isEnded || bahadur || bestBird || latestFirst) && (
+      {(isEnded || bahadur || bestBird) && (
         <div style={{ marginTop: '8px', padding: '8px 10px', background: '#fef9c3', border: '1.5px solid #eab308', borderRadius: '8px', fontSize: '12px', color: '#713f12', lineHeight: 1.6 }}>
           {isEnded && champ && <div>🏆 <strong>Tournament Winner:</strong> {champ.loftName} — <strong>{formatHrsMins(champ.totalMinutes)}</strong></div>}
           {bahadur ? (
@@ -73,7 +78,9 @@ export default function ScoreboardHeader({ tournament }) {
           ) : (
             bestBird && <div>🦅 <strong>Current Longest Bird:</strong> {bestBird.info} ({bestBird.loftName}) — <strong>{formatHrsMins(bestBird.mins)}</strong></div>
           )}
-          {latestFirst && <div>🐢 <strong>Day 1 Latest 1st Bird:</strong> {latestFirst.loftName} — landed at <strong>{formatTime12h(latestFirst.t)}</strong> ({formatHrsMins(latestFirst.mins)})</div>}
+          {isEnded && latestFirst && (
+            <div>🐢 <strong>Late First Arrival (Pehli Baithak):</strong> <strong>{latestFirst.loftName}</strong> — landed at <strong>{formatTime12h(latestFirst.t)}</strong> ({formatHrsMins(latestFirst.mins)})</div>
+          )}
         </div>
       )}
     </div>
