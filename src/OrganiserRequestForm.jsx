@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import emailjs from '@emailjs/browser';
 import { getFirestore, doc, setDoc, onSnapshot, serverTimestamp, collection, query, where } from 'firebase/firestore';
 import { s } from './styles.js';
-import TournamentForm from './TournamentForm.jsx';
 
 const ADMIN_EMAIL = 'zoho5780@gmail.com';
 const EMAILJS_SERVICE_ID = 'service_s2m1xaf';
@@ -14,7 +13,7 @@ const DISTRICTS = [
   'Budgam', 'Baramulla', 'Bandipora', 'Kupwara', 'Ganderbal', 'Jammu', 'Other'
 ];
 
-export default function OrganiserRequestForm({ user, onClose, onSave }) {
+export default function OrganiserRequestForm({ user, onClose }) {
   const db = getFirestore();
   const [fullName, setFullName] = useState('');
   const [loftOrUstad, setLoftOrUstad] = useState('');
@@ -38,17 +37,13 @@ export default function OrganiserRequestForm({ user, onClose, onSave }) {
     return onSnapshot(q, (snap) => {
       if (!snap.empty) {
         const docs = snap.docs.map((d) => d.data());
-        const approvedDoc = docs.find((d) => d.status === 'approved');
-        setExisting(approvedDoc || docs[0]);
+        const pendingDoc = docs.find((d) => d.status === 'pending');
+        setExisting(pendingDoc || docs[0]);
       } else {
         setExisting(null);
       }
     });
   }, [db, cleanEmail]);
-
-  if (existing?.status === 'approved') {
-    return <TournamentForm user={user} onSave={onSave} onCancel={onClose} />;
-  }
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -168,6 +163,12 @@ export default function OrganiserRequestForm({ user, onClose, onSave }) {
         </div>
       ) : (
         <form onSubmit={handleSubmit} style={s.col}>
+          {existing?.status === 'used' && (
+            <div style={{ padding: 8, borderRadius: 6, background: '#fef2f2', border: '1px solid #fecaca', fontSize: 12, color: '#991b1b' }}>
+              Your previous tournament quota has been used. Submit a new application below if you want to host another tournament.
+            </div>
+          )}
+
           <div style={{ fontSize: 12, color: '#475569' }}>
             To prevent spam and fake tournaments, submit your real identity, club verification, and event details. All details are sent to Admin for inspection.
           </div>
