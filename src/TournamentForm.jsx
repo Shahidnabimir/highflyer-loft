@@ -13,8 +13,9 @@ export default function TournamentForm({ user, initial, onSave, onCancel }) {
   const authUser = user || getAuth().currentUser;
   const [f, setF] = useState(initial || {
     name: '', organiser: authUser?.displayName || '', phone: '',
-    regEndDate: '', matchDate: '', matchEndDate: '', releaseTime: '05:30',
-    borderLine: '07:00', endTime: '18:00', birdsCount: 7,
+    organiser2: '', phone2: '', organiser3: '', phone3: '',
+    feePerLoft: '', regEndDate: '', matchDate: '', matchEndDate: '',
+    releaseTime: '05:30', borderLine: '07:00', endTime: '18:00', birdsCount: 7,
     bahadurPigeon: '', prize1: '', prize2: '', prize3: ''
   });
 
@@ -39,8 +40,19 @@ export default function TournamentForm({ user, initial, onSave, onCancel }) {
       <h3>{initial ? 'Edit Tournament' : 'New Tournament (10-Day Reg Lock)'}</h3>
       <div style={s.row}>
         <input style={s.input} placeholder="Tournament Name *" value={f.name} onChange={set('name')} required />
-        <input style={s.input} placeholder="Organiser Name *" value={f.organiser} onChange={set('organiser')} required />
-        <input style={s.input} placeholder="Phone Number *" value={f.phone} onChange={set('phone')} required />
+        <input style={s.input} placeholder="Entry Fee per Loft (e.g. ₹2,000) *" value={f.feePerLoft || ''} onChange={set('feePerLoft')} required />
+      </div>
+      <div style={s.row}>
+        <input style={s.input} placeholder="Organiser 1 Name (Visible) *" value={f.organiser} onChange={set('organiser')} required />
+        <input style={s.input} placeholder="Organiser 1 Phone (Visible) *" value={f.phone} onChange={set('phone')} required />
+      </div>
+      <div style={s.row}>
+        <input style={s.input} placeholder="Organiser 2 Name (Visible)" value={f.organiser2 || ''} onChange={set('organiser2')} />
+        <input style={s.input} placeholder="Organiser 2 Phone (Visible)" value={f.phone2 || ''} onChange={set('phone2')} />
+      </div>
+      <div style={s.row}>
+        <input style={s.input} placeholder="Organiser 3 Name (Committee Record)" value={f.organiser3 || ''} onChange={set('organiser3')} />
+        <input style={s.input} placeholder="Organiser 3 Phone (Committee Record)" value={f.phone3 || ''} onChange={set('phone3')} />
       </div>
       <div style={s.row}>
         <div style={s.col}><label style={s.label}>Reg End Date *</label><input type="date" style={s.input} value={f.regEndDate} onChange={set('regEndDate')} required /></div>
@@ -54,7 +66,7 @@ export default function TournamentForm({ user, initial, onSave, onCancel }) {
         <div style={s.col}><label style={s.label}>Birds</label><input type="number" style={s.input} value={f.birdsCount} onChange={set('birdsCount')} /></div>
       </div>
       <div style={s.row}>
-        <input style={s.input} placeholder="Bahadur Pigeon Prize Money / Award (e.g. ₹5,000 + Trophy)" value={f.bahadurPigeon || ''} onChange={set('bahadurPigeon')} />
+        <input style={s.input} placeholder="Bahadur Pigeon Prize Money / Award" value={f.bahadurPigeon || ''} onChange={set('bahadurPigeon')} />
       </div>
       <div style={s.row}>
         <input style={s.input} placeholder="1st Prize" value={f.prize1} onChange={set('prize1')} />
