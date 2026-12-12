@@ -30,6 +30,7 @@ export default function TournamentDashboard({ user, userProfile }) {
   const isMyOrg = (t) => isAdmin || myIds.includes(t.organizerUid) || myIds.includes(t.createdBy);
 
   const handleSaveTournament = async (formData) => {
+    if (!canOrganise) return alert('Your tournament quota has ended. Request Admin approval for another tournament.');
     try {
       const docRef = await addDoc(collection(db, 'tournaments'), {
         ...formData,
@@ -39,6 +40,9 @@ export default function TournamentDashboard({ user, userProfile }) {
       if (!isAdmin && user?.uid && remaining < 999) {
         const next = Math.max(0, remaining - 1);
         await updateDoc(doc(db, 'users', user.uid), { tournamentsAllowed: next, isOrganiser: next > 0 });
+        if (next === 0) {
+          await updateDoc(doc(db, 'organiser_requests', user.uid), { status: 'used' }).catch(() => {});
+        }
       }
       setCreating(false);
       setActiveId(docRef.id);
@@ -50,10 +54,7 @@ export default function TournamentDashboard({ user, userProfile }) {
   const handleUpdateTournament = async (formData) => {
     if (!editing?.id) return;
     try {
-      await updateDoc(doc(db, 'tournaments', editing.id), {
-        ...formData,
-        updatedAt: serverTimestamp()
-      });
+      await updateDoc(doc(db, 'tournaments', editing.id), { ...formData, updatedAt: serverTimestamp() });
       setEditing(null);
     } catch (err) {
       alert('Error updating tournament: ' + err.message);
@@ -75,14 +76,7 @@ export default function TournamentDashboard({ user, userProfile }) {
   const active = list.find((t) => t.id === activeId);
   if (active) {
     if (editing && editing.id === active.id) {
-      return (
-        <TournamentForm
-          user={user}
-          initial={editing}
-          onSave={handleUpdateTournament}
-          onCancel={() => setEditing(null)}
-        />
-      );
+      return <TournamentForm user={user} initial={editing} onSave={handleUpdateTournament} onCancel={() => setEditing(null)} />;
     }
     return isMyOrg(active) ? (
       <TournamentBoard
@@ -93,12 +87,7 @@ export default function TournamentDashboard({ user, userProfile }) {
         onDelete={handleDeleteTournament}
       />
     ) : (
-      <LiveScoreboard
-        tournament={active}
-        user={user}
-        userProfile={userProfile}
-        onBack={() => setActiveId(null)}
-      />
+      <LiveScoreboard tournament={active} user={user} userProfile={userProfile} onBack={() => setActiveId(null)} />
     );
   }
 
@@ -123,7 +112,7 @@ export default function TournamentDashboard({ user, userProfile }) {
       />
       {creating && (canOrganise
         ? <TournamentForm user={user} onSave={handleSaveTournament} onCancel={() => setCreating(false)} />
-        : <OrganiserRequestForm user={user} onSave={handleSaveTournament} onClose={() => setCreating(false)} />
+        : <OrganiserRequestForm user={user} onClose={() => setCreating(false)} />
       )}
       {filtered.length === 0 ? (
         <div style={{ padding: '20px', textAlign: 'center', color: '#64748b', background: '#fff', borderRadius: '10px' }}>
