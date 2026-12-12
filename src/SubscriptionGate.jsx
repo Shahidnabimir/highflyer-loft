@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from "react";
 import emailjs from "@emailjs/browser";
-import { getFirestore, doc, updateDoc } from "firebase/firestore";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, collection, query, where, getDocs, serverTimestamp } from "firebase/firestore";
 import { s } from "./styles.js";
 import PigeonLogo from "./PigeonLogo.jsx";
 
@@ -11,29 +11,57 @@ const EMAILJS_SERVICE_ID = "service_s2m1xaf";
 const EMAILJS_TEMPLATE_ID = "template_cbkwzvn";
 const EMAILJS_PUBLIC_KEY = "f5-_hqgKBMHPvfz2L";
 
+function isFakeUtrPattern(utr) {
+  if (!/^\d{12}$/.test(utr)) return true;
+  if (/^(\d)\1{11}$/.test(utr)) return true;
+  if (["123456789012", "012345678901", "987654321098"].includes(utr)) return true;
+  return false;
+}
+
 export default function SubscriptionGate({ user, userProfile, onLogout }) {
   const db = getFirestore();
   const [utr, setUtr] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const isPending = userProfile?.paymentStatus === "pending";
+  const isRejected = userProfile?.paymentStatus === "rejected";
   const autoRef = useMemo(() => "HFLP" + Math.floor(100000 + Math.random() * 900000), []);
-  const upiLink = `upi://pay?pa=${encodeURIComponent(YOUR_UPI_ID)}&pn=${encodeURIComponent(YOUR_NAME)}&am=45&cu=INR&tn=${encodeURIComponent(autoRef + " 6 Months")}`;
+
+  const handleCopyUpi = () => {
+    navigator.clipboard?.writeText(YOUR_UPI_ID);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  };
 
   const handleSubmitUtr = async (e) => {
     e.preventDefault();
-    if (utr.trim().length < 6) return alert("Please enter a valid 12-digit UPI UTR / Transaction ID.");
+    const cleanUtr = utr.replace(/\D/g, "");
+    if (isFakeUtrPattern(cleanUtr)) {
+      return alert("❌ Invalid or fake 12-digit UTR! Pay ₹45 via GPay/PhonePe and enter the real 12-digit UPI UTR.");
+    }
     setSubmitting(true);
     try {
+      const usedSnap = await getDoc(doc(db, "used_utrs", cleanUtr));
+      const dupSnap = await getDocs(query(collection(db, "users"), where("lastUtr", "==", cleanUtr)));
+      const usedByOther = dupSnap.docs.some((d) => d.id !== user.uid);
+      if (usedSnap.exists() || usedByOther) {
+        setSubmitting(false);
+        return alert("❌ Duplicate UTR! This 12-digit UTR has already been used.");
+      }
+
+      await setDoc(doc(db, "used_utrs", cleanUtr), { email: user.email, uid: user.uid, createdAt: serverTimestamp() });
       await updateDoc(doc(db, "users", user.uid), {
-        paymentStatus: "pending", lastUtr: utr.trim(), paymentRef: autoRef, paymentSubmittedAt: new Date().toISOString()
+        paymentStatus: "pending", lastUtr: cleanUtr, paymentRef: autoRef, paymentSubmittedAt: new Date().toISOString()
       });
-      const note = `NEW ₹45 PAYMENT (GATE)\nGmail: ${user.email}\nUTR: ${utr.trim()}\nRef: ${autoRef}`;
-      emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, { to_email: ADMIN_EMAIL, email: ADMIN_EMAIL, otp_code: note, otp: note, passcode: note }, { publicKey: EMAILJS_PUBLIC_KEY }).catch(() => {});
+
+      const note = `NEW ₹45 PAYMENT (GATE)\nGmail: ${user.email}\nUTR: ${cleanUtr}\nRef: ${autoRef}\nVerify in GPay before approving!`;
+      emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, { to_email: ADMIN_EMAIL, email: ADMIN_EMAIL, otp_code: note, otp: note, passcode: note, message: note }, { publicKey: EMAILJS_PUBLIC_KEY }).catch(() => {});
       alert("Payment submitted! Your 6-month (180 days) plan will unlock once verified.");
     } catch (err) { alert(err.message); }
     setSubmitting(false);
   };
+
 
   const handleRefreshAccess = async () => {
     if ("caches" in window) {
@@ -53,6 +81,12 @@ export default function SubscriptionGate({ user, userProfile, onLogout }) {
           <p style={{ margin: 0, fontSize: 12, color: "#64748b" }}>Account: <strong>{user.email}</strong></p>
         </div>
 
+        {isRejected && (
+          <div style={{ padding: 12, borderRadius: 10, background: "#fef2f2", border: "1px solid #fecaca", textAlign: "center", marginBottom: 12, fontSize: 12, color: "#991b1b" }}>
+            <strong>❌ Previous UTR Rejected:</strong> Payment of ₹45 was not received in Admin's GPay for UTR <strong>{userProfile.lastUtr}</strong>. Please pay ₹45 and enter a valid UTR below.
+          </div>
+        )}
+
         {isPending ? (
           <div style={{ padding: 14, borderRadius: 10, background: "#fef3c7", border: "1px solid #f59e0b", textAlign: "center", marginBottom: 14 }}>
             <strong style={{ color: "#b45309", display: "block", marginBottom: 4 }}>Payment Verification Pending</strong>
@@ -60,14 +94,21 @@ export default function SubscriptionGate({ user, userProfile, onLogout }) {
           </div>
         ) : (
           <div style={{ display: "grid", gap: 10, marginBottom: 14 }}>
-            <a href={upiLink} style={{ ...s.greenBtn, textAlign: "center", textDecoration: "none", display: "block", padding: 12 }}>Pay ₹45 via Any UPI App</a>
-            <div style={{ padding: 10, borderRadius: 8, background: "#f8fafc", border: "1px solid #cbd5e1", textAlign: "center", fontSize: 12 }}>
-              UPI ID: <strong style={{ color: "#064e3b", userSelect: "all" }}>{YOUR_UPI_ID}</strong>
+            <div style={{ padding: 12, borderRadius: 10, background: "#f0fdf4", border: "1px solid #86efac", textAlign: "center", fontSize: 12, color: "#064e3b" }}>
+              <div style={{ fontWeight: 700, marginBottom: 4 }}>Step 1: Send ₹45 via GPay / PhonePe / mPay</div>
+              <div style={{ fontSize: 11, color: "#334155", marginBottom: 6 }}>Receiver: <strong>{YOUR_NAME}</strong></div>
+              <div style={{ padding: "8px", background: "#fff", borderRadius: 6, border: "1px dashed #16a34a", fontWeight: 800, fontSize: 14, userSelect: "all" }}>
+                {YOUR_UPI_ID}
+              </div>
+              <button type="button" onClick={handleCopyUpi} style={{ ...s.greenBtn, marginTop: 8, padding: "8px 12px", fontSize: 12 }}>
+                {copied ? "✅ UPI ID Copied!" : "📋 Copy UPI ID"}
+              </button>
             </div>
+
             <form onSubmit={handleSubmitUtr} style={s.col}>
-              <label style={s.label}>Enter 12-Digit UPI UTR / Transaction ID after payment</label>
-              <input type="text" placeholder="e.g. 432198765432" value={utr} onChange={(e) => setUtr(e.target.value)} required style={s.input} />
-              <button type="submit" disabled={submitting} style={s.darkBtn}>{submitting ? "Submitting..." : "Submit Payment & Unlock 6 Months"}</button>
+              <label style={s.label}>Step 2: Enter 12-Digit UPI UTR / Ref No. *</label>
+              <input type="text" maxLength={12} placeholder="e.g. 432198765432" value={utr} onChange={(e) => setUtr(e.target.value)} required style={s.input} />
+              <button type="submit" disabled={submitting} style={s.darkBtn}>{submitting ? "Submitting..." : "Submit UTR & Unlock 6 Months"}</button>
             </form>
           </div>
         )}
