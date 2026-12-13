@@ -90,14 +90,14 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
   };
 
 
-  const handleLogoutClick = () => {
+   const handleLogoutClick = () => {
     if (window.confirm("Are you sure you want to logout?")) {
       if (onLogout) onLogout();
       else signOut(getAuth());
     }
   };
 
-  const cleanInput = { ...s.input, background: isProfileLocked ? "#f1f5f9" : "#fff", color: "#0f172a" };
+  const cleanInput = { ...s.input, background: "#fff", color: "#0f172a" };
   const waitingApprovals = allUsers.filter((u) => u.paymentStatus === "pending" || (u.paymentStatus === "unpaid" && u.lastUtr));
 
   return (
@@ -147,37 +147,42 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
       {isAdmin && <AdminVipBox />}
 
       {isAdmin && (
-        <section style={{ ...s.card, marginBottom: 16, borderColor: "#059669", background: "#ecfdf5" }}>
+        <section style={{ ...s.card, marginBottom: 14, borderColor: "#059669", background: "#ecfdf5" }}>
           <h3 style={{ margin: "0 0 8px", fontSize: 15, color: "#064e3b" }}>Give Free 6 Months (Existing Users)</h3>
           <form onSubmit={handleGrantFreeAccess} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <input type="email" placeholder="Type user's Gmail address" value={freeEmail} onChange={(e) => setFreeEmail(e.target.value)} required style={{ ...cleanInput, background: "#fff", flex: 2 }} />
+            <input type="email" placeholder="Type user's Gmail address" value={freeEmail} onChange={(e) => setFreeEmail(e.target.value)} required style={{ ...cleanInput, flex: 2 }} />
             <button type="submit" disabled={granting} style={{ ...s.greenBtn, padding: "8px 14px", fontSize: 12 }}>{granting ? "Activating..." : "Give Free 6 Months (180d)"}</button>
           </form>
         </section>
       )}
 
-      <section style={{ ...s.card, marginBottom: 16 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+      <section style={{ ...s.card, marginBottom: 14 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
           <div>
-            <h3 style={{ margin: 0, color: "#064e3b" }}>{ownerName || loftName || "My Loft Profile"}</h3>
-            <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>{user?.email || user?.phoneNumber}</div>
-            <div style={{ fontSize: 12, color: "#059669", fontWeight: 700, marginTop: 2 }}>{isAdmin ? "Admin Lifetime Access" : `Active Plan: ${daysRemaining} days left`}</div>
+            <h3 style={{ margin: 0, color: "#064e3b", fontSize: 16 }}>
+              {loftName || ownerName || "My Loft Profile"} {isProfileLocked && <span style={{ fontSize: 12 }}>🔒</span>}
+            </h3>
+            {isProfileLocked && (
+              <div style={{ fontSize: 12, color: "#1e293b", marginTop: 2, fontWeight: 600 }}>
+                👤 {ownerName} • 📍 {clubCity}
+              </div>
+            )}
+            <div style={{ fontSize: 11, color: "#64748b", marginTop: 2 }}>{user?.email || user?.phoneNumber}</div>
+            <div style={{ fontSize: 11, color: "#059669", fontWeight: 700, marginTop: 2 }}>
+              {isAdmin ? "Admin Lifetime Access" : `Active Plan: ${daysRemaining} days left`}
+            </div>
           </div>
           <span style={{ ...s.badge, background: "#059669", color: "#fff" }}>v{appVersion}</span>
         </div>
 
-        <form onSubmit={handleSaveProfile} style={s.col}>
-          <div><label style={s.label}>Loft Owner Name</label><input type="text" disabled={isProfileLocked} placeholder="Enter your full name" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} style={cleanInput} required /></div>
-          <div><label style={s.label}>Loft Name</label><input type="text" disabled={isProfileLocked} placeholder="e.g., Royal High-Flyer Loft" value={loftName} onChange={(e) => setLoftName(e.target.value)} style={cleanInput} required /></div>
-          <div><label style={s.label}>Club / City</label><input type="text" disabled={isProfileLocked} placeholder="Enter your city or club name" value={clubCity} onChange={(e) => setClubCity(e.target.value)} style={cleanInput} required /></div>
-          {isProfileLocked ? (
-            <div style={{ padding: "9px 12px", borderRadius: 8, background: "#fef3c7", border: "1px solid #fcd34d", color: "#92400e", fontSize: 12, fontWeight: 800, textAlign: "center" }}>
-              🔒 Loft Profile Permanently Locked
-            </div>
-          ) : (
+        {!isProfileLocked && (
+          <form onSubmit={handleSaveProfile} style={{ ...s.col, marginTop: 12, paddingTop: 10, borderTop: "1px solid #e2e8f0" }}>
+            <div><label style={s.label}>Loft Owner Name</label><input type="text" placeholder="Enter your full name" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} style={cleanInput} required /></div>
+            <div><label style={s.label}>Loft Name</label><input type="text" placeholder="e.g., Royal High-Flyer Loft" value={loftName} onChange={(e) => setLoftName(e.target.value)} style={cleanInput} required /></div>
+            <div><label style={s.label}>Club / City</label><input type="text" placeholder="Enter your city or club name" value={clubCity} onChange={(e) => setClubCity(e.target.value)} style={cleanInput} required /></div>
             <button type="submit" disabled={saving} style={s.greenBtn}>{saving ? "Saving..." : "Save & Lock Profile"}</button>
-          )}
-        </form>
+          </form>
+        )}
       </section>
 
       <section style={s.card}>
@@ -190,3 +195,4 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
     </div>
   );
 }
+
