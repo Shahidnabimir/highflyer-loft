@@ -14,7 +14,8 @@ export default function TournamentBoard({ tournament, user, onBack, onEdit, onDe
   const email = (authUser?.email || '').toLowerCase();
   const isAdmin = email === 'zoho5780@gmail.com';
   const owner = tournament.organizerUid || tournament.createdBy || tournament.userId;
-  const isOwner = Boolean(isAdmin || (uid && (!owner || uid === owner)));
+  const isPartner = Boolean(email && tournament.partnerEmail && email === tournament.partnerEmail.toLowerCase().trim());
+  const isOwner = Boolean(isAdmin || isPartner || (uid && (!owner || uid === owner)));
   const { badge, isRegClosed, isMatchDay, isEnded } = getTourneyStatus(tournament);
   const windowStr = tournament.matchEndDate && tournament.matchEndDate !== tournament.matchDate
     ? `${tournament.matchDate} → ${tournament.matchEndDate}` : tournament.matchDate;
