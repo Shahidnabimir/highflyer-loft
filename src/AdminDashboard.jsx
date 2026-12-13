@@ -5,18 +5,18 @@ import { s } from "./styles.js";
 import AdminVipBox from "./AdminVipBox.jsx";
 import AdminOrganiserBox from "./AdminOrganiserBox.jsx";
 
-export default function AdminDashboard({ user, userProfile, onLogout, appVersion = "2.0", onCheckUpdate, stats = {}, daysRemaining = 0 }) {
+export default function AdminDashboard({ user, userProfile, onLogout, appVersion = "2.0", onCheckUpdate, daysRemaining = 0 }) {
   const db = getFirestore();
   const [ownerName, setOwnerName] = useState("");
   const [loftName, setLoftName] = useState("");
   const [clubCity, setClubCity] = useState("");
   const [saving, setSaving] = useState(false);
-  const [pendingUsers, setPendingUsers] = useState([]);
   const [allUsers, setAllUsers] = useState([]);
   const [freeEmail, setFreeEmail] = useState("");
   const [granting, setGranting] = useState(false);
 
   const isAdmin = userProfile?.role === "admin" || (user?.email || "").toLowerCase() === "zoho5780@gmail.com";
+  const isProfileLocked = Boolean(userProfile?.profileLocked);
 
   useEffect(() => {
     if (userProfile) {
@@ -29,9 +29,7 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
   useEffect(() => {
     if (!isAdmin) return;
     return onSnapshot(collection(db, "users"), (snap) => {
-      const users = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      setAllUsers(users);
-      setPendingUsers(users.filter((u) => u.paymentStatus === "pending"));
+      setAllUsers(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     });
   }, [db, isAdmin]);
 
@@ -73,11 +71,20 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
-    if (!user?.uid) return;
+    if (!user?.uid || isProfileLocked) return;
+    if (!ownerName.trim() || !loftName.trim() || !clubCity.trim()) {
+      return alert("Please fill Loft Owner Name, Loft Name, and Club / City before locking your profile.");
+    }
+    if (!window.confirm("Save and permanently lock your Loft Profile? It cannot be changed later.")) return;
     setSaving(true);
     try {
-      await updateDoc(doc(db, "users", user.uid), { ownerName: ownerName.trim(), loftName: loftName.trim(), clubCity: clubCity.trim() });
-      alert("Profile saved!");
+      await updateDoc(doc(db, "users", user.uid), {
+        ownerName: ownerName.trim(),
+        loftName: loftName.trim(),
+        clubCity: clubCity.trim(),
+        profileLocked: true
+      });
+      alert("Profile saved and permanently locked!");
     } catch (err) { alert(err.message); }
     setSaving(false);
   };
@@ -90,10 +97,52 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
     }
   };
 
-  const cleanInput = { ...s.input, background: "#fff", color: "#0f172a" };
+  const cleanInput = { ...s.input, background: isProfileLocked ? "#f1f5f9" : "#fff", color: "#0f172a" };
+  const waitingApprovals = allUsers.filter((u) => u.paymentStatus === "pending" || (u.paymentStatus === "unpaid" && u.lastUtr));
 
   return (
     <div>
+      {isAdmin && (
+        <section style={{ ...s.card, marginBottom: 14, borderLeft: "4px solid #f59e0b", background: "#fffbeb" }}>
+          <h3 style={{ margin: "0 0 8px", fontSize: 15, color: "#92400e" }}>
+            💳 Pending ₹45 Membership Approvals ({waitingApprovals.length})
+          </h3>
+          {waitingApprovals.length === 0 ? (
+            <div style={{ fontSize: 12, color: "#78350f" }}>No pending ₹45 payment requests right now.</div>
+          ) : (
+            <div style={{ display: "grid", gap: 8 }}>
+              {waitingApprovals.map((u) => {
+                const dupMatches = allUsers.filter((other) => other.id !== u.id && other.lastUtr && other.lastUtr === u.lastUtr);
+                return (
+                  <div key={u.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, padding: 10, background: "#fff", borderRadius: 8, border: dupMatches.length ? "2px solid #dc2626" : "1px solid #fcd34d" }}>
+                    <div>
+                      <strong style={{ fontSize: 13, color: "#0f172a" }}>{u.ownerName || u.email}</strong>
+                      <div style={{ fontSize: 11, color: "#475569" }}>{u.email}</div>
+                      <div style={{ fontSize: 12, color: "#064e3b", marginTop: 2 }}>
+                        UTR: <strong style={{ userSelect: "all" }}>{u.lastUtr}</strong>
+                      </div>
+                      {dupMatches.length > 0 && (
+                        <div style={{ fontSize: 11, fontWeight: 800, color: "#dc2626", marginTop: 2 }}>
+                          ⚠️ DUPLICATE UTR! Used by: {dupMatches.map((m) => m.email).join(", ")}
+                        </div>
+                      )}
+                    </div>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <button type="button" onClick={() => handleApprove180Days(u)} style={{ ...s.greenBtn, padding: "7px 12px", fontSize: 12 }}>
+                        ✅ 1-Tap Approve (180d)
+                      </button>
+                      <button type="button" onClick={() => handleRejectFakeUtr(u)} style={{ padding: "7px 10px", fontSize: 12, fontWeight: 700, borderRadius: 8, border: "1px solid #fecaca", background: "#fef2f2", color: "#dc2626", cursor: "pointer" }}>
+                        ❌ Reject
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
       {isAdmin && <AdminOrganiserBox />}
       {isAdmin && <AdminVipBox />}
 
@@ -101,37 +150,9 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
         <section style={{ ...s.card, marginBottom: 16, borderColor: "#059669", background: "#ecfdf5" }}>
           <h3 style={{ margin: "0 0 8px", fontSize: 15, color: "#064e3b" }}>Give Free 6 Months (Existing Users)</h3>
           <form onSubmit={handleGrantFreeAccess} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <input type="email" placeholder="Type user's Gmail address" value={freeEmail} onChange={(e) => setFreeEmail(e.target.value)} required style={{ ...cleanInput, flex: 2 }} />
+            <input type="email" placeholder="Type user's Gmail address" value={freeEmail} onChange={(e) => setFreeEmail(e.target.value)} required style={{ ...cleanInput, background: "#fff", flex: 2 }} />
             <button type="submit" disabled={granting} style={{ ...s.greenBtn, padding: "8px 14px", fontSize: 12 }}>{granting ? "Activating..." : "Give Free 6 Months (180d)"}</button>
           </form>
-        </section>
-      )}
-
-      {isAdmin && pendingUsers.length > 0 && (
-        <section style={{ ...s.card, marginBottom: 16, borderColor: "#f59e0b", background: "#fffbeb" }}>
-          <h3 style={{ margin: "0 0 10px", fontSize: 15, color: "#b45309" }}>Pending ₹45 Approvals — Verify in GPay First ({pendingUsers.length})</h3>
-          <div style={{ display: "grid", gap: 8 }}>
-            {pendingUsers.map((u) => {
-              const dupMatches = allUsers.filter((other) => other.id !== u.id && other.lastUtr && other.lastUtr === u.lastUtr);
-              return (
-                <div key={u.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, padding: 10, background: "#fff", borderRadius: 8, border: dupMatches.length ? "2px solid #dc2626" : "1px solid #fde68a" }}>
-                  <div>
-                    <strong style={{ fontSize: 13, color: "#0f172a" }}>{u.email}</strong>
-                    <div style={{ fontSize: 12, color: "#475569" }}>UTR: <strong style={{ userSelect: "all", color: "#064e3b" }}>{u.lastUtr}</strong></div>
-                    {dupMatches.length > 0 && (
-                      <div style={{ fontSize: 11, fontWeight: 800, color: "#dc2626", marginTop: 2 }}>
-                        ⚠️ DUPLICATE UTR! Also used by: {dupMatches.map((m) => m.email).join(", ")}
-                      </div>
-                    )}
-                  </div>
-                  <div style={{ display: "flex", gap: 6 }}>
-                    <button type="button" onClick={() => handleApprove180Days(u)} style={{ ...s.greenBtn, padding: "6px 12px", fontSize: 12 }}>✅ Approve</button>
-                    <button type="button" onClick={() => handleRejectFakeUtr(u)} style={{ padding: "6px 10px", fontSize: 12, fontWeight: 700, borderRadius: 8, border: "1px solid #fecaca", background: "#fef2f2", color: "#dc2626", cursor: "pointer" }}>❌ Reject Fake</button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
         </section>
       )}
 
@@ -146,21 +167,17 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
         </div>
 
         <form onSubmit={handleSaveProfile} style={s.col}>
-          <div><label style={s.label}>Loft Owner Name</label><input type="text" placeholder="Enter your full name" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} style={cleanInput} /></div>
-          <div><label style={s.label}>Loft Name</label><input type="text" placeholder="e.g., Royal High-Flyer Loft" value={loftName} onChange={(e) => setLoftName(e.target.value)} style={cleanInput} /></div>
-          <div><label style={s.label}>Club / City</label><input type="text" placeholder="Enter your city or club name" value={clubCity} onChange={(e) => setClubCity(e.target.value)} style={cleanInput} /></div>
-          <button type="submit" disabled={saving} style={s.greenBtn}>{saving ? "Saving..." : "Save Profile"}</button>
+          <div><label style={s.label}>Loft Owner Name</label><input type="text" disabled={isProfileLocked} placeholder="Enter your full name" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} style={cleanInput} required /></div>
+          <div><label style={s.label}>Loft Name</label><input type="text" disabled={isProfileLocked} placeholder="e.g., Royal High-Flyer Loft" value={loftName} onChange={(e) => setLoftName(e.target.value)} style={cleanInput} required /></div>
+          <div><label style={s.label}>Club / City</label><input type="text" disabled={isProfileLocked} placeholder="Enter your city or club name" value={clubCity} onChange={(e) => setClubCity(e.target.value)} style={cleanInput} required /></div>
+          {isProfileLocked ? (
+            <div style={{ padding: "9px 12px", borderRadius: 8, background: "#fef3c7", border: "1px solid #fcd34d", color: "#92400e", fontSize: 12, fontWeight: 800, textAlign: "center" }}>
+              🔒 Loft Profile Permanently Locked
+            </div>
+          ) : (
+            <button type="submit" disabled={saving} style={s.greenBtn}>{saving ? "Saving..." : "Save & Lock Profile"}</button>
+          )}
         </form>
-      </section>
-
-      <section style={{ ...s.card, marginBottom: 16 }}>
-        <h3 style={{ margin: "0 0 10px", fontSize: 15 }}>My Loft Summary</h3>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, fontSize: 13 }}>
-          <div style={{ padding: 10, background: "#f8fafc", borderRadius: 8, border: "1px solid #e2e8f0" }}>Roster Birds: <strong>{stats.rosterCount ?? 0}</strong></div>
-          <div style={{ padding: 10, background: "#f8fafc", borderRadius: 8, border: "1px solid #e2e8f0" }}>Active Pairs: <strong>{stats.pairsCount ?? 0}</strong></div>
-          <div style={{ padding: 10, background: "#f8fafc", borderRadius: 8, border: "1px solid #e2e8f0" }}>Baby Pigeons: <strong>{stats.babiesCount ?? 0}</strong></div>
-          <div style={{ padding: 10, background: "#f8fafc", borderRadius: 8, border: "1px solid #e2e8f0" }}>Adult Pigeons: <strong>{stats.adultsCount ?? 0}</strong></div>
-        </div>
       </section>
 
       <section style={s.card}>
