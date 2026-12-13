@@ -32,19 +32,20 @@ export default function TournamentDashboard({ user, userProfile }) {
   }, [db]);
 
   const myEmail = (user?.email || '').toLowerCase().trim();
-  const myUid = (user?.uid || '').toLowerCase().trim();
   const myIds = [user?.uid, userProfile?.legacyUid, myEmail].filter(Boolean);
   const isAdmin = userProfile?.role === 'admin' || myEmail === ADMIN_EMAIL;
   const remaining = Number(userProfile?.tournamentsAllowed ?? 0);
   const canOrganise = isAdmin || (Boolean(userProfile?.isOrganiser) && remaining > 0);
-  const isMyOrg = (t) => isAdmin || myIds.includes(t.organizerUid) || myIds.includes(t.createdBy);
-  const mine = list.filter(isMyOrg);
 
-  const munsifCount = list.reduce((sum, t) => {
-    const matches = (t.lofts || []).filter((l) => [myEmail, myUid].includes((l.munsifId || '').toLowerCase().trim()));
-    return sum + matches.length;
-  }, 0);
-  const canAccessMunsif = canOrganise || mine.length > 0 || munsifCount > 0;
+  const isMyOrg = (t) => {
+    if (isAdmin) return true;
+    if (myIds.includes(t.organizerUid) || myIds.includes(t.createdBy)) return true;
+    const pMail = (t.partnerEmail || '').toLowerCase().trim();
+    return Boolean(myEmail && pMail && pMail === myEmail);
+  };
+
+  const mine = list.filter(isMyOrg);
+  const hasOrganiserRights = canOrganise || mine.length > 0;
 
   const handleSaveTournament = async (formData) => {
     if (!canOrganise) return alert('Your tournament quota has ended. Request Admin approval for another tournament.');
@@ -71,8 +72,7 @@ export default function TournamentDashboard({ user, userProfile }) {
           '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
           `   • Tournament Name  : ${formData.name}`,
           `   • Organiser 1      : ${formData.organiser} (${formData.phone})`,
-          `   • Organiser 2      : ${formData.organiser2 || '-'} (${formData.phone2 || '-'})`,
-          `   • Organiser 3      : ${formData.organiser3 || '-'} (${formData.phone3 || '-'})`,
+          `   • 2nd Partner      : ${formData.organiser2 || '-'} (${formData.partnerEmail || '-'})`,
           `   • Entry Fee / Loft : ${formData.feePerLoft || '-'}`,
           `   • Match Window     : ${formData.matchDate} → ${formData.matchEndDate}`,
           `   • Udaan / Cut-Off  : ${formatTime12h(formData.releaseTime)} / ${formatTime12h(formData.endTime)}`,
@@ -123,7 +123,7 @@ export default function TournamentDashboard({ user, userProfile }) {
     if (editing && editing.id === active.id) {
       return <TournamentForm user={user} initial={editing} onSave={handleUpdateTournament} onCancel={() => setEditing(null)} />;
     }
-    if (munsifMode) {
+    if (munsifMode && hasOrganiserRights) {
       return <LiveScoreboard tournament={active} user={user} userProfile={userProfile} onBack={() => { setMunsifMode(false); setActiveId(null); }} />;
     }
     return isMyOrg(active) ? (
@@ -156,21 +156,19 @@ export default function TournamentDashboard({ user, userProfile }) {
         setYear={setYear}
         onOrganise={() => setCreating((c) => !c)}
         myCount={mine.length}
-        munsifCount={munsifCount}
-        canAccessMunsif={canAccessMunsif}
+        hasOrganiserRights={hasOrganiserRights}
       />
       {creating && (canOrganise
         ? <TournamentForm user={user} onSave={handleSaveTournament} onCancel={() => setCreating(false)} />
         : <OrganiserRequestForm user={user} onClose={() => setCreating(false)} />
       )}
-      {view === 'munsif' ? (
+      {view === 'munsif' && hasOrganiserRights ? (
         <MunsifPortalView
           user={user}
           tournaments={list}
-          canOrganise={canOrganise || mine.length > 0}
+          canOrganise={hasOrganiserRights}
           isMyOrg={isMyOrg}
           onOpenTourney={(id) => { setMunsifMode(true); setActiveId(id); }}
-          onRequestOrganise={() => { setView('live'); setCreating(true); }}
         />
       ) : filtered.length === 0 ? (
         <div style={{ padding: '20px', textAlign: 'center', color: '#64748b', background: '#fff', borderRadius: '10px' }}>
