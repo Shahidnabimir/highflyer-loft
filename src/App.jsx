@@ -234,7 +234,7 @@ export default function App() {
                   <button type="button" style={viewMode === "all" ? s.greenBtn : s.darkBtn} onClick={() => setViewMode("all")}>💑 Pairs ({activePairs.length})</button>
                 </div>
                 {viewMode === "roster" ? (
-                  <BirdsRoster user={user} db={db} birds={loftBirds} pairs={savedPairs} checkRelation={(m, f) => checkMatingRelation(m, f, savedPairs, loftBirds)} />
+                  <BirdsRoster userId={user.uid} loftBirds={loftBirds} savedPairs={savedPairs} />
                 ) : (
                   <>
                     <form onSubmit={handleSavePair} style={{ ...s.card, marginBottom: 12 }}>
