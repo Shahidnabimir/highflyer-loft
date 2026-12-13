@@ -13,7 +13,8 @@ export default function TournamentForm({ user, initial, onSave, onCancel }) {
   const authUser = user || getAuth().currentUser;
   const [f, setF] = useState(initial || {
     name: '', organiser: authUser?.displayName || '', phone: '',
-    organiser2: '', phone2: '', organiser3: '', phone3: '',
+    organiser2: '', phone2: '', partnerEmail: '',
+    organiser3: '', phone3: '',
     feePerLoft: '', regEndDate: '', matchDate: '', matchEndDate: '',
     releaseTime: '05:30', borderLine: '07:00', endTime: '18:00', birdsCount: 7,
     bahadurPigeon: '', prize1: '', prize2: '', prize3: ''
@@ -29,9 +30,14 @@ export default function TournamentForm({ user, initial, onSave, onCancel }) {
     const finalEnd = f.matchEndDate && f.matchEndDate >= f.matchDate ? f.matchEndDate : f.matchDate;
     const regEndMs = new Date(`${f.regEndDate}T23:59:59`).getTime();
     onSave({
-      ...f, matchEndDate: finalEnd, birdsCount: Number(f.birdsCount) || 7,
-      organizerUid: initial?.organizerUid || authUser?.uid, regEndMs,
-      lofts: initial?.lofts || [], auditLogs: initial?.auditLogs || []
+      ...f,
+      partnerEmail: (f.partnerEmail || '').trim().toLowerCase(),
+      matchEndDate: finalEnd,
+      birdsCount: Number(f.birdsCount) || 7,
+      organizerUid: initial?.organizerUid || authUser?.uid,
+      regEndMs,
+      lofts: initial?.lofts || [],
+      auditLogs: initial?.auditLogs || []
     });
   };
 
@@ -47,8 +53,11 @@ export default function TournamentForm({ user, initial, onSave, onCancel }) {
         <input style={s.input} placeholder="Organiser 1 Phone (Visible) *" value={f.phone} onChange={set('phone')} required />
       </div>
       <div style={s.row}>
-        <input style={s.input} placeholder="Organiser 2 Name (Visible)" value={f.organiser2 || ''} onChange={set('organiser2')} />
-        <input style={s.input} placeholder="Organiser 2 Phone (Visible)" value={f.phone2 || ''} onChange={set('phone2')} />
+        <input style={s.input} placeholder="2nd Partner Name (Visible)" value={f.organiser2 || ''} onChange={set('organiser2')} />
+        <input style={s.input} placeholder="2nd Partner Phone (Visible)" value={f.phone2 || ''} onChange={set('phone2')} />
+      </div>
+      <div style={s.row}>
+        <input type="email" style={s.input} placeholder="2nd Partner Gmail (Grants Co-Organiser & Munsif Portal Access)" value={f.partnerEmail || ''} onChange={set('partnerEmail')} />
       </div>
       <div style={s.row}>
         <input style={s.input} placeholder="Organiser 3 Name (Committee Record)" value={f.organiser3 || ''} onChange={set('organiser3')} />
