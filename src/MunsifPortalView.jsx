@@ -5,49 +5,42 @@ import { getLoftDate, getReleaseStatus, formatTime12h } from './tournamentUtils.
 export default function MunsifPortalView({ user, tournaments, canOrganise = false, isMyOrg, onOpenTourney }) {
   const [copied, setCopied] = useState(false);
   const myId = user?.email || user?.uid || 'N/A';
-  const myEmail = (user?.email || '').toLowerCase().trim();
-  const myUid = (user?.uid || '').toLowerCase().trim();
+  const myEmail = (user?.email || '').toLowerCase().trim(), myUid = (user?.uid || '').toLowerCase().trim();
 
-  const copyMyId = () => {
-    navigator.clipboard?.writeText(myId);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  if (!canOrganise) {
-    return (
-      <div style={{ ...s.card, borderLeft: '4px solid #1e3a8a', textAlign: 'center', color: '#0f172a' }}>
-        <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Your Munsif ID</div>
-        <div style={{ margin: '8px 0', padding: '10px', background: '#f1f5f9', borderRadius: '8px', fontFamily: 'monospace', fontSize: '14px', fontWeight: 800, wordBreak: 'break-all', userSelect: 'all' }}>{myId}</div>
-        <button type="button" onClick={copyMyId} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #1e3a8a', background: '#fff', color: '#1e3a8a', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>
-          {copied ? '✅ Copied!' : '📋 Copy Munsif ID'}
-        </button>
-      </div>
-    );
-  }
+  const copyMyId = () => { navigator.clipboard?.writeText(myId); setCopied(true); setTimeout(() => setCopied(false), 2000); };
 
   const assignments = [];
   tournaments.forEach((t) => {
     (t.lofts || []).forEach((l) => {
       const mId = (l.munsifId || '').toLowerCase().trim();
       const isAssignedToMe = Boolean(mId && (mId === myEmail || mId === myUid));
-      if (isAssignedToMe || (isMyOrg && isMyOrg(t))) assignments.push({ tournament: t, loft: l });
+      if (isAssignedToMe || (canOrganise && isMyOrg && isMyOrg(t))) assignments.push({ tournament: t, loft: l, isAssignedToMe });
     });
   });
+
+  if (!canOrganise && assignments.length === 0) {
+    return (
+      <div style={{ ...s.card, borderLeft: '4px solid #1e3a8a', textAlign: 'center', color: '#0f172a' }}>
+        <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Your Munsif ID</div>
+        <div style={{ margin: '8px 0', padding: '10px', background: '#f1f5f9', borderRadius: '8px', fontFamily: 'monospace', fontSize: '14px', fontWeight: 800, wordBreak: 'break-all', userSelect: 'all' }}>{myId}</div>
+        <button type="button" onClick={copyMyId} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #1e3a8a', background: '#fff', color: '#1e3a8a', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>{copied ? '✅ Copied!' : '📋 Copy Munsif ID'}</button>
+      </div>
+    );
+  }
 
   return (
     <div style={{ color: '#0f172a' }}>
       <div style={{ ...s.card, borderLeft: '4px solid #1e3a8a', background: '#eff6ff', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
         <div>
           <strong style={{ fontSize: '14px', color: '#1e3a8a' }}>🛡️ Munsif Login Portal</strong>
-          <div style={{ fontSize: '11px', color: '#334155', marginTop: '2px' }}>Logged in as: <strong>{myId}</strong> • Organiser Access Unlocked</div>
+          <div style={{ fontSize: '11px', color: '#334155', marginTop: '2px' }}>ID: <strong>{myId}</strong> {canOrganise ? '• Organiser Access' : '• Duty Assigned'}</div>
         </div>
-        <button type="button" onClick={copyMyId} style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid #1e3a8a', background: '#fff', color: '#1e3a8a', fontWeight: 700, fontSize: '11px', cursor: 'pointer' }}>{copied ? '✅ Copied!' : '📋 Copy My Munsif ID'}</button>
+        <button type="button" onClick={copyMyId} style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid #1e3a8a', background: '#fff', color: '#1e3a8a', fontWeight: 700, fontSize: '11px', cursor: 'pointer' }}>{copied ? '✅ Copied!' : '📋 Copy ID'}</button>
       </div>
       {assignments.length === 0 ? (
-        <div style={{ ...s.card, textAlign: 'center', color: '#475569', fontSize: '13px', lineHeight: 1.6 }}>
+        <div style={{ ...s.card, textAlign: 'center', color: '#475569', fontSize: '13px' }}>
           <strong>✅ Munsif Portal Unlocked (No Lofts Scheduled Yet)</strong>
-          <div style={{ fontSize: '12px', marginTop: '4px' }}>Register lofts inside your tournament and assign Munsifs—they will appear right here for live match-day duty.</div>
+          <div style={{ fontSize: '12px', marginTop: '4px' }}>Assign a Munsif ID to a loft before 6:00 AM on game day—duties will appear here.</div>
         </div>
       ) : assignments.map(({ tournament, loft }) => {
         const flightDate = getLoftDate(tournament, loft), { isToday, isCancelled } = getReleaseStatus(tournament, loft);
