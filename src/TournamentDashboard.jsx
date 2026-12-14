@@ -123,7 +123,7 @@ export default function TournamentDashboard({ user, userProfile }) {
     if (editing && editing.id === active.id) {
       return <TournamentForm user={user} initial={editing} onSave={handleUpdateTournament} onCancel={() => setEditing(null)} />;
     }
-    if (munsifMode && hasOrganiserRights) {
+    if (munsifMode) {
       return <LiveScoreboard tournament={active} user={user} userProfile={userProfile} onBack={() => { setMunsifMode(false); setActiveId(null); }} />;
     }
     return isMyOrg(active) ? (
@@ -162,7 +162,7 @@ export default function TournamentDashboard({ user, userProfile }) {
         ? <TournamentForm user={user} onSave={handleSaveTournament} onCancel={() => setCreating(false)} />
         : <OrganiserRequestForm user={user} onClose={() => setCreating(false)} />
       )}
-      {view === 'munsif' && hasOrganiserRights ? (
+      {view === 'munsif' ? (
         <MunsifPortalView
           user={user}
           tournaments={list}
@@ -180,3 +180,4 @@ export default function TournamentDashboard({ user, userProfile }) {
     </div>
   );
 }
+
