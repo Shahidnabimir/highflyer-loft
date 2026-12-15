@@ -109,7 +109,7 @@ export function getChampion(lofts = []) {
 
 export function getBahadurPigeon(t) {
   const lofts = t?.lofts || [];
-  if (!lofts.length || !getTourneyStatus(t).isEnded) return null;
+  if (!lofts.length) return null;
 
   let firstBahadur = null, lastBahadur = null;
   lofts.forEach((l) => {
