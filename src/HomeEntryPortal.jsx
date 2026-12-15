@@ -179,15 +179,6 @@ export default function HomeEntryPortal({ tournaments, isMyOrg }) {
           <ConfirmActionBox pending={pendingAct} onCancel={() => setPendingAct(null)} onConfirm={async () => { await pendingAct.run(); setPendingAct(null); }} />
 
           <div style={{ marginTop: '12px', border: '1px solid #cbd5e1', borderRadius: '8px', overflow: 'hidden' }}>
-            <div style={{ background: '#1e3a8a', color: '#fff', padding: '6px 10px', fontSize: '12px', fontWeight: 800, display: 'flex', justifyContent: 'space-between' }}>
-              <span>📊 Live Loft Scoreboard — {loft.loftName}</span>
-              <span>Total: {formatHrsMins(loft.totalMinutes)}</span>
-            </div>
+            <div style={{ background: '#1e3a8a', color: '#fff', padding: '6px 10px', fontSize: '12px', fontWeight: 800, display: 'flex', justifyContent: 'space-between' }}><span>📊 Live Loft Scoreboard — {loft.loftName}</span><span>Total: {formatHrsMins(loft.totalMinutes)}</span></div>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
-              <thead>
-                <tr style={{ background: '#f1f5f9' }}>
-                  <th style={{ padding: '5px' }}>#</th>
-                  <th style={{ padding: '5px', textAlign: 'left' }}>Bird</th>
-                  <th style={{ padding: '5px' }}>Live Status</th>
-                  <th style={{ padding: '5px' }}>Flight</th>
-                </tr>
+              <thead><tr style={{ background: '#f1f5f9' }}><th style={{ padding: '5px' }}>#</th><th style={{ padding: '5px', textAlign: 'left' }}>Bird</th><th style={{ padding: '5px' }}>Live Status</th><th style={{ padding: '5px' }}>Flight</th></tr></thead>
