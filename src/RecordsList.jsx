@@ -1,10 +1,11 @@
 import React, { useState } from "react";
-import { doc, updateDoc, getFirestore } from "firebase/firestore";
+import { doc, updateDoc } from "firebase/firestore";
+import { db } from "./firebase.js";
 import { s } from "./styles.js";
 import { getBabies } from "./pedigree.js";
 
 export default function RecordsList({ viewMode, savedPairs, moultingBabies, adultPigeons, onDelete, onSaveAdult, onRenamePigeon, onDeletePigeon }) {
-  const db = getFirestore();
+  // Removed: const db = getFirestore();
   const [addBabyId, setAddBabyId] = useState(null);
   const [babyName, setBabyName] = useState("");
   const [babyDate, setBabyDate] = useState("");
