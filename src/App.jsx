@@ -92,7 +92,9 @@ export default function App() {
     <div style={s.pageBg}>
       {updateAvailable && <div style={{ background: "#f59e0b", color: "#fff", padding: 10, textAlign: "center", fontWeight: 700 }}>New Update Available! <button type="button" onClick={handleAppUpdate} style={{ marginLeft: 8, padding: "4px 10px", borderRadius: 6, border: "none", fontWeight: 700 }}>Update</button></div>}
       <header style={{ background: "#064e3b", color: "#fff", padding: "12px 16px" }}>
-        <div style={{ maxWidth: 960, margin: "0 auto" }}><button type="button" onClick={() => setDrawerOpen(true)} style={{ ...s.logoutBtn, background: "rgba(255,255,255,0.16)", color: "#fff" }}>☰ Menu</button></div>
+        <div style={{ maxWidth: 960, margin: "0 auto", display: "flex", justifyContent: "flex-start", alignItems: "center" }}>
+          <button type="button" onClick={() => setDrawerOpen(true)} style={{ ...s.logoutBtn, width: "auto", margin: 0, background: "rgba(255,255,255,0.16)", color: "#fff", borderColor: "rgba(255,255,255,0.3)", padding: "6px 12px", fontSize: 14 }}>☰ Menu</button>
+        </div>
       </header>
       <main style={{ maxWidth: 960, margin: "0 auto", padding: "14px 12px" }}>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
