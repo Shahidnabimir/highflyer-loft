@@ -1,64 +1,3 @@
-import React from 'react';
-import { getAuth } from 'firebase/auth';
-import { getFirestore, doc, updateDoc, deleteDoc } from 'firebase/firestore';
-import { s } from './styles.js';
-import { getTourneyStatus, calcBirdMinutes, formatTime12h } from './tournamentUtils.js';
-import TournamentControls from './TournamentControls.jsx';
-import BatchMunsifAssign from './BatchMunsifAssign.jsx';
-import LoftFlightCard from './LoftFlightCard.jsx';
-
-export default function TournamentBoard({ tournament, user, onBack, onEdit, onDelete }) {
-  const db = getFirestore();
-  const authUser = user || getAuth().currentUser;
-  const uid = authUser?.uid;
-  const email = (authUser?.email || '').toLowerCase();
-  const isAdmin = email === 'zoho5780@gmail.com';
-  const owner = tournament.organizerUid || tournament.createdBy || tournament.userId;
-  const isPartner = Boolean(email && tournament.partnerEmail && email === tournament.partnerEmail.toLowerCase().trim());
-  const isOwner = Boolean(isAdmin || isPartner || (uid && (!owner || uid === owner)));
-  const { badge, isRegClosed, isMatchDay, isEnded } = getTourneyStatus(tournament);
-  const windowStr = tournament.matchEndDate && tournament.matchEndDate !== tournament.matchDate
-    ? `${tournament.matchDate} → ${tournament.matchEndDate}` : tournament.matchDate;
-  const bahadurPrize = tournament.bahadurPigeon || tournament.bahadurPigeonPrize;
-
-  const handleEditClick = () => {
-    if (typeof onEdit === 'function') onEdit(tournament);
-    else alert('Edit handler not connected. Please refresh the app.');
-  };
-
-  const handleDeleteClick = async () => {
-    if (typeof onDelete === 'function') {
-      await onDelete(tournament.id);
-      return;
-    }
-    if (!window.confirm('Are you sure you want to permanently delete this tournament?')) return;
-    try {
-      await deleteDoc(doc(db, 'tournaments', tournament.id));
-      if (typeof onBack === 'function') onBack();
-    } catch (err) {
-      alert('Error deleting tournament: ' + err.message);
-    }
-  };
-
-  const handleLogLanding = async (loftId, idx, timeStr, gpsInfo) => {
-    const updatedLofts = (tournament.lofts || []).map((l) => {
-      if (l.id !== loftId) return l;
-      const birds = [...l.birds], gpsChecks = [...(l.gpsChecks || Array(birds.length).fill(null))];
-      birds[idx] = timeStr; gpsChecks[idx] = gpsInfo;
-      const totalMinutes = birds.reduce((sum, t) => sum + calcBirdMinutes(tournament.releaseTime, tournament.borderLine, tournament.endTime, t), 0);
-      return { ...l, birds, gpsChecks, totalMinutes };
-    });
-    await updateDoc(doc(db, 'tournaments', tournament.id), { lofts: updatedLofts });
-  };
-
-  const removeLoft = async (loftId) => {
-    if (!window.confirm('Remove this loft from the tournament?')) return;
-    const filtered = (tournament.lofts || []).filter((l) => l.id !== loftId);
-    await updateDoc(doc(db, 'tournaments', tournament.id), { lofts: filtered });
-  };
-
-  const sorted = [...(tournament.lofts || [])].sort((a, b) => (b.totalMinutes || 0) - (a.totalMinutes || 0));
-
   return (
     <div style={{ color: '#0f172a' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px', flexWrap: 'wrap' }}>
@@ -110,19 +49,68 @@ export default function TournamentBoard({ tournament, user, onBack, onEdit, onDe
         </div>
       ) : (
         sorted.map((loft, rank) => (
-          <LoftFlightCard
-            key={loft.id}
-            loft={loft}
-            rank={rank}
-            tournament={tournament}
-            isOwner={isOwner}
-            canEdit={isOwner && isMatchDay && !isEnded}
-            isRegClosed={isRegClosed}
-            onLogLanding={handleLogLanding}
-            onRemove={isOwner && !isRegClosed ? removeLoft : null}
-          />
+          <LoftFlightCard key={loft.id} loft={loft} rank={rank} tournament={tournament} isOwner={isOwner} canEdit={isOwner && isMatchDay && !isEnded} isRegClosed={isRegClosed} onLogLanding={handleLogLanding} onRemove={isOwner && !isRegClosed ? removeLoft : null} />
         ))
       )}
     </div>
   );
 }
+
+
+function localTodayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function getTomorrowStr() {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function getLoftDate(t, loft) {
+  return loft?.rescheduledDate || loft?.flightDate || t.matchDate || '';
+}
+
+export function formatTime12h(timeStr) {
+  if (!timeStr || !timeStr.includes(':')) return timeStr || '-';
+  const [hStr, mStr] = timeStr.split(':');
+  let h = Number(hStr);
+  const m = String(mStr).padStart(2, '0');
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${String(h).padStart(2, '0')}:${m} ${ampm}`;
+}
+
+export function getTourneyStatus(t) {
+  const now = new Date();
+  const todayStr = localTodayStr();
+  const rangeStart = t.matchDate || '';
+  const rangeEnd = t.matchEndDate || rangeStart;
+  const lofts = t.lofts || [];
+  const loftDates = lofts.map((l) => getLoftDate(t, l)).filter(Boolean);
+  const maxDate = [rangeEnd, ...loftDates].filter(Boolean).sort().pop() || rangeStart;
+
+  const isRegClosed = Boolean(t.regEndDate && todayStr > t.regEndDate);
+  const inRange = Boolean(rangeStart && todayStr >= rangeStart && todayStr <= maxDate);
+  const isMatchDay = inRange || loftDates.includes(todayStr);
+  let isEnded = Boolean(maxDate && todayStr > maxDate);
+
+  if (!isEnded && todayStr === maxDate && t.endTime) {
+    const [h, m] = t.endTime.split(':').map(Number);
+    const endDt = new Date();
+    endDt.setHours(h, m, 0, 0);
+    if (now >= endDt) isEnded = true;
+  }
+
+  const matchYear = Number((maxDate || rangeStart || '').slice(0, 4)) || new Date().getFullYear();
+
+  let badge = 'REGISTRATION OPEN';
+  if (isEnded) badge = 'COMPLETED';
+  else if (isMatchDay) badge = 'LIVE';
+  else if (isRegClosed) badge = 'LOCKED (10D GAP)';
+  return { badge, isRegClosed, isMatchDay, isEnded, matchYear };
+}
+
+const toMins = (str) => { if (!str || !str.includes(':')) return 0; const [h, m] = str.split(':').map(Number); return h * 60 + m; };
+const fromMins = (mins) => `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
