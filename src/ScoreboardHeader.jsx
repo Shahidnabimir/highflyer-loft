@@ -1,14 +1,15 @@
 import React from 'react';
 import { s } from './styles.js';
-import { getTourneyStatus, getChampion, getBahadurPigeon, formatTime12h, formatHrsMins } from './tournamentUtils.js';
+import { getTourneyStatus, getChampion, formatTime12h, formatHrsMins } from './tournamentUtils.js';
 
 export default function ScoreboardHeader({ tournament }) {
   const { badge, isEnded } = getTourneyStatus(tournament);
   const champ = isEnded ? getChampion(tournament.lofts) : null;
-  const bahadur = getBahadurPigeon(tournament);
   const windowStr = tournament.matchEndDate && tournament.matchEndDate !== tournament.matchDate
     ? `${tournament.matchDate} → ${tournament.matchEndDate}` : tournament.matchDate;
-  const bahadurPrize = tournament.bahadurPigeon || tournament.bahadurPigeonPrize;
+  const fallbackPrize = tournament.bahadurPigeon || tournament.bahadurPigeonPrize;
+  const firstPrize = tournament.firstBahadurPrize || fallbackPrize;
+  const lastPrize = tournament.lastBahadurPrize || fallbackPrize;
 
   return (
     <div style={{ ...s.card, borderTop: '5px solid #dc2626', textAlign: 'center', color: '#0f172a', marginBottom: '12px' }}>
@@ -30,24 +31,17 @@ export default function ScoreboardHeader({ tournament }) {
       </div>
 
       <div style={{ marginTop: '8px', padding: '7px 10px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '12px', color: '#0f172a' }}>
-        <strong>💰 Prizes:</strong> 🥇 1st: <strong>{tournament.prize1 || '-'}</strong> | 🥈 2nd: <strong>{tournament.prize2 || '-'}</strong> | 🥉 3rd: <strong>{tournament.prize3 || '-'}</strong>
-        {bahadurPrize && <div style={{ color: '#b91c1c', fontWeight: 700, marginTop: '2px' }}>🦅 Bahadur Pigeon Prize: <strong>{bahadurPrize}</strong></div>}
+        <div><strong>💰 Prizes:</strong> 🥇 1st: <strong>{tournament.prize1 || '-'}</strong> | 🥈 2nd: <strong>{tournament.prize2 || '-'}</strong> | 🥉 3rd: <strong>{tournament.prize3 || '-'}</strong></div>
+        {(firstPrize || lastPrize) && (
+          <div style={{ color: '#b91c1c', fontWeight: 700, marginTop: '3px' }}>
+            🥇 1st Bahadur Prize: <strong>{firstPrize || '-'}</strong> | 🦅 Last Bahadur Prize: <strong>{lastPrize || '-'}</strong>
+          </div>
+        )}
       </div>
 
       {champ && (
         <div style={{ marginTop: '8px', padding: '8px 10px', background: '#dcfce7', border: '1px solid #4ade80', borderRadius: '8px', fontSize: '13px', fontWeight: 900, color: '#14532d' }}>
           🏆 CHAMPION: {champ.loftName} ({champ.district || '-'}) — {formatHrsMins(champ.totalMinutes)}
-        </div>
-      )}
-
-      {bahadur && (
-        <div style={{ marginTop: '8px', padding: '8px 10px', background: '#fefce8', border: '1px solid #fde047', borderRadius: '8px', fontSize: '12px', color: '#854d0e', lineHeight: 1.6, textAlign: 'left' }}>
-          {bahadur.firstBahadur && (
-            <div>🥇 <strong>1st Bahadur Pigeon (Latest 1st Bird):</strong> <strong>{bahadur.firstBahadur.birdName}</strong> (Ring: {bahadur.firstBahadur.ring || '-'}) — {bahadur.firstBahadur.loftName} — <strong>{formatHrsMins(bahadur.firstBahadur.mins)}</strong>{bahadurPrize ? ` • Prize: ${bahadurPrize}` : ''}</div>
-          )}
-          {bahadur.lastBahadur && (
-            <div>🦅 <strong>Last Bahadur Pigeon (Longest Flight):</strong> <strong>{bahadur.lastBahadur.birdName}</strong> (Ring: {bahadur.lastBahadur.ring || '-'}) — {bahadur.lastBahadur.loftName} — <strong>{formatHrsMins(bahadur.lastBahadur.mins)}</strong>{bahadurPrize ? ` • Prize: ${bahadurPrize}` : ''}</div>
-          )}
         </div>
       )}
     </div>
