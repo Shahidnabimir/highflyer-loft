@@ -15,11 +15,6 @@ export function printEntrySheet(loft, tournament) {
   const isPaid = (loft.payStatus || 'PAID').toUpperCase() === 'PAID';
   const feeDisplay = isPaid ? `${cleanAmt ? `${cleanAmt} — ` : ''}✓ Paid` : `${cleanAmt ? `${cleanAmt} — ` : ''}Pending`;
 
-  const iconEl = typeof document !== 'undefined' && document.querySelector('link[rel*="icon"], link[rel="apple-touch-icon"]');
-  const iconUrl = iconEl?.href || `${typeof window !== 'undefined' ? window.location.origin : ''}/icon-192.png`;
-  const appLogoHtml = `<div style="width:64px;height:64px;border-radius:50%;border:2px solid #065f46;background:#ecfdf5;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:32px;"><img src="${iconUrl}" onerror="this.parentElement.innerHTML='🕊️';" style="width:100%;height:100%;object-fit:cover;" /></div>`;
-
-
   const rowsHtml = Array.from({ length: count }, (_, i) => {
     const p = loft.pigeonList?.[i] || {};
     const landTime = loft.birds?.[i];
@@ -39,10 +34,10 @@ export function printEntrySheet(loft, tournament) {
       body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; margin: 0; padding: 0; background: #fff; }
       .outer { border: 3px solid #065f46; padding: 4px; }
       .inner { border: 1.5px solid #065f46; padding: 14px 16px; }
-      .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #065f46; padding-bottom: 10px; gap: 10px; }
-      .title { font-size: 26px; font-weight: 900; color: #065f46; margin: 0; letter-spacing: 0.5px; text-transform: uppercase; line-height: 1.1; }
-      .org { font-size: 11px; color: #1e293b; margin-top: 6px; font-weight: 600; }
-      .meta-box { border: 1.5px solid #065f46; border-radius: 6px; padding: 7px 12px; font-size: 11.5px; line-height: 1.55; min-width: 175px; background: #f8fafc; }
+      .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #065f46; padding-bottom: 10px; gap: 12px; }
+      .title { font-size: 24px; font-weight: 900; color: #065f46; margin: 0; letter-spacing: 0.5px; text-transform: uppercase; line-height: 1.15; }
+      .org { font-size: 11.5px; color: #1e293b; margin-top: 6px; font-weight: 600; }
+      .meta-box { border: 1.5px solid #065f46; border-radius: 6px; padding: 7px 12px; font-size: 11.5px; line-height: 1.55; min-width: 175px; background: #f8fafc; flex-shrink: 0; }
       .prizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
       .prize-card { border: 1px solid #94a3b8; border-radius: 6px; padding: 6px 8px; text-align: center; background: #f8fafc; }
       .prize-lbl { font-size: 10px; font-weight: 700; color: #475569; }
@@ -71,7 +66,6 @@ export function printEntrySheet(loft, tournament) {
             <h1 class="title">${tournament.name}</h1>
             <div class="org">Organised by: <strong>${tournament.organiser}</strong> • Helpline: <strong>${tournament.phone}</strong></div>
           </div>
-          <div>${appLogoHtml}</div>
           <div class="meta-box">
             <div>Entry No: <strong>#${serial}</strong></div>
             <div>Reg. Date: <strong>${regDate}</strong></div>
