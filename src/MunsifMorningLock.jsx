@@ -3,13 +3,13 @@ import { s } from './styles.js';
 import { getLoftDate, getTomorrowStr } from './tournamentUtils.js';
 import ConfirmActionBox from './ConfirmActionBox.jsx';
 
-export default function MunsifMorningLock({ tournament, loft, count, onSaveUpdate }) {
+export default function MunsifMorningLock({ tournament, loft, count, onSaveUpdate, isPreview = false }) {
   const [list, setList] = useState(loft.pigeonList || Array.from({ length: count }, () => ({ breed: '', ring: '' })));
   const [pendingAction, setPendingAction] = useState(null);
   const flightDate = getLoftDate(tournament, loft);
-  const isAfter6AM = Boolean(flightDate && new Date() >= new Date(`${flightDate}T06:00:00`));
 
   const stageLockBirds = () => {
+    if (isPreview) return alert(`Preview Mode: You can lock birds on game day (${flightDate}) before 6:00 AM.`);
     if (flightDate && new Date() >= new Date(`${flightDate}T06:00:00`)) return alert('6:00 AM window expired. Loft is eliminated.');
     if (list.some((p) => !p.breed?.trim() || !p.ring?.trim())) return alert('Fill Breed & Ring/Mohar for all birds first.');
     setPendingAction({
@@ -24,14 +24,13 @@ export default function MunsifMorningLock({ tournament, loft, count, onSaveUpdat
   };
 
   const stageRainPostpone = () => {
+    if (isPreview) return alert(`Preview Mode: Weather postpone is active on game day (${flightDate}).`);
     const nextDate = getTomorrowStr();
     setPendingAction({
       label: `🌧️ Weather Postpone — Move Form #${loft.serialNo} to tomorrow (${nextDate})`,
       run: async () => onSaveUpdate(loft.id, { rescheduledDate: nextDate, birdsLocked: false, birdOtp: '', actualReleaseTime: '', pendingRoof: Array(count).fill(''), birds: Array(count).fill(''), gpsChecks: Array(count).fill(null), totalMinutes: 0 }, `🌧️ RAIN POSTPONE | Form #${loft.serialNo} moved to ${nextDate} by Munsif ${loft.munsif}`)
     });
   };
-
-  if (isAfter6AM) return <div style={{ ...s.card, borderLeft: '4px solid #dc2626', color: '#991b1b', fontWeight: 'bold', fontSize: '12px' }}>❌ LOFT ELIMINATED & OUT OF GAME — Form #{loft.serialNo} ({loft.loftName}) missed the 6:00 AM deadline.</div>;
 
   return (
     <div style={{ ...s.card, borderLeft: '4px solid #16a34a' }}>
