@@ -27,6 +27,16 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
     setFillOpen(false);
   };
 
+  const deleteMunsif = async () => {
+    if (isMunsifLocked) return alert('Munsif is locked after 6:00 AM on game day.');
+    if (!window.confirm(`Remove assigned Munsif (${loft.munsif}) from Form #${loft.serialNo}?`)) return;
+    const updated = (tournament.lofts || []).map((l) =>
+      l.id === loft.id ? { ...l, munsif: '', munsifId: '' } : l
+    );
+    await updateDoc(doc(db, 'tournaments', tournament.id), { lofts: updated });
+    setMunsif(''); setMunsifId(''); setFillOpen(false);
+  };
+
   const handleGpsLand = (idx) => {
     const now = new Date(), hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     navigator.geolocation?.getCurrentPosition(
@@ -60,7 +70,6 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
       </div>
 
 
-
             {fillOpen && !isMunsifLocked && (
         <div style={{ background: '#f8fafc', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '10px' }}>
           <div style={{ marginBottom: '6px' }}>
@@ -71,7 +80,14 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
             <input style={s.input} placeholder="Assigned Munsif Name *" value={munsif} onChange={(e) => setMunsif(e.target.value)} />
             <input style={s.input} placeholder="Munsif User ID (Email or UID) *" value={munsifId} onChange={(e) => setMunsifId(e.target.value)} />
           </div>
-          <button type="button" style={{ ...s.greenBtn, marginTop: '8px' }} onClick={saveScheduleAndMunsif}>Save Flight Date & Munsif</button>
+          <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+            <button type="button" style={{ ...s.greenBtn, flex: 1 }} onClick={saveScheduleAndMunsif}>💾 Save Flight Date & Munsif</button>
+            {(loft.munsif || loft.munsifId) && (
+              <button type="button" style={{ padding: '8px 12px', fontSize: '12px', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', fontWeight: 700, cursor: 'pointer' }} onClick={deleteMunsif}>
+                🗑️ Delete Munsif
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -123,11 +139,11 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
           </button>
           {isOwner && (isMunsifLocked ? (
             <span style={{ padding: '6px 12px', fontSize: '12px', borderRadius: '8px', background: '#fef3c7', border: '1px solid #fcd34d', color: '#92400e', fontWeight: 800 }}>
-              🔒 Munsif Locked
+              🔒 Munsif Locked (After 6 AM)
             </span>
           ) : (
-            <button type="button" style={{ ...s.greenBtn, width: 'auto', padding: '6px 12px', fontSize: '12px' }} onClick={() => setFillOpen(!fillOpen)}>
-              {fillOpen ? '✕ Close' : loft.munsif ? '✏️ Edit Munsif' : '🛡️ Assign Munsif'}
+            <button type="button" style={{ ...s.greenBtn, width: 'auto', padding: '6px 12px', fontSize: '12px' }} onClick={() => { setMunsif(loft.munsif || ''); setMunsifId(loft.munsifId || ''); setFlightDate(getLoftDate(tournament, loft)); setFillOpen(!fillOpen); }}>
+              {fillOpen ? '✕ Close' : loft.munsif ? '✏️ Edit / Delete Munsif' : '🛡️ Assign Munsif'}
             </button>
           ))}
         </div>
@@ -140,5 +156,3 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
     </div>
   );
 }
-
-
