@@ -1,7 +1,7 @@
 import React from 'react';
 import { s } from './styles.js';
 
-export default function TournamentMenuBox({ view, setView, year, setYear, onOrganise, myCount }) {
+export default function TournamentMenuBox({ view, setView, year, setYear, onOrganise, myCount, hasOrganiserRights = false }) {
   const years = Array.from({ length: 5 }, (_, i) => 2024 + i);
   const currentIdx = Math.max(0, years.indexOf(year));
   const tabs = [
@@ -21,7 +21,7 @@ export default function TournamentMenuBox({ view, setView, year, setYear, onOrga
     <div style={{ ...s.card, padding: '14px', marginBottom: '14px' }}>
       <div style={{ ...s.row, justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '6px' }}>
         <strong style={{ fontSize: '16px', color: '#0f172a' }}>🏆 Tournament Hub</strong>
-        <div style={{ display: 'flex', gap: '6px' }}>
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
           <button
             type="button"
             style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid #1e3a8a', background: view === 'munsif' ? '#1e3a8a' : '#eff6ff', color: view === 'munsif' ? '#fff' : '#1e3a8a', fontWeight: 800, fontSize: '11px', cursor: 'pointer' }}
@@ -29,6 +29,15 @@ export default function TournamentMenuBox({ view, setView, year, setYear, onOrga
           >
             🛡️ Munsif Portal
           </button>
+          {hasOrganiserRights && (
+            <button
+              type="button"
+              style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid #d97706', background: view === 'home_entry' ? '#d97706' : '#fffbeb', color: view === 'home_entry' ? '#fff' : '#b45309', fontWeight: 800, fontSize: '11px', cursor: 'pointer' }}
+              onClick={() => setView(view === 'home_entry' ? 'live' : 'home_entry')}
+            >
+              🏠 Home Entry
+            </button>
+          )}
           <button type="button" style={{ ...s.greenBtn, padding: '6px 12px', fontSize: '11px' }} onClick={onOrganise}>
             + Organise
           </button>
