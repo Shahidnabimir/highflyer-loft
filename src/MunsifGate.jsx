@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { getAuth } from 'firebase/auth';
 import { getFirestore, doc, updateDoc } from 'firebase/firestore';
 import { s } from './styles.js';
-import { getTourneyStatus, getReleaseStatus, getTomorrowStr, calcBirdMinutes, formatHrsMins, calcDistanceMeters } from './tournamentUtils.js';
+import { getTourneyStatus, getReleaseStatus, getLoftTimes, getTomorrowStr, calcBirdMinutes, formatHrsMins, calcDistanceMeters } from './tournamentUtils.js';
 import MunsifMorningLock from './MunsifMorningLock.jsx';
 
 export default function MunsifGate({ tournament, user }) {
@@ -24,7 +24,8 @@ export default function MunsifGate({ tournament, user }) {
     const updated = tournament.lofts.map((l) => {
       if (l.id !== loftId) return l;
       const next = { ...l, ...patch };
-      next.totalMinutes = next.birds.reduce((sum, t) => sum + calcBirdMinutes(tournament.releaseTime, tournament.borderLine, tournament.endTime, t), 0);
+      const { releaseTime, borderLine } = getLoftTimes(tournament, next);
+      next.totalMinutes = next.birds.reduce((sum, t) => sum + calcBirdMinutes(releaseTime, borderLine, tournament.endTime, t), 0);
       return next;
     });
     await updateDoc(doc(db, 'tournaments', tournament.id), { lofts: updated, auditLogs: [...(tournament.auditLogs || []), logText] });
@@ -58,11 +59,12 @@ export default function MunsifGate({ tournament, user }) {
           return <MunsifMorningLock key={loft.id} tournament={tournament} loft={loft} count={count} onSaveUpdate={saveUpdate} />;
         }
         const otpReady = (sharedOtp[loft.id] || '').trim() === loft.birdOtp;
+        const { releaseTime, borderLine } = getLoftTimes(tournament, loft);
         return (
           <div key={loft.id} style={{ ...s.card, borderLeft: '4px solid #16a34a' }}>
             <div style={{ ...s.row, justifyContent: 'space-between', alignItems: 'center' }}>
               <strong>🛡️ Form #{loft.serialNo} — {loft.loftName}</strong>
-              <button style={{ ...s.logoutBtn, padding: '4px 8px', fontSize: '11px' }} onClick={() => window.confirm('Move loft to tomorrow due to rain?') && saveUpdate(loft.id, { rescheduledDate: getTomorrowStr(), birdsLocked: false, birdOtp: '', pendingRoof: Array(count).fill(''), birds: Array(count).fill(''), gpsChecks: Array(count).fill(null), totalMinutes: 0 }, `🌧️ RAIN POSTPONE | Form #${loft.serialNo} moved to next day`)}>🌧️ Rain: Next Day</button>
+              <button style={{ ...s.logoutBtn, padding: '4px 8px', fontSize: '11px' }} onClick={() => window.confirm('Move loft to tomorrow due to rain?') && saveUpdate(loft.id, { rescheduledDate: getTomorrowStr(), birdsLocked: false, birdOtp: '', actualReleaseTime: '', pendingRoof: Array(count).fill(''), birds: Array(count).fill(''), gpsChecks: Array(count).fill(null), totalMinutes: 0 }, `🌧️ RAIN POSTPONE | Form #${loft.serialNo} moved to next day`)}>🌧️ Rain: Next Day</button>
             </div>
             <div style={{ padding: '6px', background: '#fef9c3', borderRadius: '6px', fontSize: '12px', margin: '6px 0' }}>
               🔑 <strong>Same OTP for All {count} Birds:</strong> <strong>{loft.birdOtp}</strong>
@@ -75,7 +77,7 @@ export default function MunsifGate({ tournament, user }) {
                   <div style={{ ...s.row, justifyContent: 'space-between', alignItems: 'center' }}>
                     <span><strong>#{i + 1}</strong> {loft.pigeonList?.[i]?.breed} ({loft.pigeonList?.[i]?.ring})</span>
                     {finalTime === 'VOID' ? <strong style={{ color: '#dc2626' }}>🦅 VOID (0m)</strong>
-                      : finalTime ? <strong style={{ color: '#15803d' }}>✅ IN CAGE: {finalTime} ({formatHrsMins(calcBirdMinutes(tournament.releaseTime, tournament.borderLine, tournament.endTime, finalTime))})</strong>
+                      : finalTime ? <strong style={{ color: '#15803d' }}>✅ IN CAGE: {finalTime} ({formatHrsMins(calcBirdMinutes(releaseTime, borderLine, tournament.endTime, finalTime))})</strong>
                       : pend ? <strong style={{ color: '#d97706' }}>⏳ ON ROOF: {pend} (Pending Cage)</strong>
                       : <button disabled={!otpReady || busyIdx === `${loft.id}_${i}`} style={{ ...s.darkBtn, padding: '4px 8px', fontSize: '11px', opacity: otpReady ? 1 : 0.5 }} onClick={() => recordRoofTouch(loft, i)}>1. Roof Touch + GPS</button>}
                   </div>
