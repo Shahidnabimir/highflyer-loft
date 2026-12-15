@@ -64,7 +64,7 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
               const { releaseTime, borderLine } = getLoftTimes(tournament, loft);
               const badge = out ? '❌' : rank === 0 && isTop3 ? '🥇 #1' : rank === 1 && isTop3 ? '🥈 #2' : rank === 2 && isTop3 ? '🥉 #3' : `#${rank + 1}`;
               return (
-                <tr key={loft.id} style={{ borderBottom: '1px solid #cbd5e1', background: out ? '#fef2f2' : isTop3 ? '#dcfce7' : '#fff' }}>
+                <tr key={loft.id} style={{ borderBottom: '1px solid #cbd5e1', background: out ? '#fef2f2' : isTop3 ? '#dcfce7' : '#fff', color: '#0f172a' }}>
                   <td onClick={() => setSelectedLoft({ ...loft, rank: rank + 1, out })} style={{ padding: '8px 10px', textAlign: 'left', cursor: 'pointer', lineHeight: 1.25 }}>
                     <div style={{ fontWeight: 800, fontSize: '13px', color: isTop3 ? '#14532d' : '#0f172a' }}>{badge} {loft.loftName}</div>
                     {loft.district && <div style={{ fontSize: '10px', fontWeight: 500, color: '#64748b', marginTop: '2px' }}>({loft.district})</div>}
@@ -97,7 +97,7 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
         </table>
       </div>
 
-            {selectedLoft && (() => {
+      {selectedLoft && (() => {
         const { releaseTime: selRel, borderLine: selBorder } = getLoftTimes(tournament, selectedLoft);
         return (
           <div onClick={() => setSelectedLoft(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.65)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '14px' }}>
@@ -139,5 +139,6 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
           </div>
         );
       })()}
-
+    </div>
+  );
 }
