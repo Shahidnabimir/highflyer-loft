@@ -4,7 +4,7 @@ import { db } from "./firebase.js";
 import { s } from "./styles.js";
 import { getBabies } from "./pedigree.js";
 
-export default function RecordsList({ userId, viewMode, savedPairs, moultingBabies, adultPigeons, onDelete, onSaveAdult, onRenamePigeon, onDeletePigeon }) {
+export default function RecordsList({ userId, viewMode, savedPairs, allPairs, moultingBabies, adultPigeons, onDelete, onSaveAdult, onRenamePigeon, onDeletePigeon }) {
   const [addBabyId, setAddBabyId] = useState(null);
   const [babyName, setBabyName] = useState("");
   const [babyDate, setBabyDate] = useState("");
@@ -15,22 +15,27 @@ export default function RecordsList({ userId, viewMode, savedPairs, moultingBabi
   const [gender, setGender] = useState("Male");
   const [breeder, setBreeder] = useState(false);
 
+  const pairOptions = allPairs || savedPairs;
+
   const addDirectOffspring = async (e, isAdult) => {
     e.preventDefault();
     if (!babyName.trim()) return alert("Enter pigeon name or ring no.");
     const defaultDate = isAdult ? new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
     const entry = { name: babyName.trim(), comeDate: babyDate || defaultDate, ...(isAdult ? { gender } : {}) };
-    const target = savedPairs.find((p) => p.id === pairId);
-    if (target) await updateDoc(doc(db, "breeding_pairs", target.id), { babyNames: [...getBabies(target), entry] });
-    else await addDoc(collection(db, "breeding_pairs"), { loftId: userId, maleName: "Unknown", femaleName: "Unknown", archived: true, babyNames: [entry], createdAt: serverTimestamp() });
+    const target = pairOptions.find((p) => p.id === pairId);
+    if (target) {
+      await updateDoc(doc(db, "breeding_pairs", target.id), { babyNames: [...getBabies(target), entry] });
+    } else {
+      await addDoc(collection(db, "breeding_pairs"), { loftId: userId, maleName: "Unknown", femaleName: "Unknown", archived: true, babyNames: [entry], createdAt: serverTimestamp() });
+    }
     setBabyName(""); setBabyDate(""); setPairId("");
   };
 
   const saveBabyName = async (pId, idx, oldName) => {
     const val = editVal.trim();
-    const pair = savedPairs.find((p) => p.id === pId);
-    if (!val) return;
-    if (pair) await updateDoc(doc(db, "breeding_pairs", pId), { babyNames: getBabies(pair).map((b, i) => (i === idx ? { ...b, name: val } : b)) });
+    const pair = pairOptions.find((p) => p.id === pId);
+    if (!val || !pair) return;
+    await updateDoc(doc(db, "breeding_pairs", pId), { babyNames: getBabies(pair).map((b, i) => (i === idx ? { ...b, name: val } : b)) });
     if (onRenamePigeon) await onRenamePigeon(oldName, val);
     setEditKey(null);
   };
@@ -41,7 +46,10 @@ export default function RecordsList({ userId, viewMode, savedPairs, moultingBabi
         <h3 style={{ margin: "0 0 12px" }}>Baby Pigeons (0–104d) ({moultingBabies.length})</h3>
         <form onSubmit={(e) => addDirectOffspring(e, false)} style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
           <input placeholder="Baby Name / Ring" value={babyName} onChange={(e) => setBabyName(e.target.value)} style={{ ...s.input, flex: 2 }} />
-          <select value={pairId} onChange={(e) => setPairId(e.target.value)} style={{ ...s.input, flex: 2 }}><option value="">Select Parents (Optional)</option>{savedPairs.map((p) => <option key={p.id} value={p.id}>{p.maleName} × {p.femaleName}</option>)}</select>
+          <select value={pairId} onChange={(e) => setPairId(e.target.value)} style={{ ...s.input, flex: 2 }}>
+            <option value="">Select Parents (If Known)</option>
+            {pairOptions.filter((p) => p.maleName !== "Unknown").map((p) => <option key={p.id} value={p.id}>{p.maleName} × {p.femaleName}</option>)}
+          </select>
           <input type="date" value={babyDate} onChange={(e) => setBabyDate(e.target.value)} style={{ ...s.input, flex: 1 }} />
           <button type="submit" style={s.greenBtn}>+ Add Baby</button>
         </form>
@@ -55,7 +63,7 @@ export default function RecordsList({ userId, viewMode, savedPairs, moultingBabi
               </div>
               <div style={{ display: "flex", gap: 6 }}>
                 <button type="button" onClick={() => { setEditKey(editKey === k ? null : k); setEditVal(b.name); }} style={{ ...s.logoutBtn, color: "#0369a1", padding: "4px 8px" }}>Edit</button>
-                <button type="button" onClick={() => onDeletePigeon?.(b.name, b.pairId, b.babyIndex)} style={{ ...s.logoutBtn, color: "#dc2626", padding: "4px 8px" }}>Delete</button>
+                <button type="button" onClick={() => onDeletePigeon?.(b.name, b.pairId, b.babyIndex, "baby")} style={{ ...s.logoutBtn, color: "#dc2626", padding: "4px 8px" }}>Delete</button>
               </div>
             </div>
           );
@@ -71,7 +79,10 @@ export default function RecordsList({ userId, viewMode, savedPairs, moultingBabi
         <form onSubmit={(e) => addDirectOffspring(e, true)} style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
           <input placeholder="Adult Name / Ring" value={babyName} onChange={(e) => setBabyName(e.target.value)} style={{ ...s.input, flex: 2 }} />
           <select value={gender} onChange={(e) => setGender(e.target.value)} style={{ ...s.input, flex: 1 }}><option value="Male">Male</option><option value="Female">Female</option></select>
-          <select value={pairId} onChange={(e) => setPairId(e.target.value)} style={{ ...s.input, flex: 2 }}><option value="">Select Parents (Optional)</option>{savedPairs.map((p) => <option key={p.id} value={p.id}>{p.maleName} × {p.femaleName}</option>)}</select>
+          <select value={pairId} onChange={(e) => setPairId(e.target.value)} style={{ ...s.input, flex: 2 }}>
+            <option value="">Select Parents (If Known)</option>
+            {pairOptions.filter((p) => p.maleName !== "Unknown").map((p) => <option key={p.id} value={p.id}>{p.maleName} × {p.femaleName}</option>)}
+          </select>
           <button type="submit" style={s.greenBtn}>+ Add Adult</button>
         </form>
         {adultPigeons.map((b) => {
@@ -79,10 +90,10 @@ export default function RecordsList({ userId, viewMode, savedPairs, moultingBabi
           return (
             <div key={k} style={{ padding: 10, marginBottom: 8, borderRadius: 8, border: "1px solid #bbf7d0", background: "#f0fdf4" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <strong>{b.name} ({b.gender || "Not Set"})</strong>
+                <div><strong>{b.name} ({b.gender || "Not Set"})</strong><div style={{ fontSize: 12, color: "#475569" }}>Parents: {b.father} × {b.mother}</div></div>
                 <div style={{ display: "flex", gap: 6 }}>
                   <button type="button" onClick={() => { setEditKey(editKey === k ? null : k); setEditVal(b.name); setGender(b.gender || "Male"); setBreeder(false); }} style={{ ...s.logoutBtn, color: "#065f46", padding: "4px 8px" }}>Edit</button>
-                  <button type="button" onClick={() => onDeletePigeon?.(b.name, b.pairId, b.babyIndex)} style={{ ...s.logoutBtn, color: "#dc2626", padding: "4px 8px" }}>Delete</button>
+                  <button type="button" onClick={() => onDeletePigeon?.(b.name, b.pairId, b.babyIndex, "adult")} style={{ ...s.logoutBtn, color: "#dc2626", padding: "4px 8px" }}>Delete</button>
                 </div>
               </div>
               {editKey === k && (
