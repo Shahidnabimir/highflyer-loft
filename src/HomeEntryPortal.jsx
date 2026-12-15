@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { getFirestore, doc, updateDoc } from 'firebase/firestore';
 import { s } from './styles.js';
 import { getTourneyStatus, getLoftTimes, getTomorrowStr, calcBirdMinutes, formatHrsMins, formatTime12h } from './tournamentUtils.js';
@@ -11,18 +11,28 @@ export default function HomeEntryPortal({ tournaments, isMyOrg }) {
   const [loftId, setLoftId] = useState('');
   const [customTime, setCustomTime] = useState({});
   const [relInput, setRelInput] = useState('');
-  const [birdsOpen, setBirdsOpen] = useState(false);
+  const [editingBirds, setEditingBirds] = useState(false);
   const [birdDraft, setBirdDraft] = useState([]);
   const [pendingAct, setPendingAct] = useState(null);
+
+  const tourney = myTourneys.find((t) => t.id === tId) || myTourneys[0];
+  const lofts = tourney?.lofts || [];
+  const count = Number(tourney?.birdsCount) || 7;
+  const loft = lofts.find((l) => l.id === loftId) || lofts[0];
+
+  useEffect(() => {
+    if (loft) {
+      setBirdDraft(Array.from({ length: count }, (_, i) => ({ breed: loft.pigeonList?.[i]?.breed || '', ring: loft.pigeonList?.[i]?.ring || '' })));
+      setEditingBirds(false);
+    }
+  }, [loft?.id, count]);
 
   if (!myTourneys.length) {
     return <div style={{ ...s.card, textAlign: 'center', color: '#475569', fontSize: '13px' }}>No active tournaments found for Home Entry.</div>;
   }
 
-  const tourney = myTourneys.find((t) => t.id === tId) || myTourneys[0];
-  const lofts = tourney.lofts || [];
-  const count = Number(tourney.birdsCount) || 7;
-  const loft = lofts.find((l) => l.id === loftId) || lofts[0];
+  const hasAllBirds = Boolean(loft && Array.from({ length: count }).every((_, i) => loft.pigeonList?.[i]?.breed?.trim() && loft.pigeonList?.[i]?.ring?.trim()));
+  const showBirdsForm = !hasAllBirds || editingBirds;
 
   const saveLoftPatch = async (patch, logText) => {
     const updated = lofts.map((l) => {
@@ -35,17 +45,11 @@ export default function HomeEntryPortal({ tournaments, isMyOrg }) {
     await updateDoc(doc(db, 'tournaments', tourney.id), { lofts: updated, auditLogs: [...(tourney.auditLogs || []), logText] });
   };
 
-  const toggleBirdsForm = () => {
-    if (!birdsOpen && loft) {
-      setBirdDraft(Array.from({ length: count }, (_, i) => ({ breed: loft.pigeonList?.[i]?.breed || '', ring: loft.pigeonList?.[i]?.ring || '' })));
-    }
-    setBirdsOpen(!birdsOpen);
-  };
-
   const saveBirdsList = async (e) => {
     e.preventDefault();
-    await saveLoftPatch({ pigeonList: birdDraft }, `🕊️ HOME BIRDS UPDATED | Form #${loft.serialNo}`);
-    setBirdsOpen(false);
+    if (birdDraft.some((b) => !b.breed.trim() || !b.ring.trim())) return alert('Please fill Breed / Color and Ring / Mohar for all birds.');
+    await saveLoftPatch({ pigeonList: birdDraft }, `🕊️ HOME BIRDS SAVED | Form #${loft.serialNo}`);
+    setEditingBirds(false);
   };
 
   const stageStartFlight = () => {
@@ -57,6 +61,7 @@ export default function HomeEntryPortal({ tournaments, isMyOrg }) {
       run: () => saveLoftPatch({ birdsLocked: true, actualReleaseTime: chosenRel }, `🏠 HOME ENTRY START (${chosenRel}) | Form #${loft.serialNo}`)
     });
   };
+
 
   const stageRoofTouch = (idx) => {
     if (loft.firstRoofTimes?.[idx]) return;
@@ -72,7 +77,6 @@ export default function HomeEntryPortal({ tournaments, isMyOrg }) {
       }
     });
   };
-
 
   const stageOutcome = (idx, action) => {
     const firstTime = loft.firstRoofTimes?.[idx];
@@ -103,13 +107,13 @@ export default function HomeEntryPortal({ tournaments, isMyOrg }) {
     <div style={{ color: '#0f172a' }}>
       <div style={{ ...s.card, borderLeft: '4px solid #d97706', background: '#fffbeb', marginBottom: '10px' }}>
         <strong style={{ fontSize: '14px', color: '#b45309' }}>🏠 Organiser Home Entry Portal (WhatsApp Updates)</strong>
-        <select style={{ ...s.input, marginTop: '8px' }} value={tourney.id} onChange={(e) => { setTId(e.target.value); setLoftId(''); setBirdsOpen(false); setPendingAct(null); }}>
+        <select style={{ ...s.input, marginTop: '8px' }} value={tourney.id} onChange={(e) => { setTId(e.target.value); setLoftId(''); setPendingAct(null); }}>
           {myTourneys.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.matchDate})</option>)}
         </select>
         {lofts.length > 0 && (
           <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', marginTop: '8px', paddingBottom: '4px' }}>
             {lofts.map((item) => (
-              <button key={item.id} type="button" onClick={() => { setLoftId(item.id); setRelInput(item.actualReleaseTime || tourney.releaseTime || ''); setBirdsOpen(false); setPendingAct(null); }} style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid #d97706', fontWeight: 800, fontSize: '11px', whiteSpace: 'nowrap', cursor: 'pointer', background: item.id === loft.id ? '#d97706' : '#fff', color: item.id === loft.id ? '#fff' : '#b45309' }}>
+              <button key={item.id} type="button" onClick={() => { setLoftId(item.id); setRelInput(item.actualReleaseTime || tourney.releaseTime || ''); setPendingAct(null); }} style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid #d97706', fontWeight: 800, fontSize: '11px', whiteSpace: 'nowrap', cursor: 'pointer', background: item.id === loft.id ? '#d97706' : '#fff', color: item.id === loft.id ? '#fff' : '#b45309' }}>
                 #{item.serialNo || '01'} {item.loftName} ({formatHrsMins(item.totalMinutes)})
               </button>
             ))}
@@ -119,29 +123,30 @@ export default function HomeEntryPortal({ tournaments, isMyOrg }) {
 
       {!loft ? (
         <div style={{ ...s.card, textAlign: 'center', color: '#64748b', fontSize: '12px' }}>No lofts registered in this tournament yet.</div>
+      ) : showBirdsForm ? (
+        <form onSubmit={saveBirdsList} style={{ ...s.card, borderLeft: '4px solid #1e3a8a' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+            <strong style={{ fontSize: '14px', color: '#1e3a8a' }}>🕊️ Step 1: Add Bird Rings &amp; Breeds — Form #{loft.serialNo} ({loft.loftName})</strong>
+            {hasAllBirds && <button type="button" style={{ ...s.logoutBtn, padding: '4px 8px', fontSize: '11px' }} onClick={() => setEditingBirds(false)}>✕ Cancel</button>}
+          </div>
+          {birdDraft.map((b, i) => (
+            <div key={i} style={{ ...s.row, marginBottom: '5px', alignItems: 'center' }}>
+              <span style={{ fontWeight: 700, fontSize: '12px', minWidth: '24px' }}>#{i + 1}</span>
+              <input style={s.input} placeholder="Breed / Color *" value={b.breed} onChange={(e) => { const n = [...birdDraft]; n[i] = { ...n[i], breed: e.target.value }; setBirdDraft(n); }} required />
+              <input style={s.input} placeholder="Ring / Mohar *" value={b.ring} onChange={(e) => { const n = [...birdDraft]; n[i] = { ...n[i], ring: e.target.value }; setBirdDraft(n); }} required />
+            </div>
+          ))}
+          <button type="submit" style={{ ...s.greenBtn, marginTop: '8px' }}>💾 Save Birds &amp; Open Landing Entry</button>
+        </form>
       ) : (
         <div style={{ ...s.card, borderLeft: '4px solid #16a34a' }}>
           <div style={{ ...s.row, justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
             <strong>Form #{loft.serialNo} — {loft.loftName} ({loft.district || '-'})</strong>
             <div style={{ display: 'flex', gap: '6px' }}>
-              <button type="button" style={btn('#1e3a8a')} onClick={toggleBirdsForm}>{birdsOpen ? '✕ Close Birds' : '🕊️ Add / Edit Pigeons'}</button>
+              <button type="button" style={btn('#1e3a8a')} onClick={() => setEditingBirds(true)}>✏️ Edit Birds</button>
               <button type="button" style={{ ...s.logoutBtn, padding: '4px 8px', fontSize: '11px' }} onClick={() => setPendingAct({ key: 'rain', label: `🌧️ Weather Postpone — Move Form #${loft.serialNo} to tomorrow`, run: () => saveLoftPatch({ rescheduledDate: getTomorrowStr(), birdsLocked: false, actualReleaseTime: '', firstRoofTimes: Array(count).fill(''), birdStatuses: Array(count).fill(''), birds: Array(count).fill(''), totalMinutes: 0 }, `🌧️ HOME RAIN POSTPONE | Form #${loft.serialNo}`) })}>🌧️ Rain: Next Day</button>
             </div>
           </div>
-
-          {birdsOpen && (
-            <form onSubmit={saveBirdsList} style={{ background: '#f8fafc', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1', marginBottom: '10px' }}>
-              <div style={{ fontSize: '12px', fontWeight: 800, marginBottom: '6px', color: '#1e3a8a' }}>🕊️ Enter Pigeon Breed / Color &amp; Ring / Mohar</div>
-              {birdDraft.map((b, i) => (
-                <div key={i} style={{ ...s.row, marginBottom: '4px', alignItems: 'center' }}>
-                  <span style={{ fontWeight: 700, fontSize: '12px' }}>#{i + 1}</span>
-                  <input style={s.input} placeholder="Breed / Color *" value={b.breed} onChange={(e) => { const n = [...birdDraft]; n[i] = { ...n[i], breed: e.target.value }; setBirdDraft(n); }} required />
-                  <input style={s.input} placeholder="Ring / Mohar *" value={b.ring} onChange={(e) => { const n = [...birdDraft]; n[i] = { ...n[i], ring: e.target.value }; setBirdDraft(n); }} required />
-                </div>
-              ))}
-              <button type="submit" style={{ ...s.greenBtn, marginTop: '6px' }}>💾 Save Pigeon List</button>
-            </form>
-          )}
 
           <div style={{ ...s.row, alignItems: 'center', background: '#f8fafc', padding: '6px 8px', borderRadius: '6px', marginBottom: '8px', fontSize: '12px' }}>
             <span><strong>Udaan Time:</strong></span>
@@ -154,7 +159,7 @@ export default function HomeEntryPortal({ tournaments, isMyOrg }) {
             return (
               <div key={i} style={{ padding: '7px 0', borderBottom: '1px solid #e2e8f0', fontSize: '12px' }}>
                 <div style={{ ...s.row, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
-                  <span><strong>#{i + 1}</strong> {loft.pigeonList?.[i]?.breed ? `${loft.pigeonList[i].breed} (${loft.pigeonList[i].ring || '-'})` : `Bird #${i + 1}`}</span>
+                  <span><strong>#{i + 1}</strong> {loft.pigeonList?.[i]?.breed} ({loft.pigeonList?.[i]?.ring})</span>
                   <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', alignItems: 'center' }}>
                     {!firstTime && <input type="time" style={{ ...s.input, width: 'auto', padding: '4px 6px', fontSize: '11px' }} value={customTime[`${loft.id}_${i}`] || ''} onChange={(e) => setCustomTime({ ...customTime, [`${loft.id}_${i}`]: e.target.value })} />}
                     <button type="button" style={btn(roofDone ? '#16a34a' : '#1e293b')} onClick={() => stageRoofTouch(i)}>{firstTime ? `🟢 Roof (${formatTime12h(firstTime)})` : '1. Roof Touch'}</button>
@@ -174,6 +179,15 @@ export default function HomeEntryPortal({ tournaments, isMyOrg }) {
           <ConfirmActionBox pending={pendingAct} onCancel={() => setPendingAct(null)} onConfirm={async () => { await pendingAct.run(); setPendingAct(null); }} />
 
           <div style={{ marginTop: '12px', border: '1px solid #cbd5e1', borderRadius: '8px', overflow: 'hidden' }}>
-            <div style={{ background: '#1e3a8a', color: '#fff', padding: '6px 10px', fontSize: '12px', fontWeight: 800, display: 'flex', justifyContent: 'space-between' }}><span>📊 Live Loft Scoreboard — {loft.loftName}</span><span>Total: {formatHrsMins(loft.totalMinutes)}</span></div>
+            <div style={{ background: '#1e3a8a', color: '#fff', padding: '6px 10px', fontSize: '12px', fontWeight: 800, display: 'flex', justifyContent: 'space-between' }}>
+              <span>📊 Live Loft Scoreboard — {loft.loftName}</span>
+              <span>Total: {formatHrsMins(loft.totalMinutes)}</span>
+            </div>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
-              <thead><tr style={{ background: '#f1f5f9' }}><th style={{ padding: '5px' }}>#</th><th style={{ padding: '5px', textAlign: 'left' }}>Bird</th><th style={{ padding: '5px' }}>Live Status</th><th style={{ padding: '5px' }}>Flight</th></tr></thead>
+              <thead>
+                <tr style={{ background: '#f1f5f9' }}>
+                  <th style={{ padding: '5px' }}>#</th>
+                  <th style={{ padding: '5px', textAlign: 'left' }}>Bird</th>
+                  <th style={{ padding: '5px' }}>Live Status</th>
+                  <th style={{ padding: '5px' }}>Flight</th>
+                </tr>
