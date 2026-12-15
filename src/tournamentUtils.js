@@ -53,14 +53,23 @@ export function getTourneyStatus(t) {
   return { badge, isRegClosed, isMatchDay, isEnded, matchYear };
 }
 
+const toMins = (str) => { if (!str || !str.includes(':')) return 0; const [h, m] = str.split(':').map(Number); return h * 60 + m; };
+const fromMins = (mins) => `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+
+
+export function getLoftTimes(t, loft) {
+  const schedRel = toMins(t.releaseTime);
+  const actualRel = loft?.actualReleaseTime ? Math.max(schedRel, toMins(loft.actualReleaseTime)) : schedRel;
+  const delay = Math.max(0, actualRel - schedRel);
+  const effectiveBorder = t.borderLine ? fromMins(toMins(t.borderLine) + delay) : '';
+  return { releaseTime: fromMins(actualRel), borderLine: effectiveBorder, delay };
+}
+
 export function getReleaseStatus(t, loft) {
   const activeDate = getLoftDate(t, loft);
   if (!t.releaseTime || !activeDate) return { deadlineStr: '', isCancelled: false, isToday: false };
-  const [h, m] = t.releaseTime.split(':').map(Number);
-  const totalDeadlineMins = h * 60 + m + 7;
-  const dh = String(Math.floor(totalDeadlineMins / 60) % 24).padStart(2, '0');
-  const dm = String(totalDeadlineMins % 60).padStart(2, '0');
-  const deadlineStr = formatTime12h(`${dh}:${dm}`);
+  const deadlineMins = 6 * 60;
+  const deadlineStr = formatTime12h('06:00');
   const todayStr = localTodayStr();
   const isToday = todayStr === activeDate;
 
@@ -68,14 +77,13 @@ export function getReleaseStatus(t, loft) {
   if (todayStr > activeDate) return { deadlineStr, isCancelled: true, isToday };
   if (isToday) {
     const now = new Date();
-    if (now.getHours() * 60 + now.getMinutes() > totalDeadlineMins) return { deadlineStr, isCancelled: true, isToday };
+    if (now.getHours() * 60 + now.getMinutes() >= deadlineMins) return { deadlineStr, isCancelled: true, isToday };
   }
   return { deadlineStr, isCancelled: false, isToday };
 }
 
 export function calcBirdMinutes(releaseTime, borderLine, endTime, landTime) {
   if (!landTime || landTime === 'VOID' || !landTime.includes(':')) return 0;
-  const toMins = (str) => { const [h, m] = str.split(':').map(Number); return h * 60 + m; };
   const rel = toMins(releaseTime), border = borderLine ? toMins(borderLine) : rel, end = endTime ? toMins(endTime) : 1440, land = toMins(landTime);
   if (land < border || land > end) return 0;
   return Math.max(0, land - rel);
@@ -103,34 +111,20 @@ export function getBahadurPigeon(t) {
   const lofts = t?.lofts || [];
   if (!lofts.length) return null;
   const { isEnded } = getTourneyStatus(t);
-
-  const allLoftsCompleted = lofts.every((l) => {
-    if (getReleaseStatus(t, l).isCancelled) return true;
-    const birds = l.birds || [];
-    return birds.length > 0 && birds.every((b) => Boolean(b));
-  });
-
+  const allLoftsCompleted = lofts.every((l) => getReleaseStatus(t, l).isCancelled || ((l.birds || []).length > 0 && l.birds.every(Boolean)));
   if (!isEnded && !allLoftsCompleted) return null;
 
   let topBird = null;
   lofts.forEach((l) => {
     if (getReleaseStatus(t, l).isCancelled) return;
+    const { releaseTime, borderLine } = getLoftTimes(t, l);
     (l.birds || []).forEach((time, idx) => {
-      const mins = calcBirdMinutes(t.releaseTime, t.borderLine, t.endTime, time);
+      const mins = calcBirdMinutes(releaseTime, borderLine, t.endTime, time);
       if (mins > 0 && (!topBird || mins > topBird.mins)) {
         const p = l.pigeonList?.[idx] || {};
-        topBird = {
-          birdName: p.breed || `Bird #${idx + 1}`,
-          ring: p.ring || '',
-          birdNo: idx + 1,
-          loftName: l.loftName,
-          district: l.district || '',
-          landTime: time,
-          mins
-        };
+        topBird = { birdName: p.breed || `Bird #${idx + 1}`, ring: p.ring || '', birdNo: idx + 1, loftName: l.loftName, district: l.district || '', landTime: time, mins };
       }
     });
   });
-
   return topBird;
 }
