@@ -15,8 +15,10 @@ export function printEntrySheet(loft, tournament) {
   const isPaid = (loft.payStatus || 'PAID').toUpperCase() === 'PAID';
   const feeDisplay = isPaid ? `${cleanAmt ? `${cleanAmt} — ` : ''}✓ Paid` : `${cleanAmt ? `${cleanAmt} — ` : ''}Pending`;
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  const appLogoHtml = `<img src="${origin}/icon-192.png" onerror="this.onerror=null;this.src='${origin}/favicon.ico';" alt="App Logo" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid #065f46;background:#ecfdf5;" />`;
+  const iconEl = typeof document !== 'undefined' && document.querySelector('link[rel*="icon"], link[rel="apple-touch-icon"]');
+  const iconUrl = iconEl?.href || `${typeof window !== 'undefined' ? window.location.origin : ''}/icon-192.png`;
+  const appLogoHtml = `<div style="width:64px;height:64px;border-radius:50%;border:2px solid #065f46;background:#ecfdf5;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:32px;"><img src="${iconUrl}" onerror="this.parentElement.innerHTML='🕊️';" style="width:100%;height:100%;object-fit:cover;" /></div>`;
+
 
   const rowsHtml = Array.from({ length: count }, (_, i) => {
     const p = loft.pigeonList?.[i] || {};
