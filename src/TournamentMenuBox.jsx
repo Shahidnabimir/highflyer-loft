@@ -1,7 +1,7 @@
 import React from 'react';
 import { s } from './styles.js';
 
-export default function TournamentMenuBox({ view, setView, year, setYear, onOrganise, myCount, hasOrganiserRights = false }) {
+export default function TournamentMenuBox({ view, setView, year, setYear, onOrganise, myCount }) {
   const years = Array.from({ length: 5 }, (_, i) => 2024 + i);
   const currentIdx = Math.max(0, years.indexOf(year));
   const tabs = [
@@ -22,15 +22,13 @@ export default function TournamentMenuBox({ view, setView, year, setYear, onOrga
       <div style={{ ...s.row, justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '6px' }}>
         <strong style={{ fontSize: '16px', color: '#0f172a' }}>🏆 Tournament Hub</strong>
         <div style={{ display: 'flex', gap: '6px' }}>
-          {hasOrganiserRights && (
-            <button
-              type="button"
-              style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid #1e3a8a', background: view === 'munsif' ? '#1e3a8a' : '#eff6ff', color: view === 'munsif' ? '#fff' : '#1e3a8a', fontWeight: 800, fontSize: '11px', cursor: 'pointer' }}
-              onClick={() => setView(view === 'munsif' ? 'live' : 'munsif')}
-            >
-              🛡️ Munsif Portal
-            </button>
-          )}
+          <button
+            type="button"
+            style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid #1e3a8a', background: view === 'munsif' ? '#1e3a8a' : '#eff6ff', color: view === 'munsif' ? '#fff' : '#1e3a8a', fontWeight: 800, fontSize: '11px', cursor: 'pointer' }}
+            onClick={() => setView(view === 'munsif' ? 'live' : 'munsif')}
+          >
+            🛡️ Munsif Portal
+          </button>
           <button type="button" style={{ ...s.greenBtn, padding: '6px 12px', fontSize: '11px' }} onClick={onOrganise}>
             + Organise
           </button>
