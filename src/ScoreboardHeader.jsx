@@ -1,10 +1,11 @@
 import React from 'react';
 import { s } from './styles.js';
-import { getTourneyStatus, getChampion, formatTime12h, formatHrsMins } from './tournamentUtils.js';
+import { getTourneyStatus, getChampion, getBahadurPigeon, formatTime12h, formatHrsMins } from './tournamentUtils.js';
 
 export default function ScoreboardHeader({ tournament }) {
   const { badge, isEnded } = getTourneyStatus(tournament);
   const champ = isEnded ? getChampion(tournament.lofts) : null;
+  const bahadur = getBahadurPigeon(tournament);
   const windowStr = tournament.matchEndDate && tournament.matchEndDate !== tournament.matchDate
     ? `${tournament.matchDate} → ${tournament.matchEndDate}` : tournament.matchDate;
   const fallbackPrize = tournament.bahadurPigeon || tournament.bahadurPigeonPrize;
@@ -42,6 +43,17 @@ export default function ScoreboardHeader({ tournament }) {
       {champ && (
         <div style={{ marginTop: '8px', padding: '8px 10px', background: '#dcfce7', border: '1px solid #4ade80', borderRadius: '8px', fontSize: '13px', fontWeight: 900, color: '#14532d' }}>
           🏆 CHAMPION: {champ.loftName} ({champ.district || '-'}) — {formatHrsMins(champ.totalMinutes)}
+        </div>
+      )}
+
+      {bahadur && (
+        <div style={{ marginTop: '8px', padding: '8px 10px', background: '#fefce8', border: '1px solid #fde047', borderRadius: '8px', fontSize: '12px', color: '#854d0e', lineHeight: 1.6, textAlign: 'left' }}>
+          {bahadur.firstBahadur && (
+            <div>🥇 <strong>1st Bahadur Pigeon:</strong> <strong style={{ color: '#dc2626', fontWeight: 900 }}>{bahadur.firstBahadur.loftName}</strong> — <strong>{bahadur.firstBahadur.birdName}</strong> (Ring: {bahadur.firstBahadur.ring || '-'}) • <strong>{formatHrsMins(bahadur.firstBahadur.mins)}</strong></div>
+          )}
+          {bahadur.lastBahadur && (
+            <div>🦅 <strong>Last Bahadur Pigeon:</strong> <strong style={{ color: '#dc2626', fontWeight: 900 }}>{bahadur.lastBahadur.loftName}</strong> — <strong>{bahadur.lastBahadur.birdName}</strong> (Ring: {bahadur.lastBahadur.ring || '-'}) • <strong>{formatHrsMins(bahadur.lastBahadur.mins)}</strong></div>
+          )}
         </div>
       )}
     </div>
