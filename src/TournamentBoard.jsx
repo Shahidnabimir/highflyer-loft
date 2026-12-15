@@ -96,11 +96,12 @@ export default function TournamentBoard({ tournament, user, onBack, onEdit, onDe
           </div>
           <div style={{ marginTop: '4px', padding: '6px 8px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
             <strong>💰 Prizes:</strong> 🥇 1st: <strong>{tournament.prize1 || '-'}</strong> | 🥈 2nd: <strong>{tournament.prize2 || '-'}</strong> | 🥉 3rd: <strong>{tournament.prize3 || '-'}</strong>
-            {bahadurPrize && <div style={{ color: '#b91c1c', marginTop: '2px' }}>🦅 <strong>Bahadur Pigeon:</strong> <strong>{bahadurPrize}</strong></div>}
+            {(tournament.firstBahadurPrize || tournament.lastBahadurPrize || bahadurPrize) && (
+              <div style={{ color: '#b91c1c', marginTop: '2px' }}>
+                🥇 <strong>1st Bahadur Prize:</strong> <strong>{tournament.firstBahadurPrize || bahadurPrize || '-'}</strong> | 🦅 <strong>Last Bahadur Prize:</strong> <strong>{tournament.lastBahadurPrize || bahadurPrize || '-'}</strong>
+              </div>
+            )}
           </div>
-        </div>
-      </div>
-
       <div style={{ display: 'grid', gap: '10px', marginBottom: '12px' }}>
         <TournamentControls tournament={tournament} isOwner={isOwner} />
         {isOwner && <BatchMunsifAssign tournament={tournament} />}
