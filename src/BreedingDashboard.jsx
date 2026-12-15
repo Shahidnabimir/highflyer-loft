@@ -61,6 +61,7 @@ export default function BreedingDashboard({ user, userProfile }) {
     }
   };
 
+
   const handleMoveToTrash = async (payload) => {
     await addDoc(collection(db, "deleted_pigeons"), { ...payload, loftId: user.uid, deletedAtMs: Date.now() });
   };
@@ -145,4 +146,36 @@ export default function BreedingDashboard({ user, userProfile }) {
               <input type="text" list="female-list" placeholder="Female (Mother) Name / Ring" value={femaleName} onChange={(e) => setFemaleName(e.target.value)} style={s.input} />
               <datalist id="female-list">{rosterFemales.map((b, i) => <option key={b.id || i} value={b.name} />)}</datalist>
             </div>
-          
+            {relationAlert && <div style={{ padding: "8px 12px", borderRadius: 8, fontSize: 13, fontWeight: 700, background: relationAlert.startsWith("SAFE") ? "#ecfdf5" : "#fef3c7", color: relationAlert.startsWith("SAFE") ? "#065f46" : "#b45309" }}>{relationAlert}</div>}
+            <input type="date" value={pairingDate} onChange={(e) => setPairingDate(e.target.value)} style={s.input} />
+            <button type="submit" style={s.greenBtn}>Save Breeding Pair</button>
+          </form>
+        </section>
+      )}
+
+      {viewMode === "roster"
+        ? <BirdsRoster userId={user.uid} loftBirds={loftBirds} savedPairs={savedPairs} onRenameBird={handleRenamePigeon} onMoveToTrash={handleMoveToTrash} />
+        : <RecordsList userId={user.uid} viewMode={viewMode} savedPairs={activePairs} allPairs={savedPairs} moultingBabies={moultingBabies} adultPigeons={adultPigeons} onDelete={handleDeletePair} onSaveAdult={handleSaveAdult} onRenamePigeon={handleRenamePigeon} onDeletePigeon={handleDeletePigeon} />}
+
+      <section style={{ ...s.card, marginTop: 16, border: "1px solid #fde68a", background: "#fffbeb" }}>
+        <div style={{ fontSize: 13, fontWeight: 700, color: "#92400e", marginBottom: 8 }}>Recently Deleted ({trashBirds.length}) • Auto-deletes after 30 days</div>
+        {trashBirds.length === 0 ? (
+          <div style={{ fontSize: 12, color: "#78716c" }}>No deleted pigeons in the last 30 days.</div>
+        ) : (
+          <div style={{ display: "grid", gap: 6 }}>
+            {trashBirds.map((item) => {
+              const daysLeft = Math.max(1, Math.ceil((THIRTY_DAYS_MS - (Date.now() - (item.deletedAtMs || Date.now()))) / 86400000));
+              const label = item.source === "roster" ? "Roster" : item.source === "adult" ? "Adult" : "Baby";
+              return (
+                <div key={item.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "6px 10px", background: "#fff", borderRadius: 6, border: "1px solid #fef3c7", fontSize: 12 }}>
+                  <span><strong>{item.name}</strong> ({label}) • <span style={{ color: "#b45309" }}>{daysLeft}d left</span></span>
+                  <button type="button" onClick={() => handleRestoreFromTrash(item)} style={{ ...s.greenBtn, padding: "4px 10px", fontSize: 11 }}>Restore</button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
