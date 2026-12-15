@@ -3,9 +3,7 @@ import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from "
 import { db } from "./firebase.js";
 import { s } from "./styles.js";
 
-export default function BirdsRoster({ userId, loftBirds, savedPairs, onRenameBird }) {
-  // Removed: const db = getFirestore();
-
+export default function BirdsRoster({ userId, loftBirds, savedPairs, onRenameBird, onMoveToTrash }) {
   const [name, setName] = useState("");
   const [gender, setGender] = useState("Male");
   const [addedDate, setAddedDate] = useState("");
@@ -29,9 +27,10 @@ export default function BirdsRoster({ userId, loftBirds, savedPairs, onRenameBir
   };
 
   const delBird = async (b) => {
-    if (!window.confirm(`Delete "${b.name}"?`)) return;
+    if (!window.confirm(`Move "${b.name}" to 30-day Deleted Box?`)) return;
     if (b.id) await deleteDoc(doc(db, "loft_birds", b.id));
     else await addDoc(collection(db, "loft_birds"), { loftId: userId, name: b.name, gender: b.gender, hiddenFromRoster: true, createdAt: serverTimestamp() });
+    if (onMoveToTrash) await onMoveToTrash({ name: b.name, source: "roster", birdData: { name: b.name, gender: b.gender, addedDate: b.addedDate || "" } });
   };
 
   const active = savedPairs.filter((p) => !p.archived && !p.endedDate);
