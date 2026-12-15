@@ -1,9 +1,11 @@
 import React, { useState } from "react";
-import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, getFirestore } from "firebase/firestore";
+import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from "firebase/firestore";
+import { db } from "./firebase.js";
 import { s } from "./styles.js";
 
 export default function BirdsRoster({ userId, loftBirds, savedPairs, onRenameBird }) {
-  const db = getFirestore();
+  // Removed: const db = getFirestore();
+
   const [name, setName] = useState("");
   const [gender, setGender] = useState("Male");
   const [addedDate, setAddedDate] = useState("");
