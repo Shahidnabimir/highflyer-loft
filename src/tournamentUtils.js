@@ -109,22 +109,28 @@ export function getChampion(lofts = []) {
 
 export function getBahadurPigeon(t) {
   const lofts = t?.lofts || [];
-  if (!lofts.length) return null;
-  const { isEnded } = getTourneyStatus(t);
-  const allLoftsCompleted = lofts.every((l) => getReleaseStatus(t, l).isCancelled || ((l.birds || []).length > 0 && l.birds.every(Boolean)));
-  if (!isEnded && !allLoftsCompleted) return null;
+  if (!lofts.length || !getTourneyStatus(t).isEnded) return null;
 
-  let topBird = null;
+  let firstBahadur = null, lastBahadur = null;
   lofts.forEach((l) => {
     if (getReleaseStatus(t, l).isCancelled) return;
     const { releaseTime, borderLine } = getLoftTimes(t, l);
+    let loftEarliest = null;
+
     (l.birds || []).forEach((time, idx) => {
       const mins = calcBirdMinutes(releaseTime, borderLine, t.endTime, time);
-      if (mins > 0 && (!topBird || mins > topBird.mins)) {
+      if (mins > 0) {
         const p = l.pigeonList?.[idx] || {};
-        topBird = { birdName: p.breed || `Bird #${idx + 1}`, ring: p.ring || '', birdNo: idx + 1, loftName: l.loftName, district: l.district || '', landTime: time, mins };
+        const entry = { birdName: p.breed || `Bird #${idx + 1}`, ring: p.ring || '', birdNo: idx + 1, loftName: l.loftName, district: l.district || '', landTime: time, mins };
+        if (!lastBahadur || mins > lastBahadur.mins) lastBahadur = entry;
+        if (!loftEarliest || mins < loftEarliest.mins) loftEarliest = entry;
       }
     });
+
+    if (loftEarliest && (!firstBahadur || loftEarliest.mins > firstBahadur.mins)) {
+      firstBahadur = loftEarliest;
+    }
   });
-  return topBird;
+
+  return firstBahadur || lastBahadur ? { firstBahadur, lastBahadur } : null;
 }
