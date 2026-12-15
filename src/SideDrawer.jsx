@@ -5,7 +5,7 @@ const BUSINESS_INFO = {
   legalName: 'High-Flyer Loft Pro',
   address: 'Tral, Pulwama, Jammu & Kashmir - 192123, India',
   email: 'zoho5780@gmail.com',
-  phone: '+91-XXXXXXXXXX',
+  phone: '+91-6006386232',
   website: 'https://vercel.app'
 };
 
