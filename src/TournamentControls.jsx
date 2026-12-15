@@ -7,12 +7,13 @@ import { printEntrySheet } from './printEntrySheet.js';
 export default function TournamentControls({ tournament, isOwner }) {
   const db = getFirestore();
   const count = Number(tournament.birdsCount) || 7;
+  const fixedFee = String(tournament.feePerLoft || '0').trim();
   const existing = tournament.lofts || [];
   const nextNum = existing.reduce((max, l) => Math.max(max, Number(l.serialNo) || 0), existing.length) + 1;
   const autoSerial = String(nextNum).padStart(2, '0');
 
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ loftName: '', district: '', ustad: '', phone: '', lat: '', lng: '', feeAmount: '', payStatus: 'PAID' });
+  const [f, setF] = useState({ loftName: '', district: '', ustad: '', phone: '', lat: '', lng: '', payStatus: 'PAID' });
   const { isRegClosed } = getTourneyStatus(tournament);
 
   if (!isOwner || isRegClosed) return null;
@@ -25,13 +26,13 @@ export default function TournamentControls({ tournament, isOwner }) {
       const regDate = new Date().toISOString().slice(0, 10);
       const newLoft = {
         id: Date.now().toString(), serialNo: autoSerial, regDate, ...f,
-        feeReceipt: f.feeAmount, munsif: '',
+        feeAmount: fixedFee, feeReceipt: fixedFee, munsif: '',
         pigeonList: emptyPigeons, birds: Array(count).fill(''), gpsChecks: Array(count).fill(null), totalMinutes: 0
       };
       await updateDoc(doc(db, 'tournaments', tournament.id), { lofts: [...existing, newLoft] });
       setOpen(false);
       printEntrySheet(newLoft, tournament);
-      setF({ loftName: '', district: '', ustad: '', phone: '', lat: '', lng: '', feeAmount: '', payStatus: 'PAID' });
+      setF({ loftName: '', district: '', ustad: '', phone: '', lat: '', lng: '', payStatus: 'PAID' });
     } catch (err) {
       alert('Could not save loft: ' + err.message);
     }
@@ -42,7 +43,7 @@ export default function TournamentControls({ tournament, isOwner }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
         <div>
           <strong style={{ fontSize: '14px', color: '#0f172a' }}>➕ Loft Registration</strong>
-          <div style={{ fontSize: '11px', color: '#64748b' }}>Register participating lofts before registration closes</div>
+          <div style={{ fontSize: '11px', color: '#64748b' }}>Fixed Entry Fee: <strong>{fixedFee}</strong> • Register before registration closes</div>
         </div>
         <button
           type="button"
@@ -73,7 +74,7 @@ export default function TournamentControls({ tournament, isOwner }) {
             <input style={s.input} placeholder="Loft GPS Longitude (e.g. 75.114500) *" value={f.lng} onChange={set('lng')} required />
           </div>
           <div style={s.row}>
-            <input style={s.input} placeholder="Entry Fee Amount (e.g. ₹2,000) *" value={f.feeAmount} onChange={set('feeAmount')} required />
+            <input style={{ ...s.input, background: '#f1f5f9', fontWeight: 700, color: '#065f46' }} value={`Fixed Fee: ${fixedFee}`} readOnly />
             <select style={s.input} value={f.payStatus} onChange={set('payStatus')}>
               <option value="PAID">PAID (✓ Paid)</option>
               <option value="PENDING">PENDING</option>
