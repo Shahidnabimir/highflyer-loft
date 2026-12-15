@@ -87,7 +87,6 @@ export default function TournamentDashboard({ user, userProfile }) {
           { publicKey: EMAILJS_PUBLIC_KEY }
         ).catch(() => {});
       }
-
       setCreating(false);
       setActiveId(docRef.id);
     } catch (err) {
@@ -127,13 +126,7 @@ export default function TournamentDashboard({ user, userProfile }) {
       return <LiveScoreboard tournament={active} user={user} userProfile={userProfile} onBack={() => { setMunsifMode(false); setActiveId(null); }} />;
     }
     return isMyOrg(active) ? (
-      <TournamentBoard
-        tournament={active}
-        user={user}
-        onBack={() => { setEditing(null); setActiveId(null); }}
-        onEdit={(t) => setEditing(t)}
-        onDelete={handleDeleteTournament}
-      />
+      <TournamentBoard tournament={active} user={user} onBack={() => { setEditing(null); setActiveId(null); }} onEdit={(t) => setEditing(t)} onDelete={handleDeleteTournament} />
     ) : (
       <LiveScoreboard tournament={active} user={user} userProfile={userProfile} onBack={() => setActiveId(null)} />
     );
@@ -156,28 +149,18 @@ export default function TournamentDashboard({ user, userProfile }) {
         setYear={setYear}
         onOrganise={() => setCreating((c) => !c)}
         myCount={mine.length}
-        hasOrganiserRights={hasOrganiserRights}
       />
       {creating && (canOrganise
         ? <TournamentForm user={user} onSave={handleSaveTournament} onCancel={() => setCreating(false)} />
         : <OrganiserRequestForm user={user} onClose={() => setCreating(false)} />
       )}
       {view === 'munsif' ? (
-        <MunsifPortalView
-          user={user}
-          tournaments={list}
-          canOrganise={hasOrganiserRights}
-          isMyOrg={isMyOrg}
-          onOpenTourney={(id) => { setMunsifMode(true); setActiveId(id); }}
-        />
+        <MunsifPortalView user={user} tournaments={list} canOrganise={hasOrganiserRights} isMyOrg={isMyOrg} onOpenTourney={(id) => { setMunsifMode(true); setActiveId(id); }} />
       ) : filtered.length === 0 ? (
-        <div style={{ padding: '20px', textAlign: 'center', color: '#64748b', background: '#fff', borderRadius: '10px' }}>
-          No tournaments found in this tab.
-        </div>
+        <div style={{ padding: '20px', textAlign: 'center', color: '#64748b', background: '#fff', borderRadius: '10px' }}>No tournaments found in this tab.</div>
       ) : (
         filtered.map((t) => <TournamentCard key={t.id} t={t} onSelect={(item) => { setMunsifMode(false); setActiveId(item.id); }} />)
       )}
     </div>
   );
 }
-
