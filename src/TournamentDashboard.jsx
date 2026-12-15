@@ -9,6 +9,7 @@ import TournamentCard from './TournamentCard.jsx';
 import TournamentBoard from './TournamentBoard.jsx';
 import LiveScoreboard from './LiveScoreboard.jsx';
 import MunsifPortalView from './MunsifPortalView.jsx';
+import HomeEntryPortal from './HomeEntryPortal.jsx';
 
 const ADMIN_EMAIL = 'zoho5780@gmail.com';
 const EMAILJS_SERVICE_ID = 'service_s2m1xaf';
@@ -130,7 +131,6 @@ export default function TournamentDashboard({ user, userProfile }) {
     ) : (
       <LiveScoreboard tournament={active} user={user} userProfile={userProfile} munsifOnly={false} onBack={() => setActiveId(null)} />
     );
-
   }
 
   const filtered = list.filter((t) => {
@@ -150,13 +150,16 @@ export default function TournamentDashboard({ user, userProfile }) {
         setYear={setYear}
         onOrganise={() => setCreating((c) => !c)}
         myCount={mine.length}
+        hasOrganiserRights={hasOrganiserRights}
       />
       {creating && (canOrganise
         ? <TournamentForm user={user} onSave={handleSaveTournament} onCancel={() => setCreating(false)} />
         : <OrganiserRequestForm user={user} onClose={() => setCreating(false)} />
       )}
-      {view === 'munsif' ? (
-        <MunsifPortalView user={user} tournaments={list} canOrganise={hasOrganiserRights} isMyOrg={isMyOrg} onOpenTourney={(id) => { setMunsifMode(true); setActiveId(id); }} />
+      {view === 'home_entry' && hasOrganiserRights ? (
+        <HomeEntryPortal tournaments={list} isMyOrg={isMyOrg} />
+      ) : view === 'munsif' ? (
+        <MunsifPortalView user={user} tournaments={list} canOrganise={hasOrganiserRights} onOpenTourney={(id) => { setMunsifMode(true); setActiveId(id); }} />
       ) : filtered.length === 0 ? (
         <div style={{ padding: '20px', textAlign: 'center', color: '#64748b', background: '#fff', borderRadius: '10px' }}>No tournaments found in this tab.</div>
       ) : (
