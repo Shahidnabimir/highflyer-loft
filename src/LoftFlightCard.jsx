@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { getFirestore, doc, updateDoc } from 'firebase/firestore';
 import { s } from './styles.js';
-import { getLoftDate, getLoftTimes, calcBirdMinutes, formatHrsMins, calcDistanceMeters, formatTime12h } from './tournamentUtils.js';
+import { getLoftDate, getLoftTimes, getTourneyStatus, calcBirdMinutes, formatHrsMins, calcDistanceMeters, formatTime12h } from './tournamentUtils.js';
 import { printEntrySheet } from './printEntrySheet.js';
 
-export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwner, isRegClosed, onLogLanding, onRemove }) {
+export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwner, onLogLanding, onRemove }) {
   const db = getFirestore();
   const [fillOpen, setFillOpen] = useState(false);
   const [munsif, setMunsif] = useState(loft.munsif || '');
@@ -14,11 +14,11 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
   const validCount = loft.birds.filter((t) => calcBirdMinutes(releaseTime, borderLine, tournament.endTime, t) > 0).length;
 
   const activeFlightDate = getLoftDate(tournament, loft);
-  const past6AM = Boolean(activeFlightDate && new Date() >= new Date(`${activeFlightDate}T06:00:00`));
-  const isMunsifLocked = Boolean(loft.birdsLocked || past6AM);
+  const { isEnded } = getTourneyStatus(tournament);
+  const isMunsifLocked = Boolean(loft.birdsLocked || isEnded);
 
   const saveScheduleAndMunsif = async () => {
-    if (isMunsifLocked) return alert('Munsif is locked after 6:00 AM on game day.');
+    if (isMunsifLocked) return alert('Munsif is locked once birds are locked or tournament has ended.');
     if (!munsif.trim() || !munsifId.trim()) return alert('Please enter both Munsif Name and Munsif User ID.');
     const updated = (tournament.lofts || []).map((l) =>
       l.id === loft.id ? { ...l, munsif: munsif.trim(), munsifId: munsifId.trim(), flightDate, rescheduledDate: '' } : l
@@ -28,7 +28,7 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
   };
 
   const deleteMunsif = async () => {
-    if (isMunsifLocked) return alert('Munsif is locked after 6:00 AM on game day.');
+    if (isMunsifLocked) return alert('Munsif is locked once birds are locked or tournament has ended.');
     if (!window.confirm(`Remove assigned Munsif (${loft.munsif}) from Form #${loft.serialNo}?`)) return;
     const updated = (tournament.lofts || []).map((l) =>
       l.id === loft.id ? { ...l, munsif: '', munsifId: '' } : l
@@ -107,12 +107,19 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
               const p = loft.pigeonList?.[i] || {};
               const mins = calcBirdMinutes(releaseTime, borderLine, tournament.endTime, time);
               const gps = loft.gpsChecks?.[i];
+              const st = loft.birdStatuses?.[i];
               return (
                 <tr key={i} style={{ borderBottom: '1px solid #e2e8f0', background: i % 2 === 0 ? '#fff' : '#f8fafc' }}>
                   <td style={{ padding: '7px 8px', textAlign: 'center', fontWeight: 700 }}>{i + 1}</td>
                   <td style={{ padding: '7px 8px', textAlign: 'left', fontWeight: 600 }}>{p.breed || '-'} / {p.ring || '-'}</td>
                   <td style={{ padding: '7px 8px', textAlign: 'center' }}>
-                    {time === 'VOID' ? <span style={{ color: '#dc2626', fontWeight: 700 }}>VOID</span> : time ? <strong>{formatTime12h(time)}</strong> : '-'}
+                    {st === 'FALCON' ? <span style={{ color: '#dc2626', fontWeight: 700 }}>🦅 FALCON</span>
+                      : st === 'WRONG_LANDING' ? <span style={{ color: '#dc2626', fontWeight: 700 }}>🚫 WRONG LANDING</span>
+                      : st === 'FLEW_AGAIN' ? <span style={{ color: '#d97706', fontWeight: 700 }}>🔄 FLEW AGAIN</span>
+                      : time === 'VOID' ? <span style={{ color: '#dc2626', fontWeight: 700 }}>VOID</span>
+                      : time ? <strong>{formatTime12h(time)}</strong>
+                      : loft.firstRoofTimes?.[i] ? <span style={{ color: '#0369a1', fontWeight: 700 }}>⏳ {formatTime12h(loft.firstRoofTimes[i])}</span>
+                      : '-'}
                     {canEdit && (
                       <button type="button" style={{ ...s.greenBtn, width: 'auto', padding: '2px 7px', fontSize: '11px', marginLeft: '6px' }} onClick={() => handleGpsLand(i)}>
                         📍 Land
@@ -139,7 +146,7 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
           </button>
           {isOwner && (isMunsifLocked ? (
             <span style={{ padding: '6px 12px', fontSize: '12px', borderRadius: '8px', background: '#fef3c7', border: '1px solid #fcd34d', color: '#92400e', fontWeight: 800 }}>
-              🔒 Munsif Locked (After 6 AM)
+              🔒 Munsif Locked
             </span>
           ) : (
             <button type="button" style={{ ...s.greenBtn, width: 'auto', padding: '6px 12px', fontSize: '12px' }} onClick={() => { setMunsif(loft.munsif || ''); setMunsifId(loft.munsifId || ''); setFlightDate(getLoftDate(tournament, loft)); setFillOpen(!fillOpen); }}>
