@@ -1,0 +1,127 @@
+import React, { useState, useEffect } from "react";
+import { collection, addDoc, updateDoc, deleteDoc, doc, query, where, onSnapshot, serverTimestamp } from "firebase/firestore";
+import { db } from "./firebase.js";
+import { s } from "./styles.js";
+import { getBabies, getAgeDays, findPigeonDetails, checkMatingRelation } from "./pedigree.js";
+import RecordsList from "./RecordsList.jsx";
+import BirdsRoster from "./BirdsRoster.jsx";
+
+export default function BreedingDashboard({ user, userProfile }) {
+  const [maleName, setMaleName] = useState("");
+  const [femaleName, setFemaleName] = useState("");
+  const [pairingDate, setPairingDate] = useState("");
+  const [savedPairs, setSavedPairs] = useState([]);
+  const [loftBirds, setLoftBirds] = useState([]);
+  const [search, setSearch] = useState("");
+  const [viewMode, setViewMode] = useState("roster");
+
+  useEffect(() => {
+    const ids = Array.from(new Set([user.uid, userProfile?.legacyUid].filter(Boolean)));
+    const u1 = onSnapshot(query(collection(db, "breeding_pairs"), where("loftId", "in", ids)), (snap) => setSavedPairs(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));
+    const u2 = onSnapshot(query(collection(db, "loft_birds"), where("loftId", "in", ids)), (snap) => setLoftBirds(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));
+    return () => { u1(); u2(); };
+  }, [user, userProfile]);
+
+  const handleSavePair = async (e) => {
+    e.preventDefault();
+    if (!maleName.trim() || !femaleName.trim()) return alert("Enter Male and Female names.");
+    await addDoc(collection(db, "breeding_pairs"), { loftId: user.uid, maleName: maleName.trim(), femaleName: femaleName.trim(), pairingDate: pairingDate || new Date().toISOString().slice(0, 10), babyNames: [], createdAt: serverTimestamp() });
+    setMaleName(""); setFemaleName(""); setPairingDate(""); setViewMode("all");
+  };
+
+  const handleDeletePair = async (id) => {
+    if (window.confirm("Remove this pair from Active Pairs?")) await updateDoc(doc(db, "breeding_pairs", id), { archived: true, endedDate: new Date().toISOString().slice(0, 10) });
+  };
+
+  const handleRenamePigeon = async (oldName, newName) => {
+    const t = newName.trim();
+    if (!t || !oldName || t === oldName) return;
+    const o = oldName.toLowerCase();
+    for (const b of loftBirds) if (b.name?.toLowerCase() === o) await updateDoc(doc(db, "loft_birds", b.id), { name: t });
+    for (const p of savedPairs) {
+      const u = {};
+      if (p.maleName?.toLowerCase() === o) u.maleName = t;
+      if (p.femaleName?.toLowerCase() === o) u.femaleName = t;
+      const next = getBabies(p).map((b) => (b.name?.toLowerCase() === o ? { ...b, name: t } : b));
+      if (JSON.stringify(next) !== JSON.stringify(getBabies(p))) u.babyNames = next;
+      if (Object.keys(u).length) await updateDoc(doc(db, "breeding_pairs", p.id), u);
+    }
+  };
+
+  const handleDeletePigeon = async (name, pairId = null, idx = null) => {
+    if (!window.confirm(`Delete "${name}"?`)) return;
+    for (const b of loftBirds) if (b.name?.toLowerCase() === name.toLowerCase()) await deleteDoc(doc(db, "loft_birds", b.id));
+    if (pairId !== null && idx !== null) {
+      const p = savedPairs.find((x) => x.id === pairId);
+      if (p) await updateDoc(doc(db, "breeding_pairs", pairId), { babyNames: getBabies(p).filter((_, i) => i !== idx) });
+    }
+  };
+
+  const handleSaveAdult = async (adultBird, selectedGender, makeBreeder, updatedName) => {
+    const finalName = (updatedName || adultBird.name).trim();
+    const parentPair = savedPairs.find((p) => p.id === adultBird.pairId);
+    if (parentPair) {
+      const updatedBabies = getBabies(parentPair).map((b, idx) => idx === adultBird.babyIndex ? { ...b, name: finalName, gender: selectedGender, promotedToBreeder: makeBreeder || Boolean(b.promotedToBreeder) } : b);
+      await updateDoc(doc(db, "breeding_pairs", parentPair.id), { babyNames: updatedBabies });
+    }
+    const existing = loftBirds.find((lb) => lb.name.toLowerCase() === adultBird.name.toLowerCase());
+    if (existing) await updateDoc(doc(db, "loft_birds", existing.id), { name: finalName, gender: selectedGender });
+    else if (makeBreeder) await addDoc(collection(db, "loft_birds"), { loftId: user.uid, name: finalName, gender: selectedGender, addedDate: new Date().toISOString().slice(0, 10), createdAt: serverTimestamp() });
+    if (makeBreeder) setViewMode("roster");
+  };
+
+  const activePairs = savedPairs.filter((p) => !p.archived);
+  const rosterMales = loftBirds.filter((b) => !b.hiddenFromRoster && b.gender === "Male");
+  const rosterFemales = loftBirds.filter((b) => !b.hiddenFromRoster && b.gender === "Female");
+  const pedigreeMatches = findPigeonDetails(search, savedPairs, loftBirds);
+  const relationAlert = checkMatingRelation(maleName, femaleName, savedPairs);
+  const allOffspring = savedPairs.flatMap((p) => getBabies(p).map((b, idx) => ({ ...b, pairId: p.id, babyIndex: idx, father: p.maleName, mother: p.femaleName, ageDays: getAgeDays(b.comeDate) })));
+  const moultingBabies = allOffspring.filter((b) => b.ageDays === null || b.ageDays <= 104);
+  const adultPigeons = allOffspring.filter((b) => b.ageDays !== null && b.ageDays > 104 && !b.promotedToBreeder);
+  const cardStyle = (mode) => ({ ...s.statCard, cursor: "pointer", border: viewMode === mode ? "2px solid #059669" : "1px solid #e2e8f0", background: viewMode === mode ? "#ecfdf5" : "#fff" });
+
+  return (
+    <>
+      <div style={{ ...s.card, marginBottom: 14 }}>
+        <input type="text" placeholder="Search pigeon name or ring to check pedigree & siblings..." value={search} onChange={(e) => setSearch(e.target.value)} style={s.input} />
+        {pedigreeMatches.map((m, idx) => (
+          <div key={m.uniqueKey || idx} style={{ ...s.pedigreeBox, marginTop: 8, borderColor: m.isBreeding ? "#ef4444" : "#059669", color: "#0f172a" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+              <strong style={{ color: "#064e3b", fontSize: 14 }}>{m.name} ({m.gender})</strong>
+              <span style={{ ...s.ageBadge, background: m.isBreeding ? "#dc2626" : "#059669" }}>{m.statusBadge}</span>
+            </div>
+            <div style={{ fontSize: 12, marginTop: 4 }}><strong>Father:</strong> {m.father} | <strong>Mother:</strong> {m.mother} | <strong>Date:</strong> {m.comeDate || "N/A"}</div>
+          </div>
+        ))}
+      </div>
+
+      <div style={s.statsGrid}>
+        <div onClick={() => setViewMode("roster")} style={cardStyle("roster")}><div style={s.statLabel}>Males & Females</div><div style={{ ...s.statVal, fontSize: 18, marginTop: 8 }}>View Roster</div></div>
+        <div onClick={() => setViewMode("all")} style={cardStyle("all")}><div style={s.statLabel}>Active Pairs</div><div style={s.statVal}>{activePairs.length}</div></div>
+        <div onClick={() => setViewMode("babies")} style={cardStyle("babies")}><div style={s.statLabel}>Baby Pigeons (0-104d)</div><div style={{ ...s.statVal, color: "#0284c7" }}>{moultingBabies.length}</div></div>
+        <div onClick={() => setViewMode("adults")} style={cardStyle("adults")}><div style={s.statLabel}>Adult Pigeons (&gt;104d)</div><div style={{ ...s.statVal, color: "#059669" }}>{adultPigeons.length}</div></div>
+      </div>
+
+      {viewMode !== "roster" && (
+        <section style={s.card}>
+          <h3 style={{ margin: "0 0 12px" }}>+ New Breeding Pair</h3>
+          <form onSubmit={handleSavePair} style={s.col}>
+            <div style={s.row}>
+              <input type="text" list="male-list" placeholder="Male (Father) Name / Ring" value={maleName} onChange={(e) => setMaleName(e.target.value)} style={s.input} />
+              <datalist id="male-list">{rosterMales.map((b, i) => <option key={b.id || i} value={b.name} />)}</datalist>
+              <input type="text" list="female-list" placeholder="Female (Mother) Name / Ring" value={femaleName} onChange={(e) => setFemaleName(e.target.value)} style={s.input} />
+              <datalist id="female-list">{rosterFemales.map((b, i) => <option key={b.id || i} value={b.name} />)}</datalist>
+            </div>
+            {relationAlert && <div style={{ padding: "8px 12px", borderRadius: 8, fontSize: 13, fontWeight: 700, background: relationAlert.startsWith("SAFE") ? "#ecfdf5" : "#fef3c7", color: relationAlert.startsWith("SAFE") ? "#065f46" : "#b45309" }}>{relationAlert}</div>}
+            <input type="date" value={pairingDate} onChange={(e) => setPairingDate(e.target.value)} style={s.input} />
+            <button type="submit" style={s.greenBtn}>Save Breeding Pair</button>
+          </form>
+        </section>
+      )}
+
+      {viewMode === "roster"
+        ? <BirdsRoster userId={user.uid} loftBirds={loftBirds} savedPairs={savedPairs} onRenameBird={handleRenamePigeon} />
+        : <RecordsList viewMode={viewMode} savedPairs={activePairs} moultingBabies={moultingBabies} adultPigeons={adultPigeons} onDelete={handleDeletePair} onSaveAdult={handleSaveAdult} onRenamePigeon={handleRenamePigeon} onDeletePigeon={handleDeletePigeon} />}
+    </>
+  );
+}
