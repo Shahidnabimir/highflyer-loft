@@ -16,6 +16,8 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
   const activeFlightDate = getLoftDate(tournament, loft);
   const { isEnded } = getTourneyStatus(tournament);
   const isMunsifLocked = Boolean(loft.birdsLocked || isEnded);
+  const isTop3 = rank < 3 && (loft.totalMinutes || 0) > 0;
+  const rankBadge = rank === 0 ? '🥇 #1' : rank === 1 ? '🥈 #2' : rank === 2 ? '🥉 #3' : `#${rank + 1}`;
 
   const saveScheduleAndMunsif = async () => {
     if (isMunsifLocked) return alert('Munsif is locked once birds are locked or tournament has ended.');
@@ -50,11 +52,18 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
   };
 
   return (
-    <div style={{ ...s.card, color: '#0f172a', borderLeft: '4px solid #1e3a8a', marginBottom: '12px' }}>
+    <div style={{
+      ...s.card,
+      color: '#0f172a',
+      borderLeft: isTop3 ? '5px solid #16a34a' : '4px solid #1e3a8a',
+      background: isTop3 ? 'linear-gradient(180deg, #dcfce7 0%, #f0fdf4 100%)' : '#ffffff',
+      border: isTop3 ? '1px solid #86efac' : undefined,
+      marginBottom: '12px'
+    }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
         <div>
-          <div style={{ fontSize: '16px', fontWeight: 900, color: '#0f172a' }}>
-            #{rank + 1} {loft.loftName} <span style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>(Form #{loft.serialNo || '01'})</span>
+          <div style={{ fontSize: '16px', fontWeight: 900, color: isTop3 ? '#14532d' : '#0f172a' }}>
+            {rankBadge} {loft.loftName} <span style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>(Form #{loft.serialNo || '01'})</span>
           </div>
           <div style={{ fontSize: '12px', color: '#334155', marginTop: '3px' }}>
             District: <strong>{loft.district || '-'}</strong> | Ustad: <strong>{loft.ustad || '-'}</strong> | Munsif: <strong>{loft.munsif || 'Not Assigned'}</strong>
@@ -63,8 +72,8 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
             📅 Date: <strong>{activeFlightDate || 'TBD'}</strong> | ⏰ Udaan: <strong>{formatTime12h(releaseTime)}</strong> | Border: <strong>{formatTime12h(borderLine)}</strong>{delay > 0 ? ` (+${delay}m)` : ''}
           </div>
         </div>
-        <div style={{ textAlign: 'right', background: '#f0fdf4', padding: '6px 10px', borderRadius: '8px', border: '1px solid #bbf7d0' }}>
-          <strong style={{ fontSize: '15px', color: '#166534' }}>{formatHrsMins(loft.totalMinutes)}</strong>
+        <div style={{ textAlign: 'right', background: isTop3 ? '#bbf7d0' : '#f0fdf4', padding: '6px 10px', borderRadius: '8px', border: '1px solid #4ade80' }}>
+          <strong style={{ fontSize: '15px', color: '#14532d' }}>{formatHrsMins(loft.totalMinutes)}</strong>
           <div style={{ fontSize: '11px', color: '#15803d', fontWeight: 700 }}>Valid: {validCount}/{loft.birds.length}</div>
         </div>
       </div>
@@ -94,7 +103,7 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
       <div style={{ overflowX: 'auto', marginTop: '10px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', color: '#0f172a' }}>
           <thead>
-            <tr style={{ background: '#1e3a8a', color: '#fff' }}>
+            <tr style={{ background: isTop3 ? '#15803d' : '#1e3a8a', color: '#fff' }}>
               <th style={{ padding: '7px 8px', textAlign: 'center', width: '36px' }}>#</th>
               <th style={{ padding: '7px 8px', textAlign: 'left' }}>Breed / Ring</th>
               <th style={{ padding: '7px 8px', textAlign: 'center' }}>Baithak</th>
