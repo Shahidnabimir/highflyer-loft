@@ -17,7 +17,7 @@ export default function TournamentForm({ user, initial, onSave, onCancel }) {
     organiser3: '', phone3: '',
     feePerLoft: '', regEndDate: '', matchDate: '', matchEndDate: '',
     releaseTime: '05:30', borderLine: '07:00', endTime: '18:00', birdsCount: 7,
-    bahadurPigeon: '', prize1: '', prize2: '', prize3: ''
+    firstBahadurPrize: '', lastBahadurPrize: '', prize1: '', prize2: '', prize3: ''
   });
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -75,7 +75,8 @@ export default function TournamentForm({ user, initial, onSave, onCancel }) {
         <div style={s.col}><label style={s.label}>Birds</label><input type="number" style={s.input} value={f.birdsCount} onChange={set('birdsCount')} /></div>
       </div>
       <div style={s.row}>
-        <input style={s.input} placeholder="Bahadur Pigeon Prize Money / Award" value={f.bahadurPigeon || ''} onChange={set('bahadurPigeon')} />
+        <input style={s.input} placeholder="1st Bahadur Pigeon Prize" value={f.firstBahadurPrize ?? f.bahadurPigeon ?? ''} onChange={set('firstBahadurPrize')} />
+        <input style={s.input} placeholder="Last Bahadur Pigeon Prize" value={f.lastBahadurPrize ?? ''} onChange={set('lastBahadurPrize')} />
       </div>
       <div style={s.row}>
         <input style={s.input} placeholder="1st Prize" value={f.prize1} onChange={set('prize1')} />
