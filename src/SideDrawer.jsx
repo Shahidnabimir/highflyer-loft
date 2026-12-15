@@ -6,7 +6,7 @@ const BUSINESS_INFO = {
   address: 'Tral, Pulwama, Jammu & Kashmir - 192123, India',
   email: 'zoho5780@gmail.com',
   phone: '+91-XXXXXXXXXX',
-  website: 'https://highflyer-loft.vercel.app/'
+  website: 'https://vercel.app'
 };
 
 export default function SideDrawer({ open, onClose, user, userProfile, mainTab, setMainTab, onLogout }) {
@@ -39,11 +39,6 @@ export default function SideDrawer({ open, onClose, user, userProfile, mainTab, 
     onClose();
   };
 
-  const copyId = () => {
-    navigator.clipboard?.writeText(user?.email || user?.uid || '');
-    alert('Copied User ID for Munsif assignment!');
-  };
-
   const confirmLogout = () => {
     if (window.confirm('Are you sure you want to logout?')) {
       onClose();
@@ -68,7 +63,6 @@ export default function SideDrawer({ open, onClose, user, userProfile, mainTab, 
             </div>
           </div>
         );
-
       case 'privacy':
         return (
           <div>
@@ -81,7 +75,8 @@ export default function SideDrawer({ open, onClose, user, userProfile, mainTab, 
           </div>
         );
 
-      case 'terms':
+
+          case 'terms':
         return (
           <div>
             <h3 style={{ marginTop: 0, color: '#064e3b' }}>Terms & Conditions</h3>
@@ -91,7 +86,6 @@ export default function SideDrawer({ open, onClose, user, userProfile, mainTab, 
             <p><strong>4. Governing Law:</strong> Governed by the laws of India, with jurisdiction in Jammu & Kashmir.</p>
           </div>
         );
-
       case 'refund':
         return (
           <div>
@@ -101,7 +95,6 @@ export default function SideDrawer({ open, onClose, user, userProfile, mainTab, 
             <p><strong>3. Timeline:</strong> Email <strong>{BUSINESS_INFO.email}</strong> with your transaction ID within 7 days. Approved refunds are credited to the original payment method within <strong>5–7 business days</strong>.</p>
           </div>
         );
-
       case 'shipping':
         return (
           <div>
@@ -111,12 +104,10 @@ export default function SideDrawer({ open, onClose, user, userProfile, mainTab, 
             <p><strong>3. Support:</strong> Check your active plan inside the Side Drawer. If not updated within 1 hour, email <strong>{BUSINESS_INFO.email}</strong>.</p>
           </div>
         );
-
       default:
         return null;
     }
   };
-
 
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 999, display: 'flex' }}>
@@ -130,17 +121,11 @@ export default function SideDrawer({ open, onClose, user, userProfile, mainTab, 
           <div style={{ fontWeight: 'bold', fontSize: '14px' }}>{user?.displayName || userProfile?.name || 'Loft Flyer'}</div>
           <div style={{ color: '#475569', wordBreak: 'break-all' }}>{user?.email}</div>
           <div style={{ marginTop: '4px', color: '#15803d', fontWeight: 'bold' }}>Plan: Active ({daysLeft} days left)</div>
-          <button type="button" onClick={copyId} style={{ ...s.darkBtn, marginTop: '6px', padding: '5px 8px', fontSize: '11px', width: '100%' }}>📋 Copy My Munsif User ID</button>
         </div>
 
         <div style={{ marginTop: '14px', fontSize: '11px', fontWeight: 'bold', color: '#64748b' }}>NAVIGATION</div>
         {navItems.map((n) => (
-          <button
-            key={n.id}
-            type="button"
-            onClick={() => go(n.id)}
-            style={{ textAlign: 'left', padding: '10px', marginTop: '4px', borderRadius: '8px', border: 'none', cursor: 'pointer', fontWeight: 'bold', background: mainTab === n.id ? '#16a34a' : '#f1f5f9', color: mainTab === n.id ? '#fff' : '#1e293b' }}
-          >
+          <button key={n.id} type="button" onClick={() => go(n.id)} style={{ textAlign: 'left', padding: '10px', marginTop: '4px', borderRadius: '8px', border: 'none', cursor: 'pointer', fontWeight: 'bold', background: mainTab === n.id ? '#16a34a' : '#f1f5f9', color: mainTab === n.id ? '#fff' : '#1e293b' }}>
             {n.label}
           </button>
         ))}
@@ -148,48 +133,25 @@ export default function SideDrawer({ open, onClose, user, userProfile, mainTab, 
         <div style={{ marginTop: '16px', fontSize: '11px', fontWeight: 'bold', color: '#64748b' }}>LEGAL & SUPPORT</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '4px' }}>
           {legalItems.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActivePolicy(item.id)}
-              style={{ textAlign: 'left', padding: '8px 10px', borderRadius: '6px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#334155', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}
-            >
+            <button key={item.id} type="button" onClick={() => setActivePolicy(item.id)} style={{ textAlign: 'left', padding: '8px 10px', borderRadius: '6px', border: 'none', background: '#f8fafc', color: '#334155', fontSize: '12px', cursor: 'pointer' }}>
               {item.label}
             </button>
           ))}
         </div>
 
-        <div style={{ marginTop: 'auto', paddingTop: '12px', borderTop: '1px solid #e2e8f0' }}>
-          <button
-            type="button"
-            onClick={confirmLogout}
-            style={{ width: '100%', padding: '11px', borderRadius: '8px', border: '1.5px solid #dc2626', background: '#fef2f2', color: '#dc2626', fontWeight: 'bold', fontSize: '13px', cursor: 'pointer' }}
-          >
-            🚪 Logout Account
-          </button>
-        </div>
-      </div>
+        <button type="button" onClick={confirmLogout} style={{ ...s.logoutBtn, marginTop: 'auto', width: '100%', padding: '10px' }}>
+          🚪 Logout
+        </button>
 
-      {activePolicy && (
-        <div
-          onClick={(e) => { e.stopPropagation(); setActivePolicy(null); }}
-          style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.7)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{ background: '#fff', borderRadius: '12px', maxWidth: '520px', width: '100%', maxHeight: '82vh', overflowY: 'auto', padding: '20px', fontSize: '13px', color: '#1e293b', lineHeight: '1.55', boxShadow: '0 10px 25px rgba(0,0,0,0.2)' }}
-          >
-            {renderPolicyContent()}
-            <button
-              type="button"
-              onClick={() => setActivePolicy(null)}
-              style={{ marginTop: '16px', width: '100%', padding: '10px', borderRadius: '8px', border: 'none', background: '#064e3b', color: '#fff', fontWeight: 'bold', cursor: 'pointer' }}
-            >
-              Close
-            </button>
+        {activePolicy && (
+          <div onClick={() => setActivePolicy(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.65)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+            <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: '12px', maxWidth: '520px', width: '100%', maxHeight: '80vh', overflowY: 'auto', padding: '18px', fontSize: '13px', color: '#1e293b' }}>
+              {renderPolicyContent()}
+              <button type="button" onClick={() => setActivePolicy(null)} style={{ ...s.darkBtn, marginTop: '14px', width: '100%' }}>Close</button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
