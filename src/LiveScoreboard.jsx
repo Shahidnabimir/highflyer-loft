@@ -46,15 +46,15 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
 
       <ScoreboardHeader tournament={tournament} />
 
-      <div style={{ ...s.card, overflowX: 'auto', padding: '10px' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', textAlign: 'left' }}>
+      <div style={{ ...s.card, overflowX: 'auto', padding: '6px' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11.5px', textAlign: 'left' }}>
           <thead>
-            <tr style={{ background: '#1e3a8a', color: '#fff', textAlign: 'left' }}>
-              <th style={{ padding: '8px 10px', minWidth: '125px' }}>Loft Owner</th>
+            <tr style={{ background: '#1e3a8a', color: '#fff' }}>
+              <th style={{ padding: '7px 8px', whiteSpace: 'nowrap' }}>Loft Owner</th>
               {Array.from({ length: count }, (_, i) => (
-                <th key={i} style={{ padding: '8px', borderLeft: '1px solid #3b82f6', textAlign: 'center' }}>Bird {i + 1}</th>
+                <th key={i} style={{ padding: '7px 6px', borderLeft: '1px solid #3b82f6', textAlign: 'center', whiteSpace: 'nowrap' }}>B{i + 1}</th>
               ))}
-              <th style={{ padding: '8px', borderLeft: '1px solid #3b82f6', background: '#0f172a', textAlign: 'center' }}>Line Total</th>
+              <th style={{ padding: '7px 8px', borderLeft: '1px solid #3b82f6', background: '#0f172a', textAlign: 'center', whiteSpace: 'nowrap' }}>Total</th>
             </tr>
           </thead>
           <tbody>
@@ -62,33 +62,33 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
               const out = getReleaseStatus(tournament, loft).isCancelled;
               const isTop3 = !out && rank < 3 && (loft.totalMinutes || 0) > 0;
               const { releaseTime, borderLine } = getLoftTimes(tournament, loft);
-              const badge = out ? '❌' : rank === 0 && isTop3 ? '🥇 #1' : rank === 1 && isTop3 ? '🥈 #2' : rank === 2 && isTop3 ? '🥉 #3' : `#${rank + 1}`;
+              const badge = out ? '❌' : rank === 0 && isTop3 ? '🥇1' : rank === 1 && isTop3 ? '🥈2' : rank === 2 && isTop3 ? '🥉3' : `#${rank + 1}`;
               return (
                 <tr key={loft.id} style={{ borderBottom: '1px solid #cbd5e1', background: out ? '#fef2f2' : isTop3 ? '#dcfce7' : '#fff', color: '#0f172a' }}>
-                  <td onClick={() => setSelectedLoft({ ...loft, rank: rank + 1, out })} style={{ padding: '8px 10px', textAlign: 'left', cursor: 'pointer', lineHeight: 1.25 }}>
-                    <div style={{ fontWeight: 800, fontSize: '13px', color: isTop3 ? '#14532d' : '#0f172a' }}>{badge} {loft.loftName}</div>
-                    {loft.district && <div style={{ fontSize: '10px', fontWeight: 500, color: '#64748b', marginTop: '2px' }}>({loft.district})</div>}
+                  <td onClick={() => setSelectedLoft({ ...loft, rank: rank + 1, out })} style={{ padding: '6px 8px', cursor: 'pointer', whiteSpace: 'nowrap', lineHeight: 1.2 }}>
+                    <span style={{ fontWeight: 800, fontSize: '12px', color: isTop3 ? '#14532d' : '#0f172a' }}>{badge} {loft.loftName}</span>
+                    {loft.district && <span style={{ fontSize: '10px', color: '#64748b', marginLeft: '4px' }}>({loft.district})</span>}
                   </td>
 
 
                                     {Array.from({ length: count }, (_, i) => {
-                    const time = loft.birds?.[i], firstTime = loft.firstRoofTimes?.[i], st = loft.birdStatuses?.[i], gps = loft.gpsChecks?.[i];
+                    const time = loft.birds?.[i], firstTime = loft.firstRoofTimes?.[i], st = loft.birdStatuses?.[i];
                     const mins = calcBirdMinutes(releaseTime, borderLine, tournament.endTime, time);
                     return (
-                      <td key={i} style={{ padding: '6px', borderLeft: '1px solid #e2e8f0', verticalAlign: 'middle', textAlign: 'center' }}>
+                      <td key={i} style={{ padding: '5px 6px', borderLeft: '1px solid #e2e8f0', textAlign: 'center', whiteSpace: 'nowrap', lineHeight: 1.15 }}>
                         {out ? <span style={{ color: '#dc2626', fontSize: '10px' }}>OUT</span>
-                          : st === 'FALCON' ? <span style={{ color: '#dc2626', fontWeight: 'bold', fontSize: '10px' }}>🦅 FALCON</span>
-                          : st === 'WRONG_LANDING' ? <span style={{ color: '#dc2626', fontWeight: 'bold', fontSize: '10px' }}>🚫 WRONG</span>
-                          : st === 'FLEW_AGAIN' ? <span style={{ color: '#d97706', fontWeight: 'bold', fontSize: '10px' }}>🔄 FLEW AGAIN</span>
-                          : time === 'VOID' ? <span style={{ color: '#dc2626', fontWeight: 'bold', fontSize: '10px' }}>VOID</span>
-                          : time ? <div><strong>✅ {formatTime12h(time)}</strong><div style={{ fontSize: '10px' }}>{mins > 0 ? formatHrsMins(mins) : '⛔ BORDER'}</div>{gps?.lat && <div style={{ fontSize: '9px', color: gps.ok ? '#15803d' : '#b91c1c' }}>📍 {gps.dist}m</div>}</div>
-                          : firstTime ? <div style={{ fontSize: '10px', fontWeight: 'bold', color: '#0369a1' }}>⏳ ROOF: {formatTime12h(firstTime)}</div>
+                          : st === 'FALCON' ? <span style={{ color: '#dc2626', fontWeight: 700, fontSize: '10px' }}>🦅 FALCON</span>
+                          : st === 'WRONG_LANDING' ? <span style={{ color: '#dc2626', fontWeight: 700, fontSize: '10px' }}>🚫 WRONG</span>
+                          : st === 'FLEW_AGAIN' ? <span style={{ color: '#d97706', fontWeight: 700, fontSize: '10px' }}>🔄 FLEW</span>
+                          : time === 'VOID' ? <span style={{ color: '#dc2626', fontWeight: 700, fontSize: '10px' }}>VOID</span>
+                          : time ? <><strong style={{ fontSize: '11px' }}>{formatTime12h(time)}</strong><div style={{ fontSize: '9.5px', color: '#15803d', fontWeight: 700 }}>{mins > 0 ? formatHrsMins(mins) : 'CUT'}</div></>
+                          : firstTime ? <span style={{ fontSize: '10px', fontWeight: 700, color: '#0369a1' }}>⏳ {formatTime12h(firstTime)}</span>
                           : <span style={{ color: '#94a3b8' }}>-</span>}
                       </td>
                     );
                   })}
-                  <td style={{ padding: '8px', borderLeft: '1px solid #cbd5e1', fontWeight: 'bold', fontSize: '12px', textAlign: 'center', color: out ? '#dc2626' : '#166534' }}>
-                    {out ? '❌ OUT (>6 AM)' : formatHrsMins(loft.totalMinutes)}
+                  <td style={{ padding: '6px 8px', borderLeft: '1px solid #cbd5e1', fontWeight: 900, fontSize: '11.5px', textAlign: 'center', whiteSpace: 'nowrap', color: out ? '#dc2626' : '#166534' }}>
+                    {out ? '❌ OUT' : formatHrsMins(loft.totalMinutes)}
                   </td>
                 </tr>
               );
