@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { getAuth } from 'firebase/auth';
 import { getFirestore, doc, updateDoc } from 'firebase/firestore';
 import { s } from './styles.js';
-import { getTourneyStatus, getReleaseStatus, getLoftTimes, getTomorrowStr, calcBirdMinutes, formatHrsMins, calcDistanceMeters } from './tournamentUtils.js';
+import { getTourneyStatus, getReleaseStatus, getLoftDate, getLoftTimes, getTomorrowStr, calcBirdMinutes, formatHrsMins, calcDistanceMeters } from './tournamentUtils.js';
 import MunsifMorningLock from './MunsifMorningLock.jsx';
 import ConfirmActionBox from './ConfirmActionBox.jsx';
 
@@ -15,7 +15,7 @@ export default function MunsifGate({ tournament, user }) {
   const { isEnded } = getTourneyStatus(tournament);
 
   if (isEnded || (!myEmail && !myUid)) return null;
-  const assigned = (tournament.lofts || []).filter((l) => [myEmail, myUid].includes((l.munsifId || '').trim().toLowerCase()) && getReleaseStatus(tournament, l).isToday);
+  const assigned = (tournament.lofts || []).filter((l) => [myEmail, myUid].includes((l.munsifId || '').trim().toLowerCase()));
   if (!assigned.length) return null;
 
   const saveUpdate = async (loftId, patch, logText) => {
@@ -58,7 +58,16 @@ export default function MunsifGate({ tournament, user }) {
   return (
     <div>
       {assigned.map((loft) => {
-        if (!loft.birdsLocked || getReleaseStatus(tournament, loft).isCancelled) return <MunsifMorningLock key={loft.id} tournament={tournament} loft={loft} count={count} onSaveUpdate={saveUpdate} />;
+        const { isToday, isCancelled } = getReleaseStatus(tournament, loft);
+        if (!loft.birdsLocked) {
+          return (
+            <div key={loft.id}>
+              {!isToday && <div style={{ ...s.card, background: '#eff6ff', borderLeft: '4px solid #1e3a8a', fontSize: '12px', color: '#1e3a8a', marginBottom: '6px' }}>👁️ <strong>Munsif Preview Mode:</strong> Flight scheduled for <strong>{getLoftDate(tournament, loft)}</strong>. Review your steps below before 6:00 AM on game day.</div>}
+              {isToday && isCancelled && <div style={{ ...s.card, background: '#fef2f2', borderLeft: '4px solid #dc2626', fontSize: '12px', color: '#991b1b', marginBottom: '6px' }}>⚠️ <strong>Past 6:00 AM Game-Day Cutoff:</strong> Morning lock window for today has passed.</div>}
+              <MunsifMorningLock tournament={tournament} loft={loft} count={count} onSaveUpdate={saveUpdate} isPreview={!isToday} />
+            </div>
+          );
+        }
         const otpReady = (sharedOtp[loft.id] || '').trim() === loft.birdOtp, { releaseTime, borderLine } = getLoftTimes(tournament, loft), act = pendingAct[loft.id];
         return (
           <div key={loft.id} style={{ ...s.card, borderLeft: '4px solid #16a34a' }}>
