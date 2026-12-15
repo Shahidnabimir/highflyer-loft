@@ -6,12 +6,15 @@ import { getBabies, getAgeDays, findPigeonDetails, checkMatingRelation } from ".
 import RecordsList from "./RecordsList.jsx";
 import BirdsRoster from "./BirdsRoster.jsx";
 
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
 export default function BreedingDashboard({ user, userProfile }) {
   const [maleName, setMaleName] = useState("");
   const [femaleName, setFemaleName] = useState("");
   const [pairingDate, setPairingDate] = useState("");
   const [savedPairs, setSavedPairs] = useState([]);
   const [loftBirds, setLoftBirds] = useState([]);
+  const [trashBirds, setTrashBirds] = useState([]);
   const [search, setSearch] = useState("");
   const [viewMode, setViewMode] = useState("roster");
 
@@ -19,7 +22,17 @@ export default function BreedingDashboard({ user, userProfile }) {
     const ids = Array.from(new Set([user.uid, userProfile?.legacyUid].filter(Boolean)));
     const u1 = onSnapshot(query(collection(db, "breeding_pairs"), where("loftId", "in", ids)), (snap) => setSavedPairs(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));
     const u2 = onSnapshot(query(collection(db, "loft_birds"), where("loftId", "in", ids)), (snap) => setLoftBirds(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));
-    return () => { u1(); u2(); };
+    const u3 = onSnapshot(query(collection(db, "deleted_pigeons"), where("loftId", "in", ids)), (snap) => {
+      const now = Date.now();
+      const valid = [];
+      snap.docs.forEach((d) => {
+        const item = { id: d.id, ...d.data() };
+        if (item.deletedAtMs && now - item.deletedAtMs >= THIRTY_DAYS_MS) deleteDoc(doc(db, "deleted_pigeons", d.id)).catch(() => {});
+        else valid.push(item);
+      });
+      setTrashBirds(valid);
+    });
+    return () => { u1(); u2(); u3(); };
   }, [user, userProfile]);
 
   const handleSavePair = async (e) => {
@@ -48,13 +61,33 @@ export default function BreedingDashboard({ user, userProfile }) {
     }
   };
 
-  const handleDeletePigeon = async (name, pairId = null, idx = null) => {
-    if (!window.confirm(`Delete "${name}"?`)) return;
-    for (const b of loftBirds) if (b.name?.toLowerCase() === name.toLowerCase()) await deleteDoc(doc(db, "loft_birds", b.id));
+  const handleMoveToTrash = async (payload) => {
+    await addDoc(collection(db, "deleted_pigeons"), { ...payload, loftId: user.uid, deletedAtMs: Date.now() });
+  };
+
+  const handleDeletePigeon = async (name, pairId = null, idx = null, source = "offspring") => {
+    if (!window.confirm(`Move "${name}" to 30-day Deleted Box?`)) return;
+    let savedData = { name };
     if (pairId !== null && idx !== null) {
       const p = savedPairs.find((x) => x.id === pairId);
+      const targetBaby = p ? getBabies(p)[idx] : null;
+      if (targetBaby) savedData = { ...targetBaby };
       if (p) await updateDoc(doc(db, "breeding_pairs", pairId), { babyNames: getBabies(p).filter((_, i) => i !== idx) });
     }
+    for (const b of loftBirds) if (b.name?.toLowerCase() === name.toLowerCase()) await deleteDoc(doc(db, "loft_birds", b.id));
+    await handleMoveToTrash({ name, source, pairId, birdData: savedData });
+  };
+
+  const handleRestoreFromTrash = async (item) => {
+    if (item.source === "roster") {
+      const hiddenDoc = loftBirds.find((b) => b.hiddenFromRoster && b.name?.toLowerCase() === item.name?.toLowerCase());
+      if (hiddenDoc) await deleteDoc(doc(db, "loft_birds", hiddenDoc.id));
+      else await addDoc(collection(db, "loft_birds"), { loftId: user.uid, name: item.name, gender: item.birdData?.gender || "Male", addedDate: item.birdData?.addedDate || new Date().toISOString().slice(0, 10), createdAt: serverTimestamp() });
+    } else if (item.pairId) {
+      const p = savedPairs.find((x) => x.id === item.pairId);
+      if (p) await updateDoc(doc(db, "breeding_pairs", p.id), { babyNames: [...getBabies(p), item.birdData || { name: item.name, comeDate: new Date().toISOString().slice(0, 10) }] });
+    }
+    await deleteDoc(doc(db, "deleted_pigeons", item.id));
   };
 
   const handleSaveAdult = async (adultBird, selectedGender, makeBreeder, updatedName) => {
@@ -112,16 +145,4 @@ export default function BreedingDashboard({ user, userProfile }) {
               <input type="text" list="female-list" placeholder="Female (Mother) Name / Ring" value={femaleName} onChange={(e) => setFemaleName(e.target.value)} style={s.input} />
               <datalist id="female-list">{rosterFemales.map((b, i) => <option key={b.id || i} value={b.name} />)}</datalist>
             </div>
-            {relationAlert && <div style={{ padding: "8px 12px", borderRadius: 8, fontSize: 13, fontWeight: 700, background: relationAlert.startsWith("SAFE") ? "#ecfdf5" : "#fef3c7", color: relationAlert.startsWith("SAFE") ? "#065f46" : "#b45309" }}>{relationAlert}</div>}
-            <input type="date" value={pairingDate} onChange={(e) => setPairingDate(e.target.value)} style={s.input} />
-            <button type="submit" style={s.greenBtn}>Save Breeding Pair</button>
-          </form>
-        </section>
-      )}
-
-      {viewMode === "roster"
-        ? <BirdsRoster userId={user.uid} loftBirds={loftBirds} savedPairs={savedPairs} onRenameBird={handleRenamePigeon} />
-        : <RecordsList userId={user.uid} viewMode={viewMode} savedPairs={activePairs} moultingBabies={moultingBabies} adultPigeons={adultPigeons} onDelete={handleDeletePair} onSaveAdult={handleSaveAdult} onRenamePigeon={handleRenamePigeon} onDeletePigeon={handleDeletePigeon} />}
-    </>
-  );
-}
+          
