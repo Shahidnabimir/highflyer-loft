@@ -21,7 +21,7 @@ export default function App() {
   const [userProfile, setUserProfile] = useState(() => { try { return JSON.parse(window.localStorage.getItem("hflp_cached_profile")); } catch { return null; } });
   const [dynamicVips, setDynamicVips] = useState([]);
   const [mainTab, setMainTab] = useState("breeding");
-  const APP_VERSION = "2.2";
+ const APP_VERSION = "2.3";
   const [updateAvailable, setUpdateAvailable] = useState(false);
 
   useEffect(() => {
