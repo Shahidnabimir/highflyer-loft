@@ -102,7 +102,7 @@ export default function BreedingDashboard({ user, userProfile }) {
         <div onClick={() => setViewMode("adults")} style={cardStyle("adults")}><div style={s.statLabel}>Adult Pigeons (&gt;104d)</div><div style={{ ...s.statVal, color: "#059669" }}>{adultPigeons.length}</div></div>
       </div>
 
-      {viewMode !== "roster" && (
+      {viewMode === "all" && (
         <section style={s.card}>
           <h3 style={{ margin: "0 0 12px" }}>+ New Breeding Pair</h3>
           <form onSubmit={handleSavePair} style={s.col}>
@@ -121,7 +121,7 @@ export default function BreedingDashboard({ user, userProfile }) {
 
       {viewMode === "roster"
         ? <BirdsRoster userId={user.uid} loftBirds={loftBirds} savedPairs={savedPairs} onRenameBird={handleRenamePigeon} />
-        : <RecordsList viewMode={viewMode} savedPairs={activePairs} moultingBabies={moultingBabies} adultPigeons={adultPigeons} onDelete={handleDeletePair} onSaveAdult={handleSaveAdult} onRenamePigeon={handleRenamePigeon} onDeletePigeon={handleDeletePigeon} />}
+        : <RecordsList userId={user.uid} viewMode={viewMode} savedPairs={activePairs} moultingBabies={moultingBabies} adultPigeons={adultPigeons} onDelete={handleDeletePair} onSaveAdult={handleSaveAdult} onRenamePigeon={handleRenamePigeon} onDeletePigeon={handleDeletePigeon} />}
     </>
   );
 }
