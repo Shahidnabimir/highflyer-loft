@@ -19,7 +19,9 @@ export default function TournamentBoard({ tournament, user, onBack, onEdit, onDe
   const { badge, isRegClosed, isMatchDay, isEnded } = getTourneyStatus(tournament);
   const windowStr = tournament.matchEndDate && tournament.matchEndDate !== tournament.matchDate
     ? `${tournament.matchDate} → ${tournament.matchEndDate}` : tournament.matchDate;
-  const bahadurPrize = tournament.bahadurPigeon || tournament.bahadurPigeonPrize;
+  const fallbackPrize = tournament.bahadurPigeon || tournament.bahadurPigeonPrize;
+  const firstPrize = tournament.firstBahadurPrize || fallbackPrize;
+  const lastPrize = tournament.lastBahadurPrize || fallbackPrize;
 
   const handleEditClick = () => {
     if (typeof onEdit === 'function') onEdit(tournament);
@@ -52,6 +54,7 @@ export default function TournamentBoard({ tournament, user, onBack, onEdit, onDe
     await updateDoc(doc(db, 'tournaments', tournament.id), { lofts: updatedLofts });
   };
 
+
   const removeLoft = async (loftId) => {
     if (!window.confirm('Remove this loft from the tournament?')) return;
     const filtered = (tournament.lofts || []).filter((l) => l.id !== loftId);
@@ -59,7 +62,6 @@ export default function TournamentBoard({ tournament, user, onBack, onEdit, onDe
   };
 
   const sorted = [...(tournament.lofts || [])].sort((a, b) => (b.totalMinutes || 0) - (a.totalMinutes || 0));
-
 
   return (
     <div style={{ color: '#0f172a' }}>
@@ -95,13 +97,16 @@ export default function TournamentBoard({ tournament, user, onBack, onEdit, onDe
             <strong>⏰ Udaan:</strong> {formatTime12h(tournament.releaseTime)} | <strong>Border:</strong> {formatTime12h(tournament.borderLine)} | <strong>Cut-off:</strong> {formatTime12h(tournament.endTime)}
           </div>
           <div style={{ marginTop: '4px', padding: '6px 8px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-            <strong>💰 Prizes:</strong> 🥇 1st: <strong>{tournament.prize1 || '-'}</strong> | 🥈 2nd: <strong>{tournament.prize2 || '-'}</strong> | 🥉 3rd: <strong>{tournament.prize3 || '-'}</strong>
-            {(tournament.firstBahadurPrize || tournament.lastBahadurPrize || bahadurPrize) && (
+            <div><strong>💰 Prizes:</strong> 🥇 1st: <strong>{tournament.prize1 || '-'}</strong> | 🥈 2nd: <strong>{tournament.prize2 || '-'}</strong> | 🥉 3rd: <strong>{tournament.prize3 || '-'}</strong></div>
+            {(firstPrize || lastPrize) && (
               <div style={{ color: '#b91c1c', marginTop: '2px' }}>
-                🥇 <strong>1st Bahadur Prize:</strong> <strong>{tournament.firstBahadurPrize || bahadurPrize || '-'}</strong> | 🦅 <strong>Last Bahadur Prize:</strong> <strong>{tournament.lastBahadurPrize || bahadurPrize || '-'}</strong>
+                🥇 <strong>1st Bahadur Prize:</strong> <strong>{firstPrize || '-'}</strong> | 🦅 <strong>Last Bahadur Prize:</strong> <strong>{lastPrize || '-'}</strong>
               </div>
             )}
           </div>
+        </div>
+      </div>
+
       <div style={{ display: 'grid', gap: '10px', marginBottom: '12px' }}>
         <TournamentControls tournament={tournament} isOwner={isOwner} />
         {isOwner && <BatchMunsifAssign tournament={tournament} />}
