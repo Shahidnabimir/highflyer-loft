@@ -126,7 +126,7 @@ export default function TournamentDashboard({ user, userProfile }) {
     if (munsifMode) {
       return <LiveScoreboard tournament={active} user={user} userProfile={userProfile} munsifOnly={true} onBack={() => { setMunsifMode(false); setActiveId(null); }} />;
     }
-    return isMyOrg(active) ? (
+    return isMyOrg(active) && view === 'mine' ? (
       <TournamentBoard tournament={active} user={user} onBack={() => { setEditing(null); setActiveId(null); }} onEdit={(t) => setEditing(t)} onDelete={handleDeleteTournament} />
     ) : (
       <LiveScoreboard tournament={active} user={user} userProfile={userProfile} munsifOnly={false} onBack={() => setActiveId(null)} />
