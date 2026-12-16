@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://highflyer-loft.vercel.app/sitemap.xml
