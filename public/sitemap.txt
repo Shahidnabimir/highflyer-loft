@@ -1,0 +1,2 @@
+https://highflyer-loft.vercel.app/
+https://highflyer-loft.vercel.app/?scores=1
