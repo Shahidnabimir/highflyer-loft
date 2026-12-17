@@ -2,9 +2,7 @@ import React, { useState, useEffect } from "react";
 import emailjs from "@emailjs/browser";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from "firebase/auth";
 import { getFirestore, collection, query, where, getDocs, doc, getDoc, setDoc, serverTimestamp, onSnapshot } from "firebase/firestore";
-import AuthHeroSvg from "./AuthHeroSvg.jsx";
 import PigeonLogo from "./PigeonLogo.jsx";
-import RegisterSubBox from "./RegisterSubBox.jsx";
 
 const ADMIN_EMAIL = "zoho5780@gmail.com";
 const EMAILJS_SERVICE_ID = "service_s2m1xaf";
@@ -21,14 +19,13 @@ function isFakeUtrPattern(utr) {
 export default function AuthScreen({ auth }) {
   const db = getFirestore();
   const [screen, setScreen] = useState("welcome");
-  const [fullName, setFullName] = useState("");
+  const [loftName, setLoftName] = useState("");
   const [email, setEmail] = useState("");
   const [utr, setUtr] = useState("");
   const [vipList, setVipList] = useState([]);
   const [sentOtp, setSentOtp] = useState("");
   const [userOtp, setUserOtp] = useState("");
   const [loading, setLoading] = useState(false);
-  const [installPrompt, setInstallPrompt] = useState(null);
 
   useEffect(() => {
     return onSnapshot(doc(db, "settings", "vip_access"), (snap) => {
@@ -36,141 +33,130 @@ export default function AuthScreen({ auth }) {
     });
   }, [db]);
 
-  useEffect(() => {
-    const handler = (e) => { e.preventDefault(); setInstallPrompt(e); };
-    window.addEventListener("beforeinstallprompt", handler);
-    return () => window.removeEventListener("beforeinstallprompt", handler);
-  }, []);
-
-  const handleInstall = async () => {
-    if (installPrompt) { installPrompt.prompt(); await installPrompt.userChoice; setInstallPrompt(null); }
-    else alert("To install on phone: Tap Browser Menu (⋮ or Share) → 'Add to Home Screen' / 'Install App'.");
-  };
-
   const internalPass = (mail) => `HFLP_${btoa(mail).slice(0, 14)}_99#`;
   const cleanEmail = email.trim().toLowerCase();
   const isVipEmail = cleanEmail === ADMIN_EMAIL || vipList.includes(cleanEmail);
 
-  const handleSendOtp = async (e, isReg) => {
+  const handleRegisterSubmit = async (e) => {
+    e.preventDefault();
+    if (!loftName.trim() || !cleanEmail.includes("@")) return alert("Enter your Loft Name and a valid Gmail address.");
+    const cleanUtr = utr.replace(/\D/g, "");
+    if (isFakeUtrPattern(cleanUtr)) return alert("❌ Enter a valid 12-digit UPI UTR after paying ₹45.");
+    setLoading(true);
+    try {
+      const userSnap = await getDocs(query(collection(db, "users"), where("email", "==", cleanEmail)));
+      if (!userSnap.empty) { setLoading(false); return alert("This Gmail is already registered! Tap Sign In."); }
+      const usedSnap = await getDoc(doc(db, "used_utrs", cleanUtr));
+      if (usedSnap.exists()) { setLoading(false); return alert("❌ Duplicate UTR! This 12-digit UTR was already submitted."); }
+
+      await setDoc(doc(db, "used_utrs", cleanUtr), {
+        email: cleanEmail, loftName: loftName.trim(), utr: cleanUtr, status: "pending", createdAt: serverTimestamp()
+      });
+      const note = `NEW ₹45 SIGNUP APPROVAL NEEDED\nLoft: ${loftName.trim()}\nGmail: ${cleanEmail}\nUTR: ${cleanUtr}`;
+      emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, { to_email: ADMIN_EMAIL, email: ADMIN_EMAIL, otp_code: note, otp: note, passcode: note, message: note }, { publicKey: EMAILJS_PUBLIC_KEY }).catch(() => {});
+      setScreen("waiting");
+    } catch (err) { alert(err?.message || "Could not submit signup."); }
+    setLoading(false);
+  };
+
+
+  const handleSendLoginOtp = async (e) => {
     e.preventDefault();
     if (!cleanEmail.includes("@")) return alert("Enter a valid Gmail address.");
     setLoading(true);
     try {
-      const snap = await getDocs(query(collection(db, "users"), where("email", "==", cleanEmail)));
-      const vipSnap = await getDoc(doc(db, "settings", "vip_access"));
-      const freshVips = vipSnap.exists() ? (vipSnap.data().emails || []).map((m) => String(m).toLowerCase().trim()) : vipList;
-      const isVip = cleanEmail === ADMIN_EMAIL || freshVips.includes(cleanEmail);
+      const userSnap = await getDocs(query(collection(db, "users"), where("email", "==", cleanEmail)));
+      const utrSnap = await getDocs(query(collection(db, "used_utrs"), where("email", "==", cleanEmail)));
+      const approvedUtr = utrSnap.docs.find((d) => d.data().status === "approved");
+      const pendingUtr = utrSnap.docs.find((d) => d.data().status === "pending");
 
-      if (!isReg && snap.empty && !isVip) {
+      if (userSnap.empty && !approvedUtr && !isVipEmail) {
         setLoading(false);
-        return alert("❌ Account not found! Tap 'Create New Account' first.");
-      }
-      if (isReg && !snap.empty) {
-        setLoading(false);
-        return alert("This Gmail is already registered! Please use Sign In instead.");
-      }
-
-      const cleanUtr = utr.replace(/\D/g, "");
-      if (isReg && !isVip) {
-        if (isFakeUtrPattern(cleanUtr)) {
-          setLoading(false);
-          return alert("❌ Invalid or fake 12-digit UTR! Pay ₹45 via GPay/PhonePe and enter the real 12-digit UPI UTR.");
-        }
-        const usedSnap = await getDoc(doc(db, "used_utrs", cleanUtr));
-        const dupUserSnap = await getDocs(query(collection(db, "users"), where("lastUtr", "==", cleanUtr)));
-        if (usedSnap.exists() || !dupUserSnap.empty) {
-          setLoading(false);
-          return alert("❌ Duplicate UTR! This 12-digit UTR has already been used on another Gmail account.");
-        }
+        if (pendingUtr) return alert("⏳ Your ₹45 payment is still waiting for Admin approval. Please wait and try Sign In again after approval.");
+        return alert("❌ Account not found! Tap 'Create New Account' and submit your ₹45 UTR first.");
       }
 
       const code = String(Math.floor(100000 + Math.random() * 900000));
       await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, { to_email: cleanEmail, email: cleanEmail, otp_code: code, otp: code, passcode: code }, { publicKey: EMAILJS_PUBLIC_KEY });
-      if (isReg && !isVip && cleanUtr) {
-        const note = `NEW ₹45 PAYMENT (SIGNUP)\nName: ${fullName.trim()}\nGmail: ${cleanEmail}\nUTR: ${cleanUtr}\nVerify in GPay before approving!`;
-        emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, { to_email: ADMIN_EMAIL, email: ADMIN_EMAIL, otp_code: note, otp: note, passcode: note, message: note }, { publicKey: EMAILJS_PUBLIC_KEY }).catch(() => {});
-      }
       setSentOtp(code);
       alert(`6-digit OTP sent to ${cleanEmail}!`);
     } catch (err) { alert(err?.text || err?.message || "Failed to send OTP"); }
     setLoading(false);
   };
 
-
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
-    if (userOtp.trim() !== sentOtp) return alert("Incorrect 6-digit OTP! Check your Gmail and try again.");
-    const cleanUtr = utr.replace(/\D/g, "");
+    if (userOtp.trim() !== sentOtp) return alert("Incorrect 6-digit OTP!");
     setLoading(true);
     try {
       window.localStorage.setItem("hflp_new_login", "1");
-      if (fullName.trim()) window.localStorage.setItem("hflp_name", fullName.trim());
-      if (!isVipEmail && cleanUtr) window.localStorage.setItem("hflp_utr", cleanUtr);
+      const utrSnap = await getDocs(query(collection(db, "used_utrs"), where("email", "==", cleanEmail)));
+      const approvedDoc = utrSnap.docs.find((d) => d.data().status === "approved");
+      const approvedData = approvedDoc?.data();
+      if (approvedData?.loftName) window.localStorage.setItem("hflp_name", approvedData.loftName);
+
       let cred;
       try { cred = await signInWithEmailAndPassword(auth, cleanEmail, internalPass(cleanEmail)); }
       catch { cred = await createUserWithEmailAndPassword(auth, cleanEmail, internalPass(cleanEmail)); }
-      if (!isVipEmail && cleanUtr.length === 12 && cred?.user?.uid) {
-        await setDoc(doc(db, "used_utrs", cleanUtr), {
-          email: cleanEmail, uid: cred.user.uid, createdAt: serverTimestamp()
-        }).catch(() => {});
+
+      if (approvedData && cred?.user?.uid) {
+        const expiryMs = approvedData.subscriptionExpiryMs || (Date.now() + 180 * 24 * 60 * 60 * 1000);
+        await setDoc(doc(db, "users", cred.user.uid), {
+          email: cleanEmail, loftName: approvedData.loftName || "", ownerName: approvedData.loftName || "",
+          lastUtr: approvedData.utr || "", paymentStatus: "paid", subscriptionExpiryMs: expiryMs
+        }, { merge: true }).catch(() => {});
       }
     } catch (err) { alert(err.message.replace("Firebase:", "").trim()); }
     setLoading(false);
   };
 
-  const pillInput = { width: "100%", padding: "10px 14px", borderRadius: 12, border: "none", background: "#e8f0ea", color: "#0f172a", fontSize: 13, boxSizing: "border-box" };
-  const greenPill = { width: "100%", padding: "12px", borderRadius: 22, border: "none", background: "#2e6f40", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer" };
+  const inp = { width: "100%", padding: "11px 14px", borderRadius: 12, border: "none", background: "#e8f0ea", color: "#0f172a", fontSize: 13, boxSizing: "border-box" };
+  const btn = { width: "100%", padding: "12px", borderRadius: 14, border: "none", background: "#10b981", color: "#022c22", fontWeight: 800, fontSize: 14, cursor: "pointer" };
 
-  if (screen === "welcome") {
-    return (
-      <div style={{ minHeight: "100vh", background: "linear-gradient(170deg, #022c22 0%, #064e3b 48%, #0f172a 100%)", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "36px 22px 28px", color: "#fff", boxSizing: "border-box" }}>
-        <div style={{ textAlign: "center", marginTop: 12 }}>
-          <div style={{ display: "inline-flex", padding: 6, borderRadius: "50%", background: "rgba(52,211,153,0.18)", border: "2px solid #34d399", boxShadow: "0 8px 24px rgba(0,0,0,0.35)" }}>
-            <PigeonLogo size={84} />
-          </div>
-          <div style={{ marginTop: 12, fontSize: 11, fontWeight: 800, letterSpacing: 2, color: "#6ee7b7", textTransform: "uppercase" }}>High-Flyer Loft Pro</div>
-          <h1 style={{ fontSize: 28, lineHeight: 1.2, margin: "8px 0 10px", fontWeight: 800 }}>Complete Loft &<br />Tournament Manager</h1>
-          <p style={{ margin: 0, fontSize: 13, color: "#a7f3d0", opacity: 0.9 }}>Pedigree • Flying Logs • Live Munsif Scoreboards</p>
-        </div>
-        <div style={{ width: "100%", maxWidth: 380, margin: "0 auto", display: "grid", gap: 10 }}>
-          <button type="button" onClick={() => { setScreen("login"); setSentOtp(""); }} style={{ width: "100%", padding: 14, borderRadius: 14, border: "none", background: "#10b981", color: "#022c22", fontWeight: 800, fontSize: 15, cursor: "pointer", boxShadow: "0 4px 14px rgba(16,185,129,0.4)" }}>🔑 Sign In to My Loft</button>
-          <button type="button" onClick={() => { setScreen("register"); setSentOtp(""); }} style={{ width: "100%", padding: 13, borderRadius: 14, border: "1.5px solid rgba(255,255,255,0.3)", background: "rgba(255,255,255,0.1)", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>✨ Create New Account (₹45 / 6 Months)</button>
-          <div style={{ height: 1, background: "rgba(255,255,255,0.12)", margin: "4px 0" }} />
-          <button type="button" onClick={() => { window.location.search = "?scores=1"; }} style={{ width: "100%", padding: 12, borderRadius: 14, border: "1px solid #fbbf24", background: "rgba(251,191,36,0.14)", color: "#fde68a", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>🏆 Watch Live Scoreboards (No Login)</button>
-          <button type="button" onClick={handleInstall} style={{ width: "100%", padding: 10, borderRadius: 12, border: "none", background: "transparent", color: "#6ee7b7", fontSize: 12, fontWeight: 700, cursor: "pointer", textDecoration: "underline" }}>📲 Install Full-Screen App on Phone</button>
-        </div>
-      </div>
-    );
-  }
-
-  const isReg = screen === "register";
   return (
-    <div style={{ minHeight: "100vh", background: "#e2ece5", display: "flex", alignItems: "center", justifyContent: "center", padding: 14 }}>
-      <div style={{ width: "100%", maxWidth: 370, background: "#fff", borderRadius: 26, overflow: "hidden", boxShadow: "0 12px 30px rgba(6,78,59,0.15)" }}>
-        <AuthHeroSvg onBack={() => { setScreen("welcome"); setSentOtp(""); }} />
-        <div style={{ padding: "8px 24px 24px", textAlign: "center" }}>
-          <h2 style={{ margin: "0 0 4px", color: "#14532d", fontSize: 22 }}>{isReg ? "Register" : "Welcome Back"}</h2>
-          <p style={{ margin: "0 0 14px", fontSize: 12, color: "#64748b" }}>{isReg ? "Pay ₹45 (6 Months) & verify 6-digit OTP" : "Enter Gmail to receive 6-digit OTP"}</p>
-          {!sentOtp ? (
-            <form onSubmit={(e) => handleSendOtp(e, isReg)} style={{ display: "grid", gap: 10 }}>
-              {isReg && <input type="text" placeholder="👤 Full Name / Loft Name *" value={fullName} onChange={(e) => setFullName(e.target.value)} required style={pillInput} />}
-              <input type="email" placeholder="✉️ user@gmail.com *" value={email} onChange={(e) => setEmail(e.target.value)} required style={pillInput} />
-              {isVipEmail && (
-                <div style={{ background: "#ecfdf5", border: "1.5px solid #10b981", borderRadius: 12, padding: 10, fontSize: 12, fontWeight: 700, color: "#065f46" }}>
-                  ⭐ VIP Free Access Approved — No ₹45 Payment Needed!
-                </div>
-              )}
-              {isReg && !isVipEmail && <RegisterSubBox utr={utr} setUtr={setUtr} pillInput={pillInput} />}
-              <button type="submit" disabled={loading} style={greenPill}>{loading ? "Checking & Sending OTP..." : "Send 6-Digit OTP"}</button>
-            </form>
-          ) : (
-            <form onSubmit={handleVerifyOtp} style={{ display: "grid", gap: 10 }}>
-              <input type="text" maxLength={6} placeholder="Enter 6-Digit OTP from Gmail *" value={userOtp} onChange={(e) => setUserOtp(e.target.value)} required style={{ ...pillInput, textAlign: "center", letterSpacing: 6, fontWeight: 800, fontSize: 18 }} />
-              <button type="submit" disabled={loading} style={greenPill}>{loading ? "Verifying..." : "Verify & Open Loft"}</button>
-              <button type="button" onClick={() => setSentOtp("")} style={{ background: "none", border: "none", color: "#15803d", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Change Gmail / Resend OTP</button>
-            </form>
-          )}
-        </div>
+    <div style={{ minHeight: "100vh", background: "linear-gradient(170deg, #022c22 0%, #064e3b 48%, #0f172a 100%)", display: "flex", flexDirection: "column", justifyContent: "center", padding: "24px 18px", color: "#fff", boxSizing: "border-box" }}>
+      <div style={{ maxWidth: 380, width: "100%", margin: "0 auto", textAlign: "center" }}>
+        <div style={{ display: "inline-flex", padding: 6, borderRadius: "50%", background: "rgba(52,211,153,0.18)", border: "2px solid #34d399" }}><PigeonLogo size={74} /></div>
+        <h2 style={{ margin: "10px 0 4px", fontSize: 22, fontWeight: 900 }}>High-Flyer Loft</h2>
+        <p style={{ margin: "0 0 18px", fontSize: 12, color: "#a7f3d0" }}>Live Kabootar Baazi Scoreboard &amp; Loft Manager</p>
+
+        {screen === "welcome" && (
+          <div style={{ display: "grid", gap: 10 }}>
+            <button type="button" onClick={() => { setScreen("login"); setSentOtp(""); }} style={btn}>🔑 Sign In to My Loft</button>
+            <button type="button" onClick={() => setScreen("register")} style={{ ...btn, background: "rgba(255,255,255,0.12)", color: "#fff", border: "1.5px solid rgba(255,255,255,0.3)" }}>✨ Create New Account (₹45 / 6 Months)</button>
+            <button type="button" onClick={() => { window.location.search = "?scores=1"; }} style={{ ...btn, background: "#1e3a8a", color: "#fff" }}>📊 View Live Tournament Scores</button>
+          </div>
+        )}
+
+        {screen === "register" && (
+          <form onSubmit={handleRegisterSubmit} style={{ display: "grid", gap: 10, textAlign: "left", background: "rgba(255,255,255,0.08)", padding: 16, borderRadius: 14 }}>
+            <strong style={{ fontSize: 14, color: "#6ee7b7" }}>New Account Registration (₹45)</strong>
+            <input style={inp} placeholder="Loft Name *" value={loftName} onChange={(e) => setLoftName(e.target.value)} required />
+            <input type="email" style={inp} placeholder="Gmail Address *" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <input style={inp} placeholder="12-Digit UPI UTR Number *" maxLength={12} value={utr} onChange={(e) => setUtr(e.target.value)} required />
+            <button type="submit" disabled={loading} style={btn}>{loading ? "Submitting..." : "Submit for Admin Approval"}</button>
+            <button type="button" onClick={() => setScreen("welcome")} style={{ background: "none", border: "none", color: "#a7f3d0", fontSize: 12, cursor: "pointer" }}>← Back</button>
+          </form>
+        )}
+
+        {screen === "waiting" && (
+          <div style={{ background: "rgba(255,255,255,0.1)", padding: 18, borderRadius: 14, border: "1.5px solid #34d399" }}>
+            <div style={{ fontSize: 32 }}>⏳</div>
+            <h3 style={{ margin: "6px 0", color: "#6ee7b7" }}>Request Submitted!</h3>
+            <p style={{ fontSize: 13, lineHeight: 1.5, color: "#ecfdf5" }}>Please wait for Admin approval of your ₹45 payment (UTR: <strong>{utr}</strong>). Once approved, tap <strong>Sign In</strong> below to receive your 6-digit OTP.</p>
+            <button type="button" onClick={() => { setScreen("login"); setSentOtp(""); }} style={btn}>🔑 Go to Sign In</button>
+          </div>
+        )}
+
+        {screen === "login" && (
+          <form onSubmit={sentOtp ? handleVerifyOtp : handleSendLoginOtp} style={{ display: "grid", gap: 10, textAlign: "left", background: "rgba(255,255,255,0.08)", padding: 16, borderRadius: 14 }}>
+            <strong style={{ fontSize: 14, color: "#6ee7b7" }}>Sign In (Approved Accounts)</strong>
+            <input type="email" style={inp} placeholder="Registered Gmail Address *" value={email} onChange={(e) => setEmail(e.target.value)} disabled={Boolean(sentOtp)} required />
+            {sentOtp && <input style={inp} placeholder="Enter 6-Digit Gmail OTP *" maxLength={6} value={userOtp} onChange={(e) => setUserOtp(e.target.value)} required />}
+            <button type="submit" disabled={loading} style={btn}>{loading ? "Please wait..." : sentOtp ? "✅ Verify OTP & Enter Loft" : "📩 Send Login OTP"}</button>
+            <button type="button" onClick={() => { setScreen("welcome"); setSentOtp(""); }} style={{ background: "none", border: "none", color: "#a7f3d0", fontSize: 12, cursor: "pointer" }}>← Back</button>
+          </form>
+        )}
       </div>
     </div>
   );
