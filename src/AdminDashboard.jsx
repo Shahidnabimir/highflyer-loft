@@ -5,13 +5,14 @@ import { s } from "./styles.js";
 import AdminVipBox from "./AdminVipBox.jsx";
 import AdminOrganiserBox from "./AdminOrganiserBox.jsx";
 
-export default function AdminDashboard({ user, userProfile, onLogout, appVersion = "2.0", onCheckUpdate, daysRemaining = 0 }) {
+export default function AdminDashboard({ user, userProfile, onLogout, appVersion = "2.3", onCheckUpdate, daysRemaining = 0 }) {
   const db = getFirestore();
   const [ownerName, setOwnerName] = useState("");
   const [loftName, setLoftName] = useState("");
   const [clubCity, setClubCity] = useState("");
   const [saving, setSaving] = useState(false);
   const [allUsers, setAllUsers] = useState([]);
+  const [pendingUtrs, setPendingUtrs] = useState([]);
   const [freeEmail, setFreeEmail] = useState("");
   const [granting, setGranting] = useState(false);
 
@@ -30,6 +31,13 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
     if (!isAdmin) return;
     return onSnapshot(collection(db, "users"), (snap) => {
       setAllUsers(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    });
+  }, [db, isAdmin]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    return onSnapshot(query(collection(db, "used_utrs"), where("status", "==", "pending")), (snap) => {
+      setPendingUtrs(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     });
   }, [db, isAdmin]);
 
@@ -54,20 +62,28 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
     setGranting(false);
   };
 
-  const handleApprove180Days = async (targetUser) => {
+  const handleApprove180Days = async (item) => {
     const expiryMs = Date.now() + 180 * 24 * 60 * 60 * 1000;
-    await updateDoc(doc(db, "users", targetUser.id), { paymentStatus: "paid", subscriptionExpiry: new Date(expiryMs).toISOString(), subscriptionExpiryMs: expiryMs });
-    alert(`Activated 6-Month (180 days) plan for ${targetUser.email}!`);
+    if (item.isPreSignup) {
+      await updateDoc(doc(db, "used_utrs", item.id), { status: "approved", subscriptionExpiryMs: expiryMs });
+    } else {
+      await updateDoc(doc(db, "users", item.id), { paymentStatus: "paid", subscriptionExpiry: new Date(expiryMs).toISOString(), subscriptionExpiryMs: expiryMs });
+      if (item.lastUtr) await updateDoc(doc(db, "used_utrs", String(item.lastUtr)), { status: "approved", subscriptionExpiryMs: expiryMs }).catch(() => {});
+    }
+    alert(`Approved 180-day plan for ${item.email}! They can now tap Sign In to receive their OTP.`);
   };
 
-  const handleRejectFakeUtr = async (targetUser) => {
-    if (!window.confirm(`Reject UTR ${targetUser.lastUtr} for ${targetUser.email} because no ₹45 payment was received?`)) return;
-    await updateDoc(doc(db, "users", targetUser.id), { paymentStatus: "rejected" });
-    if (targetUser.lastUtr) {
-      await deleteDoc(doc(db, "used_utrs", String(targetUser.lastUtr))).catch(() => {});
+  const handleRejectFakeUtr = async (item) => {
+    if (!window.confirm(`Reject UTR ${item.lastUtr || item.id} for ${item.email}?`)) return;
+    if (item.isPreSignup) {
+      await deleteDoc(doc(db, "used_utrs", item.id));
+    } else {
+      await updateDoc(doc(db, "users", item.id), { paymentStatus: "rejected" });
+      if (item.lastUtr) await deleteDoc(doc(db, "used_utrs", String(item.lastUtr))).catch(() => {});
     }
-    alert(`Rejected fake/unpaid UTR for ${targetUser.email}.`);
+    alert(`Rejected UTR for ${item.email}.`);
   };
+
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
@@ -89,8 +105,7 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
     setSaving(false);
   };
 
-
-   const handleLogoutClick = () => {
+  const handleLogoutClick = () => {
     if (window.confirm("Are you sure you want to logout?")) {
       if (onLogout) onLogout();
       else signOut(getAuth());
@@ -98,7 +113,10 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
   };
 
   const cleanInput = { ...s.input, background: "#fff", color: "#0f172a" };
-  const waitingApprovals = allUsers.filter((u) => u.paymentStatus === "pending" || (u.paymentStatus === "unpaid" && u.lastUtr));
+  const waitingApprovals = [
+    ...pendingUtrs.map((p) => ({ id: p.id, email: p.email, ownerName: p.loftName, lastUtr: p.utr || p.id, isPreSignup: true })),
+    ...allUsers.filter((u) => u.paymentStatus === "pending" || (u.paymentStatus === "unpaid" && u.lastUtr))
+  ];
 
   return (
     <div>
@@ -195,4 +213,3 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
     </div>
   );
 }
-
