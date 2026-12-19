@@ -5,7 +5,7 @@ import { getFirestore, collection, query, where, getDocs, doc, getDoc, setDoc, s
 import PigeonLogo from "./PigeonLogo.jsx";
 
 const ADMIN_EMAIL = "zoho5780@gmail.com";
-const DEFAULT_UPI_ID = "YOUR_UPI_ID@okicici";
+const DEFAULT_UPI_ID = "shahidsoob5780@okhdfcbank";
 const EMAILJS_SERVICE_ID = "service_s2m1xaf";
 const EMAILJS_TEMPLATE_ID = "template_cbkwzvn";
 const EMAILJS_PUBLIC_KEY = "f5-_hqgKBMHPvfz2L";
