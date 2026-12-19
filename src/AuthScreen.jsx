@@ -5,6 +5,7 @@ import { getFirestore, collection, query, where, getDocs, doc, getDoc, setDoc, s
 import PigeonLogo from "./PigeonLogo.jsx";
 
 const ADMIN_EMAIL = "zoho5780@gmail.com";
+const DEFAULT_UPI_ID = "shahidsoob5780@okhdfcbank"; // <-- REPLACE WITH YOUR ACTUAL UPI ID
 const EMAILJS_SERVICE_ID = "service_s2m1xaf";
 const EMAILJS_TEMPLATE_ID = "template_cbkwzvn";
 const EMAILJS_PUBLIC_KEY = "f5-_hqgKBMHPvfz2L";
@@ -23,19 +24,36 @@ export default function AuthScreen({ auth }) {
   const [email, setEmail] = useState("");
   const [utr, setUtr] = useState("");
   const [vipList, setVipList] = useState([]);
+  const [upiId, setUpiId] = useState(DEFAULT_UPI_ID);
+  const [copied, setCopied] = useState(false);
   const [sentOtp, setSentOtp] = useState("");
   const [userOtp, setUserOtp] = useState("");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    return onSnapshot(doc(db, "settings", "vip_access"), (snap) => {
+    const unsubVip = onSnapshot(doc(db, "settings", "vip_access"), (snap) => {
       setVipList(snap.exists() ? (snap.data().emails || []).map((m) => String(m).toLowerCase().trim()) : []);
     });
+    const unsubPay = onSnapshot(doc(db, "settings", "payment"), (snap) => {
+      if (snap.exists() && snap.data().upiId) {
+        setUpiId(String(snap.data().upiId).trim());
+      }
+    });
+    return () => {
+      unsubVip();
+      unsubPay();
+    };
   }, [db]);
 
   const internalPass = (mail) => `HFLP_${btoa(mail).slice(0, 14)}_99#`;
   const cleanEmail = email.trim().toLowerCase();
   const isVipEmail = cleanEmail === ADMIN_EMAIL || vipList.includes(cleanEmail);
+
+  const handleCopyUpi = () => {
+    navigator.clipboard.writeText(upiId);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   const handleRegisterSubmit = async (e) => {
     e.preventDefault();
@@ -58,7 +76,6 @@ export default function AuthScreen({ auth }) {
     } catch (err) { alert(err?.message || "Could not submit signup."); }
     setLoading(false);
   };
-
 
   const handleSendLoginOtp = async (e) => {
     e.preventDefault();
@@ -131,33 +148,27 @@ export default function AuthScreen({ auth }) {
         {screen === "register" && (
           <form onSubmit={handleRegisterSubmit} style={{ display: "grid", gap: 10, textAlign: "left", background: "rgba(255,255,255,0.08)", padding: 16, borderRadius: 14 }}>
             <strong style={{ fontSize: 14, color: "#6ee7b7" }}>New Account Registration (₹45)</strong>
+
+            <div style={{ background: "rgba(0,0,0,0.28)", border: "1px solid #10b981", borderRadius: 10, padding: 12, textAlign: "center" }}>
+              <div style={{ fontSize: 12, color: "#d1fae5", marginBottom: 6 }}>
+                Pay <strong>₹45</strong> via GPay / PhonePe / Paytm &amp; enter the 12-digit UTR below:
+              </div>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, marginBottom: 8 }}>
+                <span style={{ fontSize: 14, fontWeight: 800, color: "#fff", letterSpacing: 0.4 }}>{upiId}</span>
+                <button
+                  type="button"
+                  onClick={handleCopyUpi}
+                  style={{ background: "#10b981", color: "#022c22", border: "none", borderRadius: 6, padding: "4px 10px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}
+                >
+                  {copied ? "✓ Copied" : "Copy UPI"}
+                </button>
+              </div>
+              <a
+                href={`upi://pay?pa=${encodeURIComponent(upiId)}&pn=HighFlyerLoft&am=45&cu=INR`}
+                style={{ display: "inline-block", fontSize: 12, fontWeight: 700, color: "#34d399", textDecoration: "underline" }}
+              >
+                📲 Tap here to pay ₹45 directly in UPI App
+              </a>
+            </div>
+
             <input style={inp} placeholder="Loft Name *" value={loftName} onChange={(e) => setLoftName(e.target.value)} required />
-            <input type="email" style={inp} placeholder="Gmail Address *" value={email} onChange={(e) => setEmail(e.target.value)} required />
-            <input style={inp} placeholder="12-Digit UPI UTR Number *" maxLength={12} value={utr} onChange={(e) => setUtr(e.target.value)} required />
-            <button type="submit" disabled={loading} style={btn}>{loading ? "Submitting..." : "Submit for Admin Approval"}</button>
-            <button type="button" onClick={() => setScreen("welcome")} style={{ background: "none", border: "none", color: "#a7f3d0", fontSize: 12, cursor: "pointer" }}>← Back</button>
-          </form>
-        )}
-
-        {screen === "waiting" && (
-          <div style={{ background: "rgba(255,255,255,0.1)", padding: 18, borderRadius: 14, border: "1.5px solid #34d399" }}>
-            <div style={{ fontSize: 32 }}>⏳</div>
-            <h3 style={{ margin: "6px 0", color: "#6ee7b7" }}>Request Submitted!</h3>
-            <p style={{ fontSize: 13, lineHeight: 1.5, color: "#ecfdf5" }}>Please wait for Admin approval of your ₹45 payment (UTR: <strong>{utr}</strong>). Once approved, tap <strong>Sign In</strong> below to receive your 6-digit OTP.</p>
-            <button type="button" onClick={() => { setScreen("login"); setSentOtp(""); }} style={btn}>🔑 Go to Sign In</button>
-          </div>
-        )}
-
-        {screen === "login" && (
-          <form onSubmit={sentOtp ? handleVerifyOtp : handleSendLoginOtp} style={{ display: "grid", gap: 10, textAlign: "left", background: "rgba(255,255,255,0.08)", padding: 16, borderRadius: 14 }}>
-            <strong style={{ fontSize: 14, color: "#6ee7b7" }}>Sign In (Approved Accounts)</strong>
-            <input type="email" style={inp} placeholder="Registered Gmail Address *" value={email} onChange={(e) => setEmail(e.target.value)} disabled={Boolean(sentOtp)} required />
-            {sentOtp && <input style={inp} placeholder="Enter 6-Digit Gmail OTP *" maxLength={6} value={userOtp} onChange={(e) => setUserOtp(e.target.value)} required />}
-            <button type="submit" disabled={loading} style={btn}>{loading ? "Please wait..." : sentOtp ? "✅ Verify OTP & Enter Loft" : "📩 Send Login OTP"}</button>
-            <button type="button" onClick={() => { setScreen("welcome"); setSentOtp(""); }} style={{ background: "none", border: "none", color: "#a7f3d0", fontSize: 12, cursor: "pointer" }}>← Back</button>
-          </form>
-        )}
-      </div>
-    </div>
-  );
-}
