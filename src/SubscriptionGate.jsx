@@ -34,7 +34,7 @@ export default function SubscriptionGate({ user, userProfile, onLogout }) {
     setTimeout(() => setCopied(false), 2500);
   };
 
-    const handleSubmitUtr = async (e) => {
+  const handleSubmitUtr = async (e) => {
     e.preventDefault();
     const cleanUtr = utr.replace(/\D/g, "");
     if (isFakeUtrPattern(cleanUtr)) {
@@ -42,14 +42,14 @@ export default function SubscriptionGate({ user, userProfile, onLogout }) {
     }
     setSubmitting(true);
     try {
-      // 1. Check duplicate UTR directly in used_utrs (No blocked users collection scan!)
       const usedSnap = await getDoc(doc(db, "used_utrs", cleanUtr));
-      if (usedSnap.exists()) {
+      const dupSnap = await getDocs(query(collection(db, "users"), where("lastUtr", "==", cleanUtr)));
+      const usedByOther = dupSnap.docs.some((d) => d.id !== user.uid);
+      if (usedSnap.exists() || usedByOther) {
         setSubmitting(false);
-        return alert("❌ Duplicate UTR! This 12-digit UTR has already been submitted.");
+        return alert("❌ Duplicate UTR! This 12-digit UTR has already been used.");
       }
 
-      // 2. Save pending UTR for Admin 1-Click Approval
       await setDoc(doc(db, "used_utrs", cleanUtr), {
         email: user.email,
         uid: user.uid,
@@ -59,7 +59,6 @@ export default function SubscriptionGate({ user, userProfile, onLogout }) {
         createdAt: serverTimestamp()
       });
 
-      // 3. Lock the user's screen on "Payment Verification Pending"
       await updateDoc(doc(db, "users", user.uid), {
         paymentStatus: "pending",
         lastUtr: cleanUtr,
@@ -69,14 +68,12 @@ export default function SubscriptionGate({ user, userProfile, onLogout }) {
 
       const note = `NEW ₹45 PAYMENT (GATE)\nGmail: ${user.email}\nUTR: ${cleanUtr}\nRef: ${autoRef}\nVerify in GPay before approving!`;
       emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, { to_email: ADMIN_EMAIL, email: ADMIN_EMAIL, otp_code: note, otp: note, passcode: note, message: note }, { publicKey: EMAILJS_PUBLIC_KEY }).catch(() => {});
-      alert("✅ UTR Submitted! Your account is now waiting for Admin approval.");
+      alert("✅ Payment submitted! Your 6-month (180 days) plan will unlock once verified.");
     } catch (err) {
       alert(err.message);
     }
     setSubmitting(false);
   };
-
-  
 
   const handleRefreshAccess = async () => {
     if ("caches" in window) {
@@ -95,6 +92,13 @@ export default function SubscriptionGate({ user, userProfile, onLogout }) {
           <h2 style={{ margin: "8px 0 4px", color: "#0f172a" }}>₹45 / 6 Months</h2>
           <p style={{ margin: 0, fontSize: 12, color: "#64748b" }}>Account: <strong>{user.email}</strong></p>
         </div>
+
+        {userProfile?.paymentStatus === "trial" && (
+          <div style={{ padding: 10, borderRadius: 10, background: "#fef3c7", border: "1px solid #f59e0b", textAlign: "center", marginBottom: 12, fontSize: 12, color: "#92400e" }}>
+            <strong>⏳ Your 5-Day Free Trial Has Ended</strong><br />
+            Your loft &amp; pigeon data is safely saved. Pay ₹45 below to unlock 6 months of access.
+          </div>
+        )}
 
         {isRejected && (
           <div style={{ padding: 12, borderRadius: 10, background: "#fef2f2", border: "1px solid #fecaca", textAlign: "center", marginBottom: 12, fontSize: 12, color: "#991b1b" }}>
