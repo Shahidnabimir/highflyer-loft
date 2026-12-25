@@ -21,7 +21,7 @@ export default function App() {
   const [userProfile, setUserProfile] = useState(() => { try { return JSON.parse(window.localStorage.getItem("hflp_cached_profile")); } catch { return null; } });
   const [dynamicVips, setDynamicVips] = useState([]);
   const [mainTab, setMainTab] = useState("breeding");
- const APP_VERSION = "2.3";
+  const APP_VERSION = "2.3";
   const [updateAvailable, setUpdateAvailable] = useState(false);
 
   useEffect(() => {
@@ -54,7 +54,22 @@ export default function App() {
           const oldSnap = await getDocs(query(collection(db, "users"), where("email", "==", cleanMail)));
           const oldDoc = !oldSnap.empty ? oldSnap.docs[0] : null;
           const oldData = oldDoc ? oldDoc.data() : null;
-          await setDoc(userRef, { email: cleanMail, ownerName: oldData?.ownerName || u.displayName || "", loftName: oldData?.loftName || "", clubCity: oldData?.clubCity || "", legacyUid: oldDoc ? oldDoc.id : "", role: "user", status: "active", paymentStatus: oldData?.paymentStatus || "unpaid", subscriptionExpiryMs: oldData?.subscriptionExpiryMs || 0, activeSessionId: deviceId, createdAt: serverTimestamp() });
+          const savedLoftName = window.localStorage.getItem("hflp_name") || "";
+          const fiveDaysMs = Date.now() + 5 * 24 * 60 * 60 * 1000;
+
+          await setDoc(userRef, {
+            email: cleanMail,
+            ownerName: oldData?.ownerName || savedLoftName || u.displayName || "",
+            loftName: oldData?.loftName || savedLoftName || "",
+            clubCity: oldData?.clubCity || "",
+            legacyUid: oldDoc ? oldDoc.id : "",
+            role: "user",
+            status: "active",
+            paymentStatus: oldData?.paymentStatus || "trial",
+            subscriptionExpiryMs: oldData?.subscriptionExpiryMs || fiveDaysMs,
+            activeSessionId: deviceId,
+            createdAt: serverTimestamp()
+          });
         } else if (isFreshLogin || !snap.data().activeSessionId) {
           await updateDoc(userRef, { activeSessionId: deviceId });
         }
@@ -86,14 +101,22 @@ export default function App() {
   const hasActivePlan = isAdmin || dynamicVips.includes(myEmail) || expiryMs > Date.now() || ((userProfile?.paymentStatus === "free_admin_gift" || userProfile?.paymentStatus === "paid") && !expiryMs);
   if (!hasActivePlan) return <Suspense fallback={fallback}><SubscriptionGate user={user} userProfile={userProfile} onLogout={() => signOut(auth)} /></Suspense>;
 
+  const isTrialUser = !isAdmin && userProfile?.paymentStatus === "trial" && expiryMs > Date.now();
+  const trialDaysLeft = isTrialUser ? Math.max(1, Math.ceil((expiryMs - Date.now()) / (1000 * 60 * 60 * 24))) : 0;
+
   const navBtn = (tab) => ({ flex: 1, padding: "10px 8px", borderRadius: 8, border: mainTab === tab ? "2px solid #059669" : "1px solid #cbd5e1", background: mainTab === tab ? "#059669" : "#fff", color: mainTab === tab ? "#fff" : "#0f172a", fontWeight: 700, fontSize: 12, cursor: "pointer" });
 
   return (
     <div style={s.pageBg}>
       {updateAvailable && <div style={{ background: "#f59e0b", color: "#fff", padding: 10, textAlign: "center", fontWeight: 700 }}>New Update Available! <button type="button" onClick={handleAppUpdate} style={{ marginLeft: 8, padding: "4px 10px", borderRadius: 6, border: "none", fontWeight: 700 }}>Update</button></div>}
       <header style={{ background: "#064e3b", color: "#fff", padding: "12px 16px" }}>
-        <div style={{ maxWidth: 960, margin: "0 auto", display: "flex", justifyContent: "flex-start", alignItems: "center" }}>
+        <div style={{ maxWidth: 960, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <button type="button" onClick={() => setDrawerOpen(true)} style={{ ...s.logoutBtn, width: "auto", margin: 0, background: "rgba(255,255,255,0.16)", color: "#fff", borderColor: "rgba(255,255,255,0.3)", padding: "6px 12px", fontSize: 14 }}>☰ Menu</button>
+          {isTrialUser && (
+            <span style={{ background: "#fef3c7", color: "#92400e", padding: "4px 10px", borderRadius: 999, fontSize: 12, fontWeight: 800 }}>
+              ⏳ Free Trial: {trialDaysLeft} {trialDaysLeft === 1 ? "day" : "days"} left
+            </span>
+          )}
         </div>
       </header>
       <main style={{ maxWidth: 960, margin: "0 auto", padding: "14px 12px" }}>
