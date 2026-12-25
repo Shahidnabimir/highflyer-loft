@@ -34,7 +34,7 @@ export default function SubscriptionGate({ user, userProfile, onLogout }) {
     setTimeout(() => setCopied(false), 2500);
   };
 
-  const handleSubmitUtr = async (e) => {
+    const handleSubmitUtr = async (e) => {
     e.preventDefault();
     const cleanUtr = utr.replace(/\D/g, "");
     if (isFakeUtrPattern(cleanUtr)) {
@@ -42,26 +42,41 @@ export default function SubscriptionGate({ user, userProfile, onLogout }) {
     }
     setSubmitting(true);
     try {
+      // 1. Check duplicate UTR directly in used_utrs (No blocked users collection scan!)
       const usedSnap = await getDoc(doc(db, "used_utrs", cleanUtr));
-      const dupSnap = await getDocs(query(collection(db, "users"), where("lastUtr", "==", cleanUtr)));
-      const usedByOther = dupSnap.docs.some((d) => d.id !== user.uid);
-      if (usedSnap.exists() || usedByOther) {
+      if (usedSnap.exists()) {
         setSubmitting(false);
-        return alert("❌ Duplicate UTR! This 12-digit UTR has already been used.");
+        return alert("❌ Duplicate UTR! This 12-digit UTR has already been submitted.");
       }
 
-      await setDoc(doc(db, "used_utrs", cleanUtr), { email: user.email, uid: user.uid, createdAt: serverTimestamp() });
+      // 2. Save pending UTR for Admin 1-Click Approval
+      await setDoc(doc(db, "used_utrs", cleanUtr), {
+        email: user.email,
+        uid: user.uid,
+        loftName: userProfile?.loftName || "",
+        utr: cleanUtr,
+        status: "pending",
+        createdAt: serverTimestamp()
+      });
+
+      // 3. Lock the user's screen on "Payment Verification Pending"
       await updateDoc(doc(db, "users", user.uid), {
-        paymentStatus: "pending", lastUtr: cleanUtr, paymentRef: autoRef, paymentSubmittedAt: new Date().toISOString()
+        paymentStatus: "pending",
+        lastUtr: cleanUtr,
+        paymentRef: autoRef,
+        paymentSubmittedAt: new Date().toISOString()
       });
 
       const note = `NEW ₹45 PAYMENT (GATE)\nGmail: ${user.email}\nUTR: ${cleanUtr}\nRef: ${autoRef}\nVerify in GPay before approving!`;
       emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, { to_email: ADMIN_EMAIL, email: ADMIN_EMAIL, otp_code: note, otp: note, passcode: note, message: note }, { publicKey: EMAILJS_PUBLIC_KEY }).catch(() => {});
-      alert("Payment submitted! Your 6-month (180 days) plan will unlock once verified.");
-    } catch (err) { alert(err.message); }
+      alert("✅ UTR Submitted! Your account is now waiting for Admin approval.");
+    } catch (err) {
+      alert(err.message);
+    }
     setSubmitting(false);
   };
 
+  
 
   const handleRefreshAccess = async () => {
     if ("caches" in window) {
