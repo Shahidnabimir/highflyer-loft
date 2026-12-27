@@ -140,9 +140,13 @@ export function getBahadurPigeon(t) {
   const lofts = t?.lofts || [];
   if (!lofts.length) return null;
 
+  const loftDates = lofts.map((l) => getLoftDate(t, l)).filter(Boolean).sort();
+  const firstDay = loftDates[0] || t.matchDate || '';
+
   let firstBahadur = null, lastBahadur = null;
   lofts.forEach((l) => {
     if (getReleaseStatus(t, l).isCancelled) return;
+    const isDayOneLoft = !firstDay || getLoftDate(t, l) === firstDay;
     const { releaseTime, borderLine } = getLoftTimes(t, l);
     let loftEarliest = null;
 
@@ -150,13 +154,23 @@ export function getBahadurPigeon(t) {
       const mins = calcBirdMinutes(releaseTime, borderLine, t.endTime, time);
       if (mins > 0) {
         const p = l.pigeonList?.[idx] || {};
-        const entry = { birdName: p.breed || `Bird #${idx + 1}`, ring: p.ring || '', birdNo: idx + 1, loftName: l.loftName, district: l.district || '', landTime: time, mins };
+        const entry = {
+          birdName: p.breed || `Bird #${idx + 1}`,
+          ring: p.ring || '',
+          birdNo: idx + 1,
+          loftName: l.loftName,
+          district: l.district || '',
+          landTime: time,
+          mins,
+        };
         if (!lastBahadur || mins > lastBahadur.mins) lastBahadur = entry;
-        if (!loftEarliest || mins < loftEarliest.mins) loftEarliest = entry;
+        if (isDayOneLoft && (!loftEarliest || mins < loftEarliest.mins)) {
+          loftEarliest = entry;
+        }
       }
     });
 
-    if (loftEarliest && (!firstBahadur || loftEarliest.mins > firstBahadur.mins)) {
+    if (isDayOneLoft && loftEarliest && (!firstBahadur || loftEarliest.mins > firstBahadur.mins)) {
       firstBahadur = loftEarliest;
     }
   });
