@@ -148,30 +148,54 @@ export function getBahadurPigeon(t) {
     if (getReleaseStatus(t, l).isCancelled) return;
     const isDayOneLoft = !firstDay || getLoftDate(t, l) === firstDay;
     const { releaseTime, borderLine } = getLoftTimes(t, l);
-    let loftEarliest = null;
+    const relMins = toMins(releaseTime);
+    const endMins = t.endTime ? toMins(t.endTime) : 1440;
+    let loftFirstRoof = null;
 
-    (l.birds || []).forEach((time, idx) => {
-      const mins = calcBirdMinutes(releaseTime, borderLine, t.endTime, time);
-      if (mins > 0) {
-        const p = l.pigeonList?.[idx] || {};
-        const entry = {
+    const slotCount = Math.max((l.birds || []).length, (l.firstRoofTimes || []).length);
+    for (let idx = 0; idx < slotCount; idx++) {
+      const p = l.pigeonList?.[idx] || {};
+
+      // 1. Check Last Bahadur (valid cage landing across all days)
+      const finalTime = l.birds?.[idx];
+      const validMins = calcBirdMinutes(releaseTime, borderLine, t.endTime, finalTime);
+      if (validMins > 0 && (!lastBahadur || validMins > lastBahadur.mins)) {
+        lastBahadur = {
           birdName: p.breed || `Bird #${idx + 1}`,
           ring: p.ring || '',
           birdNo: idx + 1,
           loftName: l.loftName,
           district: l.district || '',
-          landTime: time,
-          mins,
+          landTime: finalTime,
+          mins: validMins,
         };
-        if (!lastBahadur || mins > lastBahadur.mins) lastBahadur = entry;
-        if (isDayOneLoft && (!loftEarliest || mins < loftEarliest.mins)) {
-          loftEarliest = entry;
+      }
+
+      // 2. Check 1st Bahadur (Day 1 lofts only — uses 1st Roof Touch even if pre-border or flew again)
+      if (isDayOneLoft) {
+        const roofTime = l.firstRoofTimes?.[idx] || (finalTime !== 'VOID' ? finalTime : '');
+        if (roofTime && roofTime.includes(':')) {
+          const roofMins = toMins(roofTime);
+          if (roofMins >= relMins && roofMins <= endMins) {
+            const rawMins = Math.max(0, roofMins - relMins);
+            if (!loftFirstRoof || rawMins < loftFirstRoof.mins) {
+              loftFirstRoof = {
+                birdName: p.breed || `Bird #${idx + 1}`,
+                ring: p.ring || '',
+                birdNo: idx + 1,
+                loftName: l.loftName,
+                district: l.district || '',
+                landTime: roofTime,
+                mins: rawMins,
+              };
+            }
+          }
         }
       }
-    });
+    }
 
-    if (isDayOneLoft && loftEarliest && (!firstBahadur || loftEarliest.mins > firstBahadur.mins)) {
-      firstBahadur = loftEarliest;
+    if (isDayOneLoft && loftFirstRoof && (!firstBahadur || loftFirstRoof.mins > firstBahadur.mins)) {
+      firstBahadur = loftFirstRoof;
     }
   });
 
