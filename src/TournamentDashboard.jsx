@@ -1,4 +1,5 @@
 import React from 'react';
+import React from 'react';
 import { getAuth } from 'firebase/auth';
 import { getFirestore, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { s } from './styles.js';
@@ -8,19 +9,30 @@ import TournamentControls from './TournamentControls.jsx';
 import BatchMunsifAssign from './BatchMunsifAssign.jsx';
 import LoftFlightCard from './LoftFlightCard.jsx';
 
-export default function TournamentBoard({ tournament, user, onBack, onEdit, onDelete }) {
+export default function TournamentBoard({ tournament, tourney, selectedTournament, user, onBack, onEdit, onDelete }) {
+  const activeTourney = tournament || tourney || selectedTournament;
+  if (!activeTourney) {
+    return (
+      <div style={{ ...s.card, textAlign: 'center', color: '#475569', padding: '20px' }}>
+        Loading tournament details...
+      </div>
+    );
+  }
+
   const db = getFirestore();
   const authUser = user || getAuth().currentUser;
   const uid = authUser?.uid;
   const email = (authUser?.email || '').toLowerCase();
   const isAdmin = email === 'zoho5780@gmail.com';
-  const owner = tournament.organizerUid || tournament.createdBy || tournament.userId;
-  const isPartner = Boolean(email && tournament.partnerEmail && email === tournament.partnerEmail.toLowerCase().trim());
+  const owner = activeTourney.organizerUid || activeTourney.createdBy || activeTourney.userId;
+  const isPartner = Boolean(email && activeTourney.partnerEmail && email === activeTourney.partnerEmail.toLowerCase().trim());
   const isOwner = Boolean(isAdmin || isPartner || (uid && (!owner || uid === owner)));
-  const { badge, isRegClosed, isMatchDay, isEnded } = getTourneyStatus(tournament);
+  const { badge, isRegClosed, isMatchDay, isEnded } = getTourneyStatus(activeTourney);
 
-  const totalBirds = Number(tournament.totalBirds || tournament.birdsCount) || 7;
-  const countedBirds = Math.min(Number(tournament.countedBirds) || totalBirds, totalBirds);
+  const totalBirds = Number(activeTourney.totalBirds || activeTourney.birdsCount) || 7;
+  const countedBirds = Math.min(Number(activeTourney.countedBirds) || totalBirds, totalBirds);
+
+
 
   const handleDeleteClick = async () => {
     if (typeof onDelete === 'function') return onDelete(tournament.id);
