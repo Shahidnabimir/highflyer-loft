@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { getFirestore, doc, updateDoc } from 'firebase/firestore';
 import { s } from './styles.js';
-import { getLoftDate, getLoftTimes, getTourneyStatus, calcBirdMinutes, formatHrsMins, calcDistanceMeters, formatTime12h } from './tournamentUtils.js';
+import { getLoftDate, getLoftTimes, getTourneyStatus, calcBirdMinutes, calcBestBirdsTotal, formatHrsMins, calcDistanceMeters, formatTime12h } from './tournamentUtils.js';
 import { printEntrySheet } from './printEntrySheet.js';
 
 export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwner, onLogLanding, onRemove }) {
@@ -10,13 +10,24 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
   const [munsif, setMunsif] = useState(loft.munsif || '');
   const [munsifId, setMunsifId] = useState(loft.munsifId || '');
   const [flightDate, setFlightDate] = useState(getLoftDate(tournament, loft));
+
+  const birdsArr = Array.isArray(loft.birds) ? loft.birds : [];
+  const totalBirds = Number(tournament.totalBirds || tournament.birdsCount) || birdsArr.length || 7;
+  const countedBirds = Math.min(Number(tournament.countedBirds) || totalBirds, totalBirds);
+
   const { releaseTime, borderLine, delay } = getLoftTimes(tournament, loft);
-  const validCount = loft.birds.filter((t) => calcBirdMinutes(releaseTime, borderLine, tournament.endTime, t) > 0).length;
+  const { totalMinutes, countedSet, validCount } = calcBestBirdsTotal(
+    birdsArr,
+    releaseTime,
+    borderLine,
+    tournament.endTime,
+    countedBirds
+  );
 
   const activeFlightDate = getLoftDate(tournament, loft);
   const { isEnded } = getTourneyStatus(tournament);
   const isMunsifLocked = Boolean(loft.birdsLocked || isEnded);
-  const isTop3 = rank < 3 && (loft.totalMinutes || 0) > 0;
+  const isTop3 = rank < 3 && totalMinutes > 0;
   const rankBadge = rank === 0 ? '🥇 #1' : rank === 1 ? '🥈 #2' : rank === 2 ? '🥉 #3' : `#${rank + 1}`;
 
   const saveScheduleAndMunsif = async () => {
@@ -73,13 +84,14 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
           </div>
         </div>
         <div style={{ textAlign: 'right', background: isTop3 ? '#bbf7d0' : '#f0fdf4', padding: '6px 10px', borderRadius: '8px', border: '1px solid #4ade80' }}>
-          <strong style={{ fontSize: '15px', color: '#14532d' }}>{formatHrsMins(loft.totalMinutes)}</strong>
-          <div style={{ fontSize: '11px', color: '#15803d', fontWeight: 700 }}>Valid: {validCount}/{loft.birds.length}</div>
+          <strong style={{ fontSize: '15px', color: '#14532d' }}>{formatHrsMins(totalMinutes)}</strong>
+          <div style={{ fontSize: '11px', color: '#15803d', fontWeight: 700 }}>
+            Counted: {Math.min(validCount, countedBirds)}/{countedBirds} (of {totalBirds})
+          </div>
         </div>
       </div>
 
-
-            {fillOpen && !isMunsifLocked && (
+      {fillOpen && !isMunsifLocked && (
         <div style={{ background: '#f8fafc', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '10px' }}>
           <div style={{ marginBottom: '6px' }}>
             <label style={s.label}>Loft Flight Date ({tournament.matchDate} → {tournament.matchEndDate || tournament.matchDate})</label>
@@ -90,7 +102,7 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
             <input style={s.input} placeholder="Munsif User ID (Email or UID) *" value={munsifId} onChange={(e) => setMunsifId(e.target.value)} />
           </div>
           <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
-            <button type="button" style={{ ...s.greenBtn, flex: 1 }} onClick={saveScheduleAndMunsif}>💾 Save Flight Date & Munsif</button>
+            <button type="button" style={{ ...s.greenBtn, flex: 1 }} onClick={saveScheduleAndMunsif}>💾 Save Flight Date &amp; Munsif</button>
             {(loft.munsif || loft.munsifId) && (
               <button type="button" style={{ padding: '8px 12px', fontSize: '12px', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', fontWeight: 700, cursor: 'pointer' }} onClick={deleteMunsif}>
                 🗑️ Delete Munsif
@@ -107,18 +119,24 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
               <th style={{ padding: '7px 8px', textAlign: 'center', width: '36px' }}>#</th>
               <th style={{ padding: '7px 8px', textAlign: 'left' }}>Breed / Ring</th>
               <th style={{ padding: '7px 8px', textAlign: 'center' }}>Baithak</th>
-              <th style={{ padding: '7px 8px', textAlign: 'center' }}>Flight</th>
+              <th style={{ padding: '7px 8px', textAlign: 'center' }}>Flight (Best {countedBirds})</th>
               <th style={{ padding: '7px 8px', textAlign: 'center' }}>GPS</th>
             </tr>
           </thead>
           <tbody>
-            {loft.birds.map((time, i) => {
+            {birdsArr.map((time, i) => {
               const p = loft.pigeonList?.[i] || {};
               const mins = calcBirdMinutes(releaseTime, borderLine, tournament.endTime, time);
+              const isCounted = countedSet.has(i);
+              const isDropped = mins > 0 && !isCounted;
               const gps = loft.gpsChecks?.[i];
               const st = loft.birdStatuses?.[i];
               return (
-                <tr key={i} style={{ borderBottom: '1px solid #e2e8f0', background: i % 2 === 0 ? '#fff' : '#f8fafc' }}>
+                <tr key={i} style={{
+                  borderBottom: '1px solid #e2e8f0',
+                  background: isDropped ? '#fffbeb' : (i % 2 === 0 ? '#fff' : '#f8fafc'),
+                  opacity: isDropped ? 0.8 : 1
+                }}>
                   <td style={{ padding: '7px 8px', textAlign: 'center', fontWeight: 700 }}>{i + 1}</td>
                   <td style={{ padding: '7px 8px', textAlign: 'left', fontWeight: 600 }}>{p.breed || '-'} / {p.ring || '-'}</td>
                   <td style={{ padding: '7px 8px', textAlign: 'center' }}>
@@ -135,40 +153,9 @@ export default function LoftFlightCard({ loft, rank, tournament, canEdit, isOwne
                       </button>
                     )}
                   </td>
-                  <td style={{ padding: '7px 8px', textAlign: 'center', fontWeight: 700, color: mins > 0 ? '#166534' : time ? '#dc2626' : '#64748b' }}>
-                    {mins > 0 ? formatHrsMins(mins) : time ? 'CUT' : '-'}
-                  </td>
-                  <td style={{ padding: '7px 8px', textAlign: 'center' }}>
-                    {gps ? (gps.ok ? `✅ ${gps.dist}m` : `⚠️ ${gps.dist ?? '?'}m`) : '-'}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', flexWrap: 'wrap', gap: '8px' }}>
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <button type="button" style={{ ...s.darkBtn, width: 'auto', padding: '6px 12px', fontSize: '12px' }} onClick={() => printEntrySheet(loft, tournament)}>
-            🖨️ Print Form
-          </button>
-          {isOwner && (isMunsifLocked ? (
-            <span style={{ padding: '6px 12px', fontSize: '12px', borderRadius: '8px', background: '#fef3c7', border: '1px solid #fcd34d', color: '#92400e', fontWeight: 800 }}>
-              🔒 Munsif Locked
-            </span>
-          ) : (
-            <button type="button" style={{ ...s.greenBtn, width: 'auto', padding: '6px 12px', fontSize: '12px' }} onClick={() => { setMunsif(loft.munsif || ''); setMunsifId(loft.munsifId || ''); setFlightDate(getLoftDate(tournament, loft)); setFillOpen(!fillOpen); }}>
-              {fillOpen ? '✕ Close' : loft.munsif ? '✏️ Edit / Delete Munsif' : '🛡️ Assign Munsif'}
-            </button>
-          ))}
-        </div>
-        {onRemove && (
-          <button type="button" style={{ padding: '6px 10px', fontSize: '11px', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', fontWeight: 700, cursor: 'pointer' }} onClick={() => onRemove(loft.id)}>
-            Remove Loft
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
+                  <td style={{ padding: '7px 8px', textAlign: 'center', fontWeight: 700, color: isDropped ? '#b45309' : mins > 0 ? '#166534' : time ? '#dc2626' : '#64748b' }}>
+                    {isDropped ? (
+                      <span title="Early bird skipped (outside top counted birds)">
+                        <span style={{ textDecoration: 'line-through' }}>{formatHrsMins(mins)}</span>{' '}
+                        <span style={{ fontSize: '10px', background: '#fef3c7', padding: '1px 5px', borderRadius: '4px', border: '1px solid #fcd34d' }}>SKIP</span>
+                      </span>
