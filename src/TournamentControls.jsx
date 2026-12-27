@@ -6,7 +6,8 @@ import { printEntrySheet } from './printEntrySheet.js';
 
 export default function TournamentControls({ tournament, isOwner }) {
   const db = getFirestore();
-  const count = Number(tournament.birdsCount) || 7;
+  const totalBirds = Number(tournament.totalBirds || tournament.birdsCount) || 7;
+  const countedBirds = Math.min(Number(tournament.countedBirds) || totalBirds, totalBirds);
   const fixedFee = String(tournament.feePerLoft || '0').trim();
   const existing = tournament.lofts || [];
   const nextNum = existing.reduce((max, l) => Math.max(max, Number(l.serialNo) || 0), existing.length) + 1;
@@ -22,12 +23,20 @@ export default function TournamentControls({ tournament, isOwner }) {
   const saveLoft = async (e) => {
     e.preventDefault();
     try {
-      const emptyPigeons = Array.from({ length: count }, () => ({ breed: '', ring: '' }));
+      const emptyPigeons = Array.from({ length: totalBirds }, () => ({ breed: '', ring: '' }));
       const regDate = new Date().toISOString().slice(0, 10);
       const newLoft = {
-        id: Date.now().toString(), serialNo: autoSerial, regDate, ...f,
-        feeAmount: fixedFee, feeReceipt: fixedFee, munsif: '',
-        pigeonList: emptyPigeons, birds: Array(count).fill(''), gpsChecks: Array(count).fill(null), totalMinutes: 0
+        id: Date.now().toString(),
+        serialNo: autoSerial,
+        regDate,
+        ...f,
+        feeAmount: fixedFee,
+        feeReceipt: fixedFee,
+        munsif: '',
+        pigeonList: emptyPigeons,
+        birds: Array(totalBirds).fill(''),
+        gpsChecks: Array(totalBirds).fill(null),
+        totalMinutes: 0,
       };
       await updateDoc(doc(db, 'tournaments', tournament.id), { lofts: [...existing, newLoft] });
       setOpen(false);
@@ -43,7 +52,9 @@ export default function TournamentControls({ tournament, isOwner }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
         <div>
           <strong style={{ fontSize: '14px', color: '#0f172a' }}>➕ Loft Registration</strong>
-          <div style={{ fontSize: '11px', color: '#64748b' }}>Fixed Entry Fee: <strong>{fixedFee}</strong> • Register before registration closes</div>
+          <div style={{ fontSize: '11px', color: '#64748b' }}>
+            Fixed Fee: <strong>{fixedFee}</strong> • Birds: <strong>{totalBirds} Total (Best {countedBirds} Counted)</strong>
+          </div>
         </div>
         <button
           type="button"
