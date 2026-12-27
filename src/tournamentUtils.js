@@ -33,8 +33,9 @@ export function getTourneyStatus(t) {
   const maxDate = [rangeEnd, ...loftDates].filter(Boolean).sort().pop() || rangeStart;
 
   const isRegClosed = Boolean(t.regEndDate && todayStr > t.regEndDate);
+  const hasFutureReschedule = lofts.some((l) => l.rescheduledDate && l.rescheduledDate >= todayStr);
   const inRange = Boolean(rangeStart && todayStr >= rangeStart && todayStr <= maxDate);
-  const isMatchDay = inRange || loftDates.includes(todayStr);
+  const isMatchDay = inRange || loftDates.includes(todayStr) || hasFutureReschedule;
   let isEnded = Boolean(maxDate && todayStr > maxDate);
 
   if (!isEnded && todayStr === maxDate && t.endTime) {
