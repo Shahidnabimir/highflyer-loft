@@ -1,5 +1,4 @@
 import React from 'react';
-import React from 'react';
 import { getAuth } from 'firebase/auth';
 import { getFirestore, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { s } from './styles.js';
