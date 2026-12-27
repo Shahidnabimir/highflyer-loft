@@ -71,8 +71,9 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
           </thead>
           <tbody>
             {sorted.map((loft, rank) => {
-              const out = getReleaseStatus(tournament, loft).isCancelled;
-              const isPostponed = Boolean(loft.rescheduledDate && !loft.birdsLocked);
+              const relStatus = getReleaseStatus(tournament, loft);
+              const out = relStatus.isCancelled;
+              const isPostponed = Boolean(!out && loft.rescheduledDate && !loft.birdsLocked);
               const isTop3 = !out && !isPostponed && rank < 3 && loft.liveTotal > 0;
               const { releaseTime, borderLine } = getLoftTimes(tournament, loft);
               const badge = out ? '❌' : isPostponed ? '🌧️' : rank === 0 && isTop3 ? '🥇1' : rank === 1 && isTop3 ? '🥈2' : rank === 2 && isTop3 ? '🥉3' : `#${rank + 1}`;
@@ -81,6 +82,7 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
                   <td onClick={() => setSelectedLoft({ ...loft, rank: rank + 1, out })} style={{ padding: '6px 8px', cursor: 'pointer', whiteSpace: 'nowrap', lineHeight: 1.25 }}>
                     <strong style={{ fontSize: '12px', color: isTop3 ? '#14532d' : '#0f172a' }}>{badge} {loft.loftName}</strong>
                     {loft.district && <span style={{ fontSize: '10px', color: '#64748b', marginLeft: '4px' }}>({loft.district})</span>}
+                    {out && <div style={{ fontSize: '10px', fontWeight: 800, color: '#dc2626' }}>🚫 {relStatus.cancelReason || 'Cancelled'}</div>}
                     {isPostponed && <div style={{ fontSize: '10px', fontWeight: 800, color: '#1d4ed8' }}>🌧️ Rain Postponed → {loft.rescheduledDate}</div>}
                   </td>
                   {Array.from({ length: totalBirds }, (_, i) => {
