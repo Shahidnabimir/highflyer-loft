@@ -6,6 +6,7 @@ import { getTourneyStatus, getLoftTimes, calcBestBirdsTotal } from './tournament
 import TournamentBoardHeader from './TournamentBoardHeader.jsx';
 import TournamentControls from './TournamentControls.jsx';
 import BatchMunsifAssign from './BatchMunsifAssign.jsx';
+import WeatherPostponeBar from './WeatherPostponeBar.jsx';
 import MyLoftsPanel from './MyLoftsPanel.jsx';
 
 export default function TournamentBoard({ tournament, user, onBack, onEdit, onDelete }) {
@@ -70,16 +71,11 @@ export default function TournamentBoard({ tournament, user, onBack, onEdit, onDe
 
       <TournamentBoardHeader tournament={tournament} totalBirds={totalBirds} countedBirds={countedBirds} />
 
-      {/* Upper Row: + Add Loft (Left) & + Add Munsif (Right) */}
       {isOwner && (
         <div style={{ marginBottom: '10px' }}>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             <TournamentControls tournament={tournament} isOwner={isOwner} />
-            <button
-              type="button"
-              onClick={() => setShowBatchMunsif((v) => !v)}
-              style={{ flex: 1, minWidth: '145px', padding: '10px 12px', borderRadius: '10px', border: showBatchMunsif ? '2px solid #065f46' : '1px solid #cbd5e1', background: showBatchMunsif ? '#065f46' : '#f8fafc', color: showBatchMunsif ? '#fff' : '#0f172a', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }}
-            >
+            <button type="button" onClick={() => setShowBatchMunsif((v) => !v)} style={{ flex: 1, minWidth: '145px', padding: '10px 12px', borderRadius: '10px', border: showBatchMunsif ? '2px solid #065f46' : '1px solid #cbd5e1', background: showBatchMunsif ? '#065f46' : '#f8fafc', color: showBatchMunsif ? '#fff' : '#0f172a', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }}>
               {showBatchMunsif ? '✕ Close Add Munsif' : '🛡️ Add Munsif'}
             </button>
           </div>
@@ -87,12 +83,9 @@ export default function TournamentBoard({ tournament, user, onBack, onEdit, onDe
         </div>
       )}
 
-      {/* Lower Bar: My Lofts (Count) -> Opens Loft Grid & Selected Loft Details Below */}
-      <button
-        type="button"
-        onClick={() => setShowLofts((v) => !v)}
-        style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', border: showLofts ? '2px solid #1e3a8a' : '1px solid #cbd5e1', background: showLofts ? '#1e3a8a' : '#fff', color: showLofts ? '#fff' : '#0f172a', fontWeight: 800, fontSize: '13.5px', cursor: 'pointer', marginBottom: '6px' }}
-      >
+      {isOwner && !isEnded && <WeatherPostponeBar tournament={tournament} />}
+
+      <button type="button" onClick={() => setShowLofts((v) => !v)} style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', border: showLofts ? '2px solid #1e3a8a' : '1px solid #cbd5e1', background: showLofts ? '#1e3a8a' : '#fff', color: showLofts ? '#fff' : '#0f172a', fontWeight: 800, fontSize: '13.5px', cursor: 'pointer', marginBottom: '6px' }}>
         🕊️ My Lofts ({sorted.length}) {showLofts ? '▲' : '▼'}
       </button>
 
