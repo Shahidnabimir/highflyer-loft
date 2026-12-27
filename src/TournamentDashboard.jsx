@@ -54,30 +54,31 @@ export default function TournamentDashboard({ user, userProfile }) {
       setCreating(false);
       setView('mine');
       setActiveId(docRef.id);
-    } catch (err) {
-      alert('Error creating tournament: ' + err.message);
-    }
+    } catch (err) { alert('Error creating tournament: ' + err.message); }
   };
 
   const handleUpdateTournament = async (formData) => {
     if (!editing?.id) return;
+    if (!isAdmin && getTourneyStatus(editing).isRegClosed) {
+      setEditing(null);
+      return alert('Registration date has ended. Only Admin can edit this tournament.');
+    }
     try {
       await updateDoc(doc(db, 'tournaments', editing.id), { ...formData, updatedAt: serverTimestamp() });
       setEditing(null);
-    } catch (err) {
-      alert('Error updating tournament: ' + err.message);
-    }
+    } catch (err) { alert('Error updating tournament: ' + err.message); }
   };
 
   const handleDeleteTournament = async (id) => {
-    if (!id || !window.confirm('Are you sure you want to permanently delete this tournament?')) return;
+    const target = list.find((t) => t.id === id);
+    if (!target) return;
+    if (!isAdmin && getTourneyStatus(target).isRegClosed) return alert('Registration date has ended. Only Admin can delete this tournament.');
+    if (!window.confirm('Are you sure you want to permanently delete this tournament?')) return;
     try {
       await deleteDoc(doc(db, 'tournaments', id));
       setEditing(null);
       setActiveId(null);
-    } catch (err) {
-      alert('Error deleting tournament: ' + err.message);
-    }
+    } catch (err) { alert('Error deleting tournament: ' + err.message); }
   };
 
   const active = list.find((t) => t.id === activeId);
