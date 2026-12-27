@@ -56,7 +56,6 @@ export function getTourneyStatus(t) {
 const toMins = (str) => { if (!str || !str.includes(':')) return 0; const [h, m] = str.split(':').map(Number); return h * 60 + m; };
 const fromMins = (mins) => `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
 
-
 export function getLoftTimes(t, loft) {
   const schedRel = toMins(t.releaseTime);
   const actualRel = loft?.actualReleaseTime ? Math.max(schedRel, toMins(loft.actualReleaseTime)) : schedRel;
@@ -87,6 +86,36 @@ export function calcBirdMinutes(releaseTime, borderLine, endTime, landTime) {
   const rel = toMins(releaseTime), border = borderLine ? toMins(borderLine) : rel, end = endTime ? toMins(endTime) : 1440, land = toMins(landTime);
   if (land < border || land > end) return 0;
   return Math.max(0, land - rel);
+}
+
+export function calcBestBirdsTotal(birds = [], releaseTime, borderLine, endTime, countedBirds) {
+  const safeBirds = Array.isArray(birds) ? birds : [];
+  const totalCount = safeBirds.length || 7;
+  const maxCounted = Math.min(Math.max(1, Number(countedBirds) || totalCount), totalCount);
+
+  const perBird = safeBirds.map((time, index) => ({
+    index,
+    time,
+    minutes: calcBirdMinutes(releaseTime, borderLine, endTime, time),
+  }));
+
+  const sortedValid = [...perBird]
+    .filter((b) => b.minutes > 0)
+    .sort((a, b) => b.minutes - a.minutes);
+
+  const countedSet = new Set(sortedValid.slice(0, maxCounted).map((b) => b.index));
+  const totalMinutes = perBird.reduce(
+    (sum, b) => (countedSet.has(b.index) ? sum + b.minutes : sum),
+    0
+  );
+
+  return {
+    totalMinutes,
+    countedSet,
+    validCount: sortedValid.length,
+    maxCounted,
+    totalCount,
+  };
 }
 
 export function formatHrsMins(mins) {
