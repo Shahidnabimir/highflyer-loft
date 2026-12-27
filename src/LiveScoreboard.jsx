@@ -9,20 +9,26 @@ import { printFinalScorecard } from './printFinalScorecard.js';
 
 export default function LiveScoreboard({ tournament, user, munsifOnly = false, onBack }) {
   const [selectedLoft, setSelectedLoft] = useState(null);
+  const [adminEditMode, setAdminEditMode] = useState(false);
   const totalBirds = Number(tournament.totalBirds || tournament.birdsCount) || 7;
   const countedBirds = Math.min(Number(tournament.countedBirds) || totalBirds, totalBirds);
 
   const authUser = user || getAuth().currentUser;
   const uid = authUser?.uid || '';
   const email = (authUser?.email || '').toLowerCase();
-  const isOrganiser = Boolean(uid && [tournament.organizerUid, tournament.createdBy].includes(uid)) || Boolean(email && tournament.partnerEmail && email === tournament.partnerEmail.toLowerCase().trim());
+  const isAdmin = email === 'zoho5780@gmail.com';
+  const isOrganiser = Boolean(isAdmin || (uid && [tournament.organizerUid, tournament.createdBy].includes(uid)) || (email && tournament.partnerEmail && email === tournament.partnerEmail.toLowerCase().trim()));
   const isMunsif = (tournament.lofts || []).some((l) => [email, uid.toLowerCase()].includes((l.munsifId || '').trim().toLowerCase()));
   const isViewer = !isOrganiser && !isMunsif;
 
-  if (munsifOnly) {
+  if (munsifOnly || adminEditMode) {
     return (
       <div>
-        <div style={{ marginBottom: '8px' }}><button type="button" style={s.darkBtn} onClick={onBack}>← Back to Munsif Portal</button></div>
+        <div style={{ marginBottom: '8px' }}>
+          <button type="button" style={s.darkBtn} onClick={() => (adminEditMode ? setAdminEditMode(false) : onBack())}>
+            ← {adminEditMode ? 'Back to Live Scoreboard' : 'Back to Munsif Portal'}
+          </button>
+        </div>
         <MunsifGate tournament={tournament} user={user} />
       </div>
     );
@@ -44,6 +50,11 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
     <div>
       <div style={{ ...s.row, justifyContent: 'space-between', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
         <button type="button" style={s.darkBtn} onClick={onBack}>← Back to Tournaments</button>
+        {isAdmin && (
+          <button type="button" style={{ ...s.darkBtn, background: '#b45309', color: '#fff' }} onClick={() => setAdminEditMode(true)}>
+            🛠️ Admin Edit Live Scores
+          </button>
+        )}
         {isViewer && (isEnded || hasCompletedLoft) && <button type="button" style={s.greenBtn} onClick={() => printFinalScorecard(tournament)}>📄 Download Final Scorecard (PDF)</button>}
       </div>
 
