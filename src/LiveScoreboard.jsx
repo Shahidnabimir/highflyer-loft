@@ -72,14 +72,16 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
           <tbody>
             {sorted.map((loft, rank) => {
               const out = getReleaseStatus(tournament, loft).isCancelled;
-              const isTop3 = !out && rank < 3 && loft.liveTotal > 0;
+              const isPostponed = Boolean(loft.rescheduledDate && !loft.birdsLocked);
+              const isTop3 = !out && !isPostponed && rank < 3 && loft.liveTotal > 0;
               const { releaseTime, borderLine } = getLoftTimes(tournament, loft);
-              const badge = out ? '❌' : rank === 0 && isTop3 ? '🥇1' : rank === 1 && isTop3 ? '🥈2' : rank === 2 && isTop3 ? '🥉3' : `#${rank + 1}`;
+              const badge = out ? '❌' : isPostponed ? '🌧️' : rank === 0 && isTop3 ? '🥇1' : rank === 1 && isTop3 ? '🥈2' : rank === 2 && isTop3 ? '🥉3' : `#${rank + 1}`;
               return (
-                <tr key={loft.id} style={{ borderBottom: '1px solid #cbd5e1', background: out ? '#fef2f2' : isTop3 ? '#dcfce7' : '#fff', color: '#0f172a' }}>
-                  <td onClick={() => setSelectedLoft({ ...loft, rank: rank + 1, out })} style={{ padding: '6px 8px', cursor: 'pointer', whiteSpace: 'nowrap', lineHeight: 1.2 }}>
+                <tr key={loft.id} style={{ borderBottom: '1px solid #cbd5e1', background: out ? '#fef2f2' : isPostponed ? '#eff6ff' : isTop3 ? '#dcfce7' : '#fff', color: '#0f172a' }}>
+                  <td onClick={() => setSelectedLoft({ ...loft, rank: rank + 1, out })} style={{ padding: '6px 8px', cursor: 'pointer', whiteSpace: 'nowrap', lineHeight: 1.25 }}>
                     <strong style={{ fontSize: '12px', color: isTop3 ? '#14532d' : '#0f172a' }}>{badge} {loft.loftName}</strong>
                     {loft.district && <span style={{ fontSize: '10px', color: '#64748b', marginLeft: '4px' }}>({loft.district})</span>}
+                    {isPostponed && <div style={{ fontSize: '10px', fontWeight: 800, color: '#1d4ed8' }}>🌧️ Rain Postponed → {loft.rescheduledDate}</div>}
                   </td>
                   {Array.from({ length: totalBirds }, (_, i) => {
                     const time = loft.birds?.[i], firstTime = loft.firstRoofTimes?.[i], st = loft.birdStatuses?.[i];
