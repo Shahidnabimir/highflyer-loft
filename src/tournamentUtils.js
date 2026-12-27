@@ -66,21 +66,30 @@ export function getLoftTimes(t, loft) {
 }
 
 export function getReleaseStatus(t, loft) {
+  if (loft?.isCancelled) {
+    return {
+      deadlineStr: '',
+      isCancelled: true,
+      cancelReason: loft.cancelReason || 'Cancelled',
+      isToday: false,
+    };
+  }
   const activeDate = getLoftDate(t, loft);
-  if (!t.releaseTime || !activeDate) return { deadlineStr: '', isCancelled: false, isToday: false };
+  if (!t.releaseTime || !activeDate) return { deadlineStr: '', isCancelled: false, cancelReason: '', isToday: false };
   const deadlineMins = 6 * 60;
   const deadlineStr = formatTime12h('06:00');
   const todayStr = localTodayStr();
   const isToday = todayStr === activeDate;
 
-  if (loft?.birdsLocked) return { deadlineStr, isCancelled: false, isToday };
-  if (todayStr > activeDate) return { deadlineStr, isCancelled: true, isToday };
+  if (loft?.birdsLocked) return { deadlineStr, isCancelled: false, cancelReason: '', isToday };
+  if (todayStr > activeDate) return { deadlineStr, isCancelled: true, cancelReason: 'Not Locked', isToday };
   if (isToday) {
     const now = new Date();
-    if (now.getHours() * 60 + now.getMinutes() >= deadlineMins) return { deadlineStr, isCancelled: true, isToday };
+    if (now.getHours() * 60 + now.getMinutes() >= deadlineMins) return { deadlineStr, isCancelled: true, cancelReason: 'Cutoff Missed', isToday };
   }
-  return { deadlineStr, isCancelled: false, isToday };
+  return { deadlineStr, isCancelled: false, cancelReason: '', isToday };
 }
+
 
 export function calcBirdMinutes(releaseTime, borderLine, endTime, landTime) {
   if (!landTime || landTime === 'VOID' || !landTime.includes(':')) return 0;
