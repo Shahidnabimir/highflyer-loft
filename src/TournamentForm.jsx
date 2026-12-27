@@ -1,38 +1,33 @@
 import React, { useState } from 'react';
-import { getFirestore, collection, addDoc, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { getAuth } from 'firebase/auth';
 import { s } from './styles.js';
 import OrganiserFields from './OrganiserFields.jsx';
 
-export default function TournamentForm({ existingTournament, onSaved, onCancel }) {
-  const db = getFirestore();
-  const user = getAuth().currentUser;
-  const isEdit = Boolean(existingTournament?.id);
-
+export default function TournamentForm({ user, initial, onSave, onCancel }) {
+  const isEdit = Boolean(initial?.id);
   const [form, setForm] = useState({
-    name: existingTournament?.name || '',
-    underRules: existingTournament?.underRules || '',
-    organiser: existingTournament?.organiser || '',
-    phone: existingTournament?.phone || '',
-    organiser2: existingTournament?.organiser2 || '',
-    phone2: existingTournament?.phone2 || '',
-    partnerEmail: existingTournament?.partnerEmail || '',
-    organiser3: existingTournament?.organiser3 || '',
-    phone3: existingTournament?.phone3 || '',
-    totalBirds: existingTournament?.totalBirds || existingTournament?.birdsCount || 9,
-    countedBirds: existingTournament?.countedBirds || existingTournament?.birdsCount || 7,
-    feePerLoft: existingTournament?.feePerLoft || '',
-    regEndDate: existingTournament?.regEndDate || '',
-    matchDate: existingTournament?.matchDate || '',
-    matchEndDate: existingTournament?.matchEndDate || '',
-    releaseTime: existingTournament?.releaseTime || '06:00',
-    borderLine: existingTournament?.borderLine || '07:00',
-    endTime: existingTournament?.endTime || '19:00',
-    prize1: existingTournament?.prize1 || '',
-    prize2: existingTournament?.prize2 || '',
-    prize3: existingTournament?.prize3 || '',
-    firstBahadurPrize: existingTournament?.firstBahadurPrize || '',
-    lastBahadurPrize: existingTournament?.lastBahadurPrize || '',
+    name: initial?.name || '',
+    underRules: initial?.underRules || '',
+    organiser: initial?.organiser || '',
+    phone: initial?.phone || '',
+    organiser2: initial?.organiser2 || '',
+    phone2: initial?.phone2 || '',
+    partnerEmail: initial?.partnerEmail || '',
+    organiser3: initial?.organiser3 || '',
+    phone3: initial?.phone3 || '',
+    totalBirds: initial?.totalBirds || initial?.birdsCount || 9,
+    countedBirds: initial?.countedBirds || initial?.birdsCount || 7,
+    feePerLoft: initial?.feePerLoft || '',
+    regEndDate: initial?.regEndDate || '',
+    matchDate: initial?.matchDate || '',
+    matchEndDate: initial?.matchEndDate || '',
+    releaseTime: initial?.releaseTime || '06:00',
+    borderLine: initial?.borderLine || '07:00',
+    endTime: initial?.endTime || '19:00',
+    prize1: initial?.prize1 || '',
+    prize2: initial?.prize2 || '',
+    prize3: initial?.prize3 || '',
+    firstBahadurPrize: initial?.firstBahadurPrize || '',
+    lastBahadurPrize: initial?.lastBahadurPrize || '',
   });
 
   const [saving, setSaving] = useState(false);
@@ -40,39 +35,43 @@ export default function TournamentForm({ existingTournament, onSaved, onCancel }
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (saving) return;
+    if (saving || typeof onSave !== 'function') return;
     setSaving(true);
     try {
       const tot = Math.max(1, Number(form.totalBirds) || 7);
       const cnt = Math.min(Math.max(1, Number(form.countedBirds) || tot), tot);
-      const payload = {
-        ...form, name: form.name.trim(), underRules: form.underRules.trim(),
-        organiser: form.organiser.trim(), phone: form.phone.trim(),
-        organiser2: form.organiser2.trim(), phone2: form.phone2.trim(),
+      await onSave({
+        ...form,
+        name: form.name.trim(),
+        underRules: form.underRules.trim(),
+        organiser: form.organiser.trim(),
+        phone: form.phone.trim(),
+        organiser2: form.organiser2.trim(),
+        phone2: form.phone2.trim(),
         partnerEmail: form.partnerEmail.trim().toLowerCase(),
-        organiser3: form.organiser3.trim(), phone3: form.phone3.trim(),
-        totalBirds: tot, countedBirds: cnt, birdsCount: tot,
+        organiser3: form.organiser3.trim(),
+        phone3: form.phone3.trim(),
+        totalBirds: tot,
+        countedBirds: cnt,
+        birdsCount: tot,
+        organizerUid: initial?.organizerUid || user?.uid || '',
         matchEndDate: form.matchEndDate || form.matchDate,
-      };
-      if (isEdit) await updateDoc(doc(db, 'tournaments', existingTournament.id), payload);
-      else await addDoc(collection(db, 'tournaments'), { ...payload, organizerUid: user?.uid || '', createdBy: user?.uid || '', lofts: [], createdAt: serverTimestamp() });
-      if (typeof onSaved === 'function') onSaved();
-    } catch (err) {
-      alert('Error saving tournament: ' + err.message);
+        lofts: initial?.lofts || [],
+      });
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} style={{ ...s.card, color: '#0f172a', borderTop: '5px solid #065f46' }}>
+    <form onSubmit={handleSubmit} style={{ ...s.card, color: '#0f172a', borderTop: '5px solid #065f46', marginBottom: '12px' }}>
       <h3 style={{ margin: '0 0 12px 0', fontSize: '18px', fontWeight: 900, color: '#065f46' }}>
         {isEdit ? '✏️ Edit Tournament Details' : '🏆 Organise New Tournament'}
       </h3>
 
       <div style={s.row}>
         <div><label style={s.label}>Tournament Name *</label><input style={s.input} value={form.name} onChange={set('name')} required /></div>
-        <div><label style={s.label}>Under Rules (Association / Club) *</label><input style={s.input} value={form.underRules} onChange={set('underRules')} required /></div>
+        <div><label style={s.label}>Under Rules (Association / Club) *</label><input style={s.input} placeholder="e.g. Kashmir Pigeon Federation" value={form.underRules} onChange={set('underRules')} required /></div>
       </div>
 
       <OrganiserFields form={form} set={set} />
