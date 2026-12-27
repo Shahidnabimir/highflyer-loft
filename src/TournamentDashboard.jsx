@@ -1,99 +1,88 @@
-import React from 'react';
-import { getAuth } from 'firebase/auth';
-import { getFirestore, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import React, { useState, useEffect } from 'react';
+import { getFirestore, collection, onSnapshot, query, orderBy, doc, deleteDoc } from 'firebase/firestore';
 import { s } from './styles.js';
-import { getTourneyStatus, getLoftTimes, calcBestBirdsTotal } from './tournamentUtils.js';
-import TournamentBoardHeader from './TournamentBoardHeader.jsx';
-import TournamentControls from './TournamentControls.jsx';
-import BatchMunsifAssign from './BatchMunsifAssign.jsx';
-import LoftFlightCard from './LoftFlightCard.jsx';
+import { getTourneyStatus } from './tournamentUtils.js';
+import TournamentForm from './TournamentForm.jsx';
+import TournamentBoard from './TournamentBoard.jsx';
 
-export default function TournamentBoard({ tournament, tourney, selectedTournament, user, onBack, onEdit, onDelete }) {
-  const activeTourney = tournament || tourney || selectedTournament;
-  if (!activeTourney) {
+export default function TournamentDashboard({ user, userProfile }) {
+  const db = getFirestore();
+  const [tournaments, setTournaments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedId, setSelectedId] = useState(null);
+  const [showForm, setShowForm] = useState(false);
+  const [editingTourney, setEditingTourney] = useState(null);
+
+  useEffect(() => {
+    const q = query(collection(db, 'tournaments'), orderBy('createdAt', 'desc'));
+    const unsub = onSnapshot(q, (snap) => {
+      setTournaments(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      setLoading(false);
+    }, () => setLoading(false));
+    return () => unsub();
+  }, [db]);
+
+  const activeTourney = tournaments.find((t) => t.id === selectedId) || null;
+
+  const handleDelete = async (id) => {
+    if (!window.confirm('Are you sure you want to permanently delete this tournament?')) return;
+    await deleteDoc(doc(db, 'tournaments', id));
+    if (selectedId === id) setSelectedId(null);
+  };
+
+  if (showForm || editingTourney) {
     return (
-      <div style={{ ...s.card, textAlign: 'center', color: '#475569', padding: '20px' }}>
-        Loading tournament details...
-      </div>
+      <TournamentForm
+        existingTournament={editingTourney}
+        onSaved={() => { setShowForm(false); setEditingTourney(null); }}
+        onCancel={() => { setShowForm(false); setEditingTourney(null); }}
+      />
     );
   }
 
-  const db = getFirestore();
-  const authUser = user || getAuth().currentUser;
-  const uid = authUser?.uid;
-  const email = (authUser?.email || '').toLowerCase();
-  const isAdmin = email === 'zoho5780@gmail.com';
-  const owner = activeTourney.organizerUid || activeTourney.createdBy || activeTourney.userId;
-  const isPartner = Boolean(email && activeTourney.partnerEmail && email === activeTourney.partnerEmail.toLowerCase().trim());
-  const isOwner = Boolean(isAdmin || isPartner || (uid && (!owner || uid === owner)));
-  const { badge, isRegClosed, isMatchDay, isEnded } = getTourneyStatus(activeTourney);
-
-  const totalBirds = Number(activeTourney.totalBirds || activeTourney.birdsCount) || 7;
-  const countedBirds = Math.min(Number(activeTourney.countedBirds) || totalBirds, totalBirds);
-
-
-
-  const handleDeleteClick = async () => {
-    if (typeof onDelete === 'function') return onDelete(tournament.id);
-    if (!window.confirm('Are you sure you want to permanently delete this tournament?')) return;
-    try {
-      await deleteDoc(doc(db, 'tournaments', tournament.id));
-      if (typeof onBack === 'function') onBack();
-    } catch (err) {
-      alert('Error deleting tournament: ' + err.message);
-    }
-  };
-
-  const handleLogLanding = async (loftId, idx, timeStr, gpsInfo) => {
-    const updatedLofts = (tournament.lofts || []).map((l) => {
-      if (l.id !== loftId) return l;
-      const birds = [...(l.birds || [])];
-      const gpsChecks = [...(l.gpsChecks || Array(birds.length).fill(null))];
-      birds[idx] = timeStr;
-      gpsChecks[idx] = gpsInfo;
-      const { releaseTime, borderLine } = getLoftTimes(tournament, l);
-      const { totalMinutes } = calcBestBirdsTotal(birds, releaseTime, borderLine, tournament.endTime, countedBirds);
-      return { ...l, birds, gpsChecks, totalMinutes };
-    });
-    await updateDoc(doc(db, 'tournaments', tournament.id), { lofts: updatedLofts });
-  };
-
-  const removeLoft = async (loftId) => {
-    if (!window.confirm('Remove this loft from the tournament?')) return;
-    await updateDoc(doc(db, 'tournaments', tournament.id), { lofts: (tournament.lofts || []).filter((l) => l.id !== loftId) });
-  };
-
-  const sorted = (tournament.lofts || []).map((l) => {
-    const { releaseTime, borderLine } = getLoftTimes(tournament, l);
-    const { totalMinutes } = calcBestBirdsTotal(l.birds || [], releaseTime, borderLine, tournament.endTime, countedBirds);
-    return { ...l, totalMinutes };
-  }).sort((a, b) => (b.totalMinutes || 0) - (a.totalMinutes || 0));
+  if (activeTourney) {
+    return (
+      <TournamentBoard
+        tournament={activeTourney}
+        user={user}
+        onBack={() => setSelectedId(null)}
+        onEdit={(t) => setEditingTourney(t)}
+        onDelete={handleDelete}
+      />
+    );
+  }
 
   return (
-    <div style={{ color: '#0f172a' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px', flexWrap: 'wrap' }}>
-        <button type="button" style={{ ...s.darkBtn, width: 'auto', padding: '8px 14px', fontSize: '12px' }} onClick={onBack}>← Back to Tournaments</button>
-        {(isAdmin || (isOwner && !isRegClosed)) && (
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <button type="button" style={{ ...s.darkBtn, width: 'auto', padding: '8px 14px', fontSize: '12px', background: '#1e3a8a', color: '#fff' }} onClick={() => onEdit?.(tournament)}>✏️ Edit</button>
-            <button type="button" style={{ width: 'auto', padding: '8px 14px', fontSize: '12px', fontWeight: 700, borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', cursor: 'pointer' }} onClick={handleDeleteClick}>🗑️ Delete</button>
-          </div>
-        )}
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '8px', flexWrap: 'wrap' }}>
+        <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 900, color: '#064e3b' }}>🏆 Live &amp; Upcoming Tournaments</h3>
+        <button type="button" style={{ ...s.greenBtn, width: 'auto', padding: '9px 14px', fontSize: '12px' }} onClick={() => setShowForm(true)}>
+          + Organise Tournament
+        </button>
       </div>
 
-      <TournamentBoardHeader tournament={tournament} badge={badge} isEnded={isEnded} totalBirds={totalBirds} countedBirds={countedBirds} />
-
-      <div style={{ display: 'grid', gap: '10px', marginBottom: '12px' }}>
-        <TournamentControls tournament={tournament} isOwner={isOwner} />
-        {isOwner && <BatchMunsifAssign tournament={tournament} />}
-      </div>
-
-      {sorted.length === 0 ? (
-        <div style={{ ...s.card, textAlign: 'center', color: '#64748b', fontSize: '13px' }}>No lofts added yet. Tap <strong>+ Add Loft</strong> above to register the first loft.</div>
+      {loading ? (
+        <div style={{ ...s.card, textAlign: 'center', color: '#475569' }}>Loading tournaments...</div>
+      ) : tournaments.length === 0 ? (
+        <div style={{ ...s.card, textAlign: 'center', color: '#64748b' }}>No tournaments found. Tap <strong>+ Organise Tournament</strong> to create one.</div>
       ) : (
-        sorted.map((loft, rank) => (
-          <LoftFlightCard key={loft.id} loft={loft} rank={rank} tournament={tournament} isOwner={isOwner} canEdit={isOwner && isMatchDay && !isEnded} onLogLanding={handleLogLanding} onRemove={isOwner && !isRegClosed ? removeLoft : null} />
-        ))
+        tournaments.map((t) => {
+          const { badge, isEnded } = getTourneyStatus(t);
+          const tot = Number(t.totalBirds || t.birdsCount) || 7;
+          const cnt = Math.min(Number(t.countedBirds) || tot, tot);
+          return (
+            <div key={t.id} onClick={() => setSelectedId(t.id)} style={{ ...s.card, cursor: 'pointer', borderLeft: '5px solid #dc2626', marginBottom: '10px', color: '#0f172a' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                <strong style={{ fontSize: '16px', color: '#dc2626', textTransform: 'uppercase' }}>{t.name}</strong>
+                <span style={{ padding: '3px 9px', borderRadius: '10px', fontSize: '10px', fontWeight: 800, background: isEnded ? '#1e293b' : '#16a34a', color: '#fff' }}>{badge}</span>
+              </div>
+              {t.underRules && <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#065f46', marginTop: '2px' }}>📜 Under Rules: {t.underRules}</div>}
+              <div style={{ fontSize: '12px', color: '#334155', marginTop: '4px' }}>
+                📅 {t.matchDate} | 🕊️ {(t.lofts || []).length} Lofts | 🦅 {tot} Birds (Best {cnt}) | 💰 Fee: ₹{t.feePerLoft || '0'}
+              </div>
+            </div>
+          );
+        })
       )}
     </div>
   );
