@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { getAuth } from 'firebase/auth';
 import { getFirestore, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { s } from './styles.js';
@@ -6,9 +6,10 @@ import { getTourneyStatus, getLoftTimes, calcBestBirdsTotal } from './tournament
 import TournamentBoardHeader from './TournamentBoardHeader.jsx';
 import TournamentControls from './TournamentControls.jsx';
 import BatchMunsifAssign from './BatchMunsifAssign.jsx';
-import LoftFlightCard from './LoftFlightCard.jsx';
+import MyLoftsPanel from './MyLoftsPanel.jsx';
 
 export default function TournamentBoard({ tournament, user, onBack, onEdit, onDelete }) {
+  const [showLofts, setShowLofts] = useState(false);
   if (!tournament) return <div style={{ ...s.card, textAlign: 'center', color: '#475569' }}>Loading tournament...</div>;
 
   const db = getFirestore();
@@ -19,7 +20,7 @@ export default function TournamentBoard({ tournament, user, onBack, onEdit, onDe
   const owner = tournament.organizerUid || tournament.createdBy || tournament.userId;
   const isPartner = Boolean(email && tournament.partnerEmail && email === tournament.partnerEmail.toLowerCase().trim());
   const isOwner = Boolean(isAdmin || isPartner || (uid && (!owner || uid === owner)));
-  const { badge, isRegClosed, isMatchDay, isEnded } = getTourneyStatus(tournament);
+  const { isRegClosed, isMatchDay, isEnded } = getTourneyStatus(tournament);
 
   const totalBirds = Number(tournament.totalBirds || tournament.birdsCount) || 7;
   const countedBirds = Math.min(Number(tournament.countedBirds) || totalBirds, totalBirds);
@@ -34,10 +35,8 @@ export default function TournamentBoard({ tournament, user, onBack, onEdit, onDe
   const handleLogLanding = async (loftId, idx, timeStr, gpsInfo) => {
     const updatedLofts = (tournament.lofts || []).map((l) => {
       if (l.id !== loftId) return l;
-      const birds = [...(l.birds || [])];
-      const gpsChecks = [...(l.gpsChecks || Array(birds.length).fill(null))];
-      birds[idx] = timeStr;
-      gpsChecks[idx] = gpsInfo;
+      const birds = [...(l.birds || [])], gpsChecks = [...(l.gpsChecks || Array(birds.length).fill(null))];
+      birds[idx] = timeStr; gpsChecks[idx] = gpsInfo;
       const { releaseTime, borderLine } = getLoftTimes(tournament, l);
       const { totalMinutes } = calcBestBirdsTotal(birds, releaseTime, borderLine, tournament.endTime, countedBirds);
       return { ...l, birds, gpsChecks, totalMinutes };
@@ -68,20 +67,24 @@ export default function TournamentBoard({ tournament, user, onBack, onEdit, onDe
         )}
       </div>
 
-      <TournamentBoardHeader tournament={tournament} badge={badge} isEnded={isEnded} totalBirds={totalBirds} countedBirds={countedBirds} />
+      <TournamentBoardHeader tournament={tournament} totalBirds={totalBirds} countedBirds={countedBirds} />
 
-      <div style={{ display: 'grid', gap: '10px', marginBottom: '12px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+        <button
+          type="button"
+          onClick={() => setShowLofts((v) => !v)}
+          style={{ flex: 1, padding: '10px 12px', borderRadius: '10px', border: showLofts ? '2px solid #1e3a8a' : '1px solid #cbd5e1', background: showLofts ? '#1e3a8a' : '#fff', color: showLofts ? '#fff' : '#0f172a', fontWeight: 800, fontSize: '13px', cursor: 'pointer' }}
+        >
+          🕊️ My Lofts ({sorted.length}) {showLofts ? '▲' : '▼'}
+        </button>
+      </div>
+
+      <MyLoftsPanel sorted={sorted} tournament={tournament} showList={showLofts} setShowList={setShowLofts} isOwner={isOwner} canEdit={isOwner && isMatchDay && !isEnded} isRegClosed={isRegClosed} onLogLanding={handleLogLanding} onRemove={removeLoft} />
+
+      <div style={{ display: 'grid', gap: '10px', marginTop: '10px' }}>
         <TournamentControls tournament={tournament} isOwner={isOwner} />
         {isOwner && <BatchMunsifAssign tournament={tournament} />}
       </div>
-
-      {sorted.length === 0 ? (
-        <div style={{ ...s.card, textAlign: 'center', color: '#64748b', fontSize: '13px' }}>No lofts added yet. Tap <strong>+ Add Loft</strong> above to register the first loft.</div>
-      ) : (
-        sorted.map((loft, rank) => (
-          <LoftFlightCard key={loft.id} loft={loft} rank={rank} tournament={tournament} isOwner={isOwner} canEdit={isOwner && isMatchDay && !isEnded} onLogLanding={handleLogLanding} onRemove={isOwner && !isRegClosed ? removeLoft : null} />
-        ))
-      )}
     </div>
   );
 }
