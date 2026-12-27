@@ -6,6 +6,7 @@ export default function LoftDetailModal({ loft, tournament, totalBirds, countedB
   if (!loft) return null;
   const { releaseTime: selRel, borderLine: selBorder } = getLoftTimes(tournament, loft);
   const { totalMinutes, countedSet } = calcBestBirdsTotal(loft.birds || [], selRel, selBorder, tournament.endTime, countedBirds);
+  const munsifDisplay = loft.munsif ? `${loft.munsif}${loft.munsif2 ? ` & ${loft.munsif2}` : ''}` : 'Not Assigned';
 
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.65)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '14px' }}>
@@ -22,7 +23,7 @@ export default function LoftDetailModal({ loft, tournament, totalBirds, countedB
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', background: '#f8fafc', padding: '10px', borderRadius: '8px', marginTop: '10px', fontSize: '12px', color: '#1e293b' }}>
           <div><strong>Ustad / Club:</strong><br />{loft.ustad || '-'}</div>
           <div><strong>Flight Date:</strong><br />{getLoftDate(tournament, loft) || 'TBD'}</div>
-          <div><strong>Munsif:</strong><br />{loft.munsif || 'Not Assigned'}</div>
+          <div><strong>Munsif:</strong><br />{munsifDisplay}</div>
           <div><strong>Best {countedBirds} Flight:</strong><br /><span style={{ color: '#166534', fontWeight: 800 }}>{formatHrsMins(totalMinutes)}</span></div>
         </div>
 
