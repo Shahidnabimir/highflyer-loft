@@ -110,6 +110,20 @@ export default function HomeEntryPortal({ tournaments, isMyOrg }) {
             </div>
           </div>
 
+           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              <button type="button" style={btn('#1e3a8a')} onClick={() => setEditingStep1(true)}>✏️ Edit Munsif / Birds</button>
+              <button type="button" style={{ ...s.logoutBtn, padding: '4px 8px', fontSize: '11px' }} onClick={() => setPendingAct({ key: 'rain', label: `🌧️ Move Form #${loft.serialNo} to tomorrow`, run: () => saveLoftPatch({ isCancelled: false, cancelReason: '', rescheduledDate: getTomorrowStr(), birdsLocked: false, actualReleaseTime: '', firstRoofTimes: Array(totalBirds).fill(''), birdStatuses: Array(totalBirds).fill(''), birds: Array(totalBirds).fill(''), totalMinutes: 0 }, `🌧️ HOME RAIN POSTPONE | Form #${loft.serialNo}`) })}>🌧️ Rain: Next Day</button>
+              {loft.isCancelled ? (
+                <button type="button" style={btn('#16a34a')} onClick={() => setPendingAct({ key: 'restore', label: `↩️ Restore Form #${loft.serialNo} to active game`, run: () => saveLoftPatch({ isCancelled: false, cancelReason: '' }, `↩️ LOFT RESTORED | Form #${loft.serialNo}`) })}>↩️ Restore Loft</button>
+              ) : (
+                <button type="button" style={btn('#dc2626')} onClick={() => {
+                  const reason = window.prompt('Enter reason (e.g. Weather Issue / Family Emergency):', 'Weather / Family Issue');
+                  if (!reason) return;
+                  setPendingAct({ key: 'cancel', label: `🚫 Cancel Form #${loft.serialNo} (${reason})`, run: () => saveLoftPatch({ isCancelled: true, cancelReason: reason.trim(), birdsLocked: false, birds: Array(totalBirds).fill(''), totalMinutes: 0 }, `🚫 LOFT CANCELLED (${reason.trim()}) | Form #${loft.serialNo}`) });
+                }}>🚫 Cancel Day</button>
+              )}
+            </div>
+
           <div style={{ ...s.row, alignItems: 'center', background: '#f8fafc', padding: '6px 8px', borderRadius: '6px', marginBottom: '8px', fontSize: '12px' }}>
             <span><strong>Udaan Time:</strong></span>
             <input type="time" style={{ ...s.input, width: 'auto' }} value={relInput || loft.actualReleaseTime || tourney.releaseTime || ''} onChange={(e) => setRelInput(e.target.value)} />
