@@ -5,6 +5,7 @@ import { getTourneyStatus, getLoftTimes, getTomorrowStr, calcBestBirdsTotal, for
 import ConfirmActionBox from './ConfirmActionBox.jsx';
 import HomeScoreTable from './HomeScoreTable.jsx';
 import HomeStepOneForm from './HomeStepOneForm.jsx';
+import HomeBirdRows from './HomeBirdRows.jsx';
 
 export default function HomeEntryPortal({ tournaments, isMyOrg }) {
   const db = getFirestore();
@@ -22,9 +23,7 @@ export default function HomeEntryPortal({ tournaments, isMyOrg }) {
   const countedBirds = Math.min(Number(tourney?.countedBirds) || totalBirds, totalBirds);
   const loft = lofts.find((l) => l.id === loftId) || lofts[0];
 
-  if (!myTourneys.length) {
-    return <div style={{ ...s.card, textAlign: 'center', color: '#475569', fontSize: '13px' }}>No active tournaments found for Home Entry.</div>;
-  }
+  if (!myTourneys.length) return <div style={{ ...s.card, textAlign: 'center', color: '#475569', fontSize: '13px' }}>No active tournaments found for Home Entry.</div>;
 
   const hasAllBirds = Boolean(loft && loft.munsif?.trim() && Array.from({ length: totalBirds }).every((_, i) => loft.pigeonList?.[i]?.breed?.trim() && loft.pigeonList?.[i]?.ring?.trim()));
   const showStep1 = !hasAllBirds || editingStep1;
@@ -104,10 +103,7 @@ export default function HomeEntryPortal({ tournaments, isMyOrg }) {
       ) : (
         <div style={{ ...s.card, borderLeft: '4px solid #16a34a' }}>
           <div style={{ ...s.row, justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
-            <div>
-              <strong>Form #{loft.serialNo} — {loft.loftName} ({loft.district || '-'})</strong>
-              <div style={{ fontSize: '11.5px', color: '#065f46', fontWeight: 800 }}>🛡️ Munsif: {munsifLabel}</div>
-            </div>
+            <div><strong>Form #{loft.serialNo} — {loft.loftName} ({loft.district || '-'})</strong><div style={{ fontSize: '11.5px', color: '#065f46', fontWeight: 800 }}>🛡️ Munsif: {munsifLabel}</div></div>
             <div style={{ display: 'flex', gap: '6px' }}>
               <button type="button" style={btn('#1e3a8a')} onClick={() => setEditingStep1(true)}>✏️ Edit Munsif / Birds</button>
               <button type="button" style={{ ...s.logoutBtn, padding: '4px 8px', fontSize: '11px' }} onClick={() => setPendingAct({ key: 'rain', label: `🌧️ Move Form #${loft.serialNo} to tomorrow`, run: () => saveLoftPatch({ rescheduledDate: getTomorrowStr(), birdsLocked: false, actualReleaseTime: '', firstRoofTimes: Array(totalBirds).fill(''), birdStatuses: Array(totalBirds).fill(''), birds: Array(totalBirds).fill(''), totalMinutes: 0 }, `🌧️ HOME RAIN POSTPONE | Form #${loft.serialNo}`) })}>🌧️ Rain: Next Day</button>
@@ -120,12 +116,11 @@ export default function HomeEntryPortal({ tournaments, isMyOrg }) {
             <button type="button" style={btn('#16a34a')} onClick={stageStartFlight}>{loft.birdsLocked ? 'Update Udaan' : '🔒 Start Flight'}</button>
           </div>
 
-          {(loft.birds || []).map((finalTime, i) => {
-            const firstTime = loft.firstRoofTimes?.[i], st = loft.birdStatuses?.[i], roofDone = Boolean(firstTime || pendingAct?.key === `roof_${i}`);
-            return (
-              <div key={i} style={{ padding: '7px 0', borderBottom: '1px solid #e2e8f0', fontSize: '12px' }}>
-                <div style={{ ...s.row, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
-                  <span><strong>#{i + 1}</strong> {loft.pigeonList?.[i]?.breed} ({loft.pigeonList?.[i]?.ring})</span>
-                  <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', alignItems: 'center' }}>
-                    {!firstTime && <input type="time" style={{ ...s.input, width: 'auto', padding: '4px 6px', fontSize: '11px' }} value={customTime[`${loft.id}_${i}`] || ''} onChange={(e) => setCustomTime({ ...customTime, [`${loft.id}_${i}`]: e.target.value })} />}
-                    <button type="button" style={btn(roofDone ? '#16a34a' : '#1e293b')} onClick={() => stageRoofTouch(i)}>{firstTime ? `🟢 Roof (${formatTime12h(firstTime)})` : '1. Roof Touch'}</button>
+          <HomeBirdRows loft={loft} customTime={customTime} setCustomTime={setCustomTime} pendingAct={pendingAct} stageRoofTouch={stageRoofTouch} stageOutcome={stageOutcome} />
+          <ConfirmActionBox pending={pendingAct} onCancel={() => setPendingAct(null)} onConfirm={async () => { await pendingAct.run(); setPendingAct(null); }} />
+          <HomeScoreTable loft={loft} tourney={tourney} releaseTime={releaseTime} borderLine={borderLine} />
+        </div>
+      )}
+    </div>
+  );
+}
