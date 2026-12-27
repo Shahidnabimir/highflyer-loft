@@ -2,7 +2,7 @@ import React from 'react';
 import { s } from './styles.js';
 import { formatTime12h } from './tournamentUtils.js';
 
-export default function TournamentBoardHeader({ tournament, badge, isEnded, totalBirds, countedBirds }) {
+export default function TournamentBoardHeader({ tournament, totalBirds, countedBirds }) {
   const windowStr = tournament.matchEndDate && tournament.matchEndDate !== tournament.matchDate
     ? `${tournament.matchDate} → ${tournament.matchEndDate}` : tournament.matchDate;
   const fallbackPrize = tournament.bahadurPigeon || tournament.bahadurPigeonPrize;
@@ -11,19 +11,13 @@ export default function TournamentBoardHeader({ tournament, badge, isEnded, tota
 
   return (
     <div style={{ ...s.card, borderTop: '5px solid #dc2626', background: 'linear-gradient(180deg, #fff5f5 0%, #ffffff 42%)', color: '#0f172a', marginBottom: '12px', boxShadow: '0 4px 12px rgba(15,23,42,0.06)' }}>
-      {/* Centered Tournament Name, Under Rules & Status Badge */}
+      {/* Tournament Name at the Very Top + Under Rules Centered */}
       <div style={{ textAlign: 'center', borderBottom: '1px solid #fecaca', paddingBottom: '10px' }}>
-        <div style={{ marginBottom: '6px' }}>
-          <span style={{ display: 'inline-block', padding: '4px 12px', borderRadius: '12px', fontSize: '10px', fontWeight: 800, background: isEnded ? '#1e293b' : '#16a34a', color: '#fff', letterSpacing: '0.4px' }}>
-            {badge}
-          </span>
-        </div>
-
-        <h2 style={{ margin: 0, fontSize: '22px', fontWeight: 900, color: '#dc2626', textTransform: 'uppercase', letterSpacing: '0.6px' }}>
+        <h2 style={{ margin: 0, fontSize: '23px', fontWeight: 900, color: '#dc2626', textTransform: 'uppercase', letterSpacing: '0.6px' }}>
           <strong>{tournament.name}</strong>
         </h2>
 
-        <div style={{ fontSize: '13px', fontWeight: 800, color: '#065f46', marginTop: '4px' }}>
+        <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#065f46', marginTop: '4px' }}>
           📜 Under Rules: <strong>{tournament.underRules || '-'}</strong>
         </div>
 
