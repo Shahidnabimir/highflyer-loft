@@ -1,89 +1,110 @@
 import React, { useState, useEffect } from 'react';
-import { getFirestore, collection, onSnapshot, query, orderBy, doc, deleteDoc } from 'firebase/firestore';
-import { s } from './styles.js';
+import { getFirestore, collection, addDoc, doc, updateDoc, deleteDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
 import { getTourneyStatus } from './tournamentUtils.js';
+import { sendNewTournamentAlert } from './tournamentEmailHelper.js';
+import TournamentMenuBox from './TournamentMenuBox.jsx';
 import TournamentForm from './TournamentForm.jsx';
+import OrganiserRequestForm from './OrganiserRequestForm.jsx';
+import TournamentCard from './TournamentCard.jsx';
 import TournamentBoard from './TournamentBoard.jsx';
+import LiveScoreboard from './LiveScoreboard.jsx';
+import MunsifPortalView from './MunsifPortalView.jsx';
+import HomeEntryPortal from './HomeEntryPortal.jsx';
+
+const ADMIN_EMAIL = 'zoho5780@gmail.com';
 
 export default function TournamentDashboard({ user, userProfile }) {
   const db = getFirestore();
-  const [tournaments, setTournaments] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedId, setSelectedId] = useState(null);
-  const [showForm, setShowForm] = useState(false);
-  const [editingTourney, setEditingTourney] = useState(null);
+  const [list, setList] = useState([]);
+  const [view, setView] = useState('live');
+  const [year, setYear] = useState(new Date().getFullYear());
+  const [activeId, setActiveId] = useState(null);
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [munsifMode, setMunsifMode] = useState(false);
 
-  useEffect(() => {
-    const q = query(collection(db, 'tournaments'), orderBy('createdAt', 'desc'));
-    const unsub = onSnapshot(q, (snap) => {
-      setTournaments(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-      setLoading(false);
-    }, () => setLoading(false));
-    return () => unsub();
-  }, [db]);
+  useEffect(() => onSnapshot(collection(db, 'tournaments'), (snap) => setList(snap.docs.map((d) => ({ id: d.id, ...d.data() })))), [db]);
 
-  const activeTourney = tournaments.find((t) => t.id === selectedId) || null;
+  const myEmail = (user?.email || '').toLowerCase().trim();
+  const myIds = [user?.uid, userProfile?.legacyUid, myEmail].filter(Boolean);
+  const isAdmin = userProfile?.role === 'admin' || myEmail === ADMIN_EMAIL;
+  const remaining = Number(userProfile?.tournamentsAllowed ?? 0);
+  const canOrganise = isAdmin || (Boolean(userProfile?.isOrganiser) && remaining > 0);
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to permanently delete this tournament?')) return;
-    await deleteDoc(doc(db, 'tournaments', id));
-    if (selectedId === id) setSelectedId(null);
+  const isMyOrg = (t) => {
+    if (isAdmin) return true;
+    if (myIds.includes(t.organizerUid) || myIds.includes(t.createdBy)) return true;
+    const pMail = (t.partnerEmail || '').toLowerCase().trim();
+    return Boolean(myEmail && pMail && pMail === myEmail);
   };
 
-  if (showForm || editingTourney) {
-    return (
-      <TournamentForm
-        existingTournament={editingTourney}
-        onSaved={() => { setShowForm(false); setEditingTourney(null); }}
-        onCancel={() => { setShowForm(false); setEditingTourney(null); }}
-      />
-    );
+  const mine = list.filter(isMyOrg);
+  const hasOrganiserRights = canOrganise || mine.length > 0;
+
+  const handleSaveTournament = async (formData) => {
+    if (!canOrganise) return alert('Your tournament quota has ended. Request Admin approval for another tournament.');
+    try {
+      const docRef = await addDoc(collection(db, 'tournaments'), { ...formData, createdBy: user?.uid || '', creatorEmail: myEmail, createdAt: serverTimestamp() });
+      if (!isAdmin && user?.uid && remaining < 999) {
+        const next = Math.max(0, remaining - 1);
+        await updateDoc(doc(db, 'users', user.uid), { tournamentsAllowed: next, isOrganiser: next > 0 });
+        if (next === 0) await updateDoc(doc(db, 'organiser_requests', user.uid), { status: 'used' }).catch(() => {});
+      }
+      if (!isAdmin) sendNewTournamentAlert(formData, myEmail);
+      setCreating(false);
+      setView('mine');
+      setActiveId(docRef.id);
+    } catch (err) {
+      alert('Error creating tournament: ' + err.message);
+    }
+  };
+
+  const handleUpdateTournament = async (formData) => {
+    if (!editing?.id) return;
+    try {
+      await updateDoc(doc(db, 'tournaments', editing.id), { ...formData, updatedAt: serverTimestamp() });
+      setEditing(null);
+    } catch (err) {
+      alert('Error updating tournament: ' + err.message);
+    }
+  };
+
+  const handleDeleteTournament = async (id) => {
+    if (!id || !window.confirm('Are you sure you want to permanently delete this tournament?')) return;
+    try {
+      await deleteDoc(doc(db, 'tournaments', id));
+      setEditing(null);
+      setActiveId(null);
+    } catch (err) {
+      alert('Error deleting tournament: ' + err.message);
+    }
+  };
+
+  const active = list.find((t) => t.id === activeId);
+  if (active) {
+    if (editing && editing.id === active.id) return <TournamentForm user={user} initial={editing} onSave={handleUpdateTournament} onCancel={() => setEditing(null)} />;
+    if (munsifMode) return <LiveScoreboard tournament={active} user={user} userProfile={userProfile} munsifOnly={true} onBack={() => { setMunsifMode(false); setActiveId(null); }} />;
+    return isMyOrg(active) && view === 'mine'
+      ? <TournamentBoard tournament={active} user={user} onBack={() => { setEditing(null); setActiveId(null); }} onEdit={(t) => setEditing(t)} onDelete={handleDeleteTournament} />
+      : <LiveScoreboard tournament={active} user={user} userProfile={userProfile} munsifOnly={false} onBack={() => setActiveId(null)} />;
   }
 
-  if (activeTourney) {
-    return (
-      <TournamentBoard
-        tournament={activeTourney}
-        user={user}
-        onBack={() => setSelectedId(null)}
-        onEdit={(t) => setEditingTourney(t)}
-        onDelete={handleDelete}
-      />
-    );
-  }
+  const filtered = list.filter((t) => {
+    if (view === 'mine') return isMyOrg(t);
+    const { isMatchDay, isEnded, matchYear } = getTourneyStatus(t);
+    if (view === 'live') return isMatchDay && !isEnded;
+    if (view === 'upcoming') return !isMatchDay && !isEnded;
+    return isEnded && matchYear === year;
+  });
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '8px', flexWrap: 'wrap' }}>
-        <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 900, color: '#064e3b' }}>🏆 Live &amp; Upcoming Tournaments</h3>
-        <button type="button" style={{ ...s.greenBtn, width: 'auto', padding: '9px 14px', fontSize: '12px' }} onClick={() => setShowForm(true)}>
-          + Organise Tournament
-        </button>
-      </div>
-
-      {loading ? (
-        <div style={{ ...s.card, textAlign: 'center', color: '#475569' }}>Loading tournaments...</div>
-      ) : tournaments.length === 0 ? (
-        <div style={{ ...s.card, textAlign: 'center', color: '#64748b' }}>No tournaments found. Tap <strong>+ Organise Tournament</strong> to create one.</div>
-      ) : (
-        tournaments.map((t) => {
-          const { badge, isEnded } = getTourneyStatus(t);
-          const tot = Number(t.totalBirds || t.birdsCount) || 7;
-          const cnt = Math.min(Number(t.countedBirds) || tot, tot);
-          return (
-            <div key={t.id} onClick={() => setSelectedId(t.id)} style={{ ...s.card, cursor: 'pointer', borderLeft: '5px solid #dc2626', marginBottom: '10px', color: '#0f172a' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                <strong style={{ fontSize: '16px', color: '#dc2626', textTransform: 'uppercase' }}>{t.name}</strong>
-                <span style={{ padding: '3px 9px', borderRadius: '10px', fontSize: '10px', fontWeight: 800, background: isEnded ? '#1e293b' : '#16a34a', color: '#fff' }}>{badge}</span>
-              </div>
-              {t.underRules && <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#065f46', marginTop: '2px' }}>📜 Under Rules: {t.underRules}</div>}
-              <div style={{ fontSize: '12px', color: '#334155', marginTop: '4px' }}>
-                📅 {t.matchDate} | 🕊️ {(t.lofts || []).length} Lofts | 🦅 {tot} Birds (Best {cnt}) | 💰 Fee: ₹{t.feePerLoft || '0'}
-              </div>
-            </div>
-          );
-        })
-      )}
+      <TournamentMenuBox view={view} setView={(v) => { setCreating(false); setEditing(null); setMunsifMode(false); setView(v); }} year={year} setYear={setYear} onOrganise={() => setCreating((c) => !c)} myCount={mine.length} hasOrganiserRights={hasOrganiserRights} />
+      {creating && (canOrganise ? <TournamentForm user={user} onSave={handleSaveTournament} onCancel={() => setCreating(false)} /> : <OrganiserRequestForm user={user} onClose={() => setCreating(false)} />)}
+      {view === 'home_entry' && hasOrganiserRights ? <HomeEntryPortal tournaments={list} isMyOrg={isMyOrg} />
+        : view === 'munsif' ? <MunsifPortalView user={user} tournaments={list} canOrganise={hasOrganiserRights} onOpenTourney={(id) => { setMunsifMode(true); setActiveId(id); }} />
+        : filtered.length === 0 ? <div style={{ padding: '20px', textAlign: 'center', color: '#64748b', background: '#fff', borderRadius: '10px' }}>No tournaments found in this tab.</div>
+        : filtered.map((t) => <TournamentCard key={t.id} t={t} onSelect={(item) => { setMunsifMode(false); setActiveId(item.id); }} />)}
     </div>
   );
 }
