@@ -1,169 +1,157 @@
-import React, { useState, useEffect } from 'react';
-import emailjs from '@emailjs/browser';
-import { getFirestore, collection, addDoc, doc, updateDoc, deleteDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
-import { getTourneyStatus, formatTime12h } from './tournamentUtils.js';
-import TournamentMenuBox from './TournamentMenuBox.jsx';
-import TournamentForm from './TournamentForm.jsx';
-import OrganiserRequestForm from './OrganiserRequestForm.jsx';
-import TournamentCard from './TournamentCard.jsx';
-import TournamentBoard from './TournamentBoard.jsx';
-import LiveScoreboard from './LiveScoreboard.jsx';
-import MunsifPortalView from './MunsifPortalView.jsx';
-import HomeEntryPortal from './HomeEntryPortal.jsx';
+import React from 'react';
+import { getAuth } from 'firebase/auth';
+import { getFirestore, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { s } from './styles.js';
+import { getTourneyStatus, getLoftTimes, calcBestBirdsTotal, formatTime12h } from './tournamentUtils.js';
+import TournamentControls from './TournamentControls.jsx';
+import BatchMunsifAssign from './BatchMunsifAssign.jsx';
+import LoftFlightCard from './LoftFlightCard.jsx';
 
-const ADMIN_EMAIL = 'zoho5780@gmail.com';
-const EMAILJS_SERVICE_ID = 'service_s2m1xaf';
-const EMAILJS_TEMPLATE_ID = 'template_cbkwzvn';
-const EMAILJS_PUBLIC_KEY = 'f5-_hqgKBMHPvfz2L';
-
-export default function TournamentDashboard({ user, userProfile }) {
+export default function TournamentBoard({ tournament, user, onBack, onEdit, onDelete }) {
   const db = getFirestore();
-  const [list, setList] = useState([]);
-  const [view, setView] = useState('live');
-  const [year, setYear] = useState(new Date().getFullYear());
-  const [activeId, setActiveId] = useState(null);
-  const [creating, setCreating] = useState(false);
-  const [editing, setEditing] = useState(null);
-  const [munsifMode, setMunsifMode] = useState(false);
+  const authUser = user || getAuth().currentUser;
+  const uid = authUser?.uid;
+  const email = (authUser?.email || '').toLowerCase();
+  const isAdmin = email === 'zoho5780@gmail.com';
+  const owner = tournament.organizerUid || tournament.createdBy || tournament.userId;
+  const isPartner = Boolean(email && tournament.partnerEmail && email === tournament.partnerEmail.toLowerCase().trim());
+  const isOwner = Boolean(isAdmin || isPartner || (uid && (!owner || uid === owner)));
+  const { badge, isRegClosed, isMatchDay, isEnded } = getTourneyStatus(tournament);
 
-  useEffect(() => {
-    return onSnapshot(collection(db, 'tournaments'), (snap) => {
-      setList(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    });
-  }, [db]);
+  const totalBirds = Number(tournament.totalBirds || tournament.birdsCount) || 7;
+  const countedBirds = Math.min(Number(tournament.countedBirds) || totalBirds, totalBirds);
 
-  const myEmail = (user?.email || '').toLowerCase().trim();
-  const myIds = [user?.uid, userProfile?.legacyUid, myEmail].filter(Boolean);
-  const isAdmin = userProfile?.role === 'admin' || myEmail === ADMIN_EMAIL;
-  const remaining = Number(userProfile?.tournamentsAllowed ?? 0);
-  const canOrganise = isAdmin || (Boolean(userProfile?.isOrganiser) && remaining > 0);
+  const windowStr = tournament.matchEndDate && tournament.matchEndDate !== tournament.matchDate
+    ? `${tournament.matchDate} → ${tournament.matchEndDate}` : tournament.matchDate;
+  const fallbackPrize = tournament.bahadurPigeon || tournament.bahadurPigeonPrize;
+  const firstPrize = tournament.firstBahadurPrize || fallbackPrize;
+  const lastPrize = tournament.lastBahadurPrize || fallbackPrize;
 
-  const isMyOrg = (t) => {
-    if (isAdmin) return true;
-    if (myIds.includes(t.organizerUid) || myIds.includes(t.createdBy)) return true;
-    const pMail = (t.partnerEmail || '').toLowerCase().trim();
-    return Boolean(myEmail && pMail && pMail === myEmail);
+  const handleEditClick = () => {
+    if (typeof onEdit === 'function') onEdit(tournament);
+    else alert('Edit handler not connected. Please refresh the app.');
   };
 
-  const mine = list.filter(isMyOrg);
-  const hasOrganiserRights = canOrganise || mine.length > 0;
-
-  const handleSaveTournament = async (formData) => {
-    if (!canOrganise) return alert('Your tournament quota has ended. Request Admin approval for another tournament.');
-    try {
-      const docRef = await addDoc(collection(db, 'tournaments'), {
-        ...formData,
-        createdBy: user?.uid || '',
-        creatorEmail: myEmail,
-        createdAt: serverTimestamp()
-      });
-
-      if (!isAdmin && user?.uid && remaining < 999) {
-        const next = Math.max(0, remaining - 1);
-        await updateDoc(doc(db, 'users', user.uid), { tournamentsAllowed: next, isOrganiser: next > 0 });
-        if (next === 0) {
-          await updateDoc(doc(db, 'organiser_requests', user.uid), { status: 'used' }).catch(() => {});
-        }
-      }
-
-      if (!isAdmin) {
-        const createdTime = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
-        const tourneyAlert = [
-          '🏆 HIGH-FLYER LOFT — NEW TOURNAMENT CREATED',
-          '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
-          `   • Tournament Name  : ${formData.name}`,
-          `   • Organiser 1      : ${formData.organiser} (${formData.phone})`,
-          `   • 2nd Partner      : ${formData.organiser2 || '-'} (${formData.partnerEmail || '-'})`,
-          `   • Entry Fee / Loft : ${formData.feePerLoft || '-'}`,
-          `   • Match Window     : ${formData.matchDate} → ${formData.matchEndDate}`,
-          `   • Udaan / Cut-Off  : ${formatTime12h(formData.releaseTime)} / ${formatTime12h(formData.endTime)}`,
-          `   • Created By Gmail : ${myEmail} at ${createdTime}`,
-          '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━'
-        ].join('\n');
-
-        emailjs.send(
-          EMAILJS_SERVICE_ID,
-          EMAILJS_TEMPLATE_ID,
-          { to_email: ADMIN_EMAIL, email: ADMIN_EMAIL, otp_code: tourneyAlert, otp: tourneyAlert, passcode: tourneyAlert, message: tourneyAlert },
-          { publicKey: EMAILJS_PUBLIC_KEY }
-        ).catch(() => {});
-      }
-      setCreating(false);
-      setActiveId(docRef.id);
-    } catch (err) {
-      alert('Error creating tournament: ' + err.message);
+  const handleDeleteClick = async () => {
+    if (typeof onDelete === 'function') {
+      await onDelete(tournament.id);
+      return;
     }
-  };
-
-
-  const handleUpdateTournament = async (formData) => {
-    if (!editing?.id) return;
-    try {
-      await updateDoc(doc(db, 'tournaments', editing.id), { ...formData, updatedAt: serverTimestamp() });
-      setEditing(null);
-    } catch (err) {
-      alert('Error updating tournament: ' + err.message);
-    }
-  };
-
-  const handleDeleteTournament = async (id) => {
-    if (!id) return;
     if (!window.confirm('Are you sure you want to permanently delete this tournament?')) return;
     try {
-      await deleteDoc(doc(db, 'tournaments', id));
-      setEditing(null);
-      setActiveId(null);
+      await deleteDoc(doc(db, 'tournaments', tournament.id));
+      if (typeof onBack === 'function') onBack();
     } catch (err) {
       alert('Error deleting tournament: ' + err.message);
     }
   };
 
-  const active = list.find((t) => t.id === activeId);
-  if (active) {
-    if (editing && editing.id === active.id) {
-      return <TournamentForm user={user} initial={editing} onSave={handleUpdateTournament} onCancel={() => setEditing(null)} />;
-    }
-    if (munsifMode) {
-      return <LiveScoreboard tournament={active} user={user} userProfile={userProfile} munsifOnly={true} onBack={() => { setMunsifMode(false); setActiveId(null); }} />;
-    }
-    return isMyOrg(active) && view === 'mine' ? (
-      <TournamentBoard tournament={active} user={user} onBack={() => { setEditing(null); setActiveId(null); }} onEdit={(t) => setEditing(t)} onDelete={handleDeleteTournament} />
-    ) : (
-      <LiveScoreboard tournament={active} user={user} userProfile={userProfile} munsifOnly={false} onBack={() => setActiveId(null)} />
-    );
-  }
+  const handleLogLanding = async (loftId, idx, timeStr, gpsInfo) => {
+    const updatedLofts = (tournament.lofts || []).map((l) => {
+      if (l.id !== loftId) return l;
+      const birds = [...(l.birds || [])];
+      const gpsChecks = [...(l.gpsChecks || Array(birds.length).fill(null))];
+      birds[idx] = timeStr;
+      gpsChecks[idx] = gpsInfo;
+      const { releaseTime, borderLine } = getLoftTimes(tournament, l);
+      const { totalMinutes } = calcBestBirdsTotal(birds, releaseTime, borderLine, tournament.endTime, countedBirds);
+      return { ...l, birds, gpsChecks, totalMinutes };
+    });
+    await updateDoc(doc(db, 'tournaments', tournament.id), { lofts: updatedLofts });
+  };
 
-  const filtered = list.filter((t) => {
-    if (view === 'mine') return isMyOrg(t);
-    const { isMatchDay, isEnded, matchYear } = getTourneyStatus(t);
-    if (view === 'live') return isMatchDay && !isEnded;
-    if (view === 'upcoming') return !isMatchDay && !isEnded;
-    return isEnded && matchYear === year;
+  const removeLoft = async (loftId) => {
+    if (!window.confirm('Remove this loft from the tournament?')) return;
+    const filtered = (tournament.lofts || []).filter((l) => l.id !== loftId);
+    await updateDoc(doc(db, 'tournaments', tournament.id), { lofts: filtered });
+  };
+
+  const loftsWithLiveTotals = (tournament.lofts || []).map((l) => {
+    const { releaseTime, borderLine } = getLoftTimes(tournament, l);
+    const { totalMinutes } = calcBestBirdsTotal(l.birds || [], releaseTime, borderLine, tournament.endTime, countedBirds);
+    return { ...l, totalMinutes };
   });
 
+  const sorted = [...loftsWithLiveTotals].sort((a, b) => (b.totalMinutes || 0) - (a.totalMinutes || 0));
+
   return (
-    <div>
-      <TournamentMenuBox
-        view={view}
-        setView={(v) => { setCreating(false); setEditing(null); setMunsifMode(false); setView(v); }}
-        year={year}
-        setYear={setYear}
-        onOrganise={() => setCreating((c) => !c)}
-        myCount={mine.length}
-        hasOrganiserRights={hasOrganiserRights}
-      />
-      {creating && (canOrganise
-        ? <TournamentForm user={user} onSave={handleSaveTournament} onCancel={() => setCreating(false)} />
-        : <OrganiserRequestForm user={user} onClose={() => setCreating(false)} />
-      )}
-      {view === 'home_entry' && hasOrganiserRights ? (
-        <HomeEntryPortal tournaments={list} isMyOrg={isMyOrg} />
-      ) : view === 'munsif' ? (
-        <MunsifPortalView user={user} tournaments={list} canOrganise={hasOrganiserRights} onOpenTourney={(id) => { setMunsifMode(true); setActiveId(id); }} />
-      ) : filtered.length === 0 ? (
-        <div style={{ padding: '20px', textAlign: 'center', color: '#64748b', background: '#fff', borderRadius: '10px' }}>No tournaments found in this tab.</div>
+    <div style={{ color: '#0f172a' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px', flexWrap: 'wrap' }}>
+        <button type="button" style={{ ...s.darkBtn, width: 'auto', padding: '8px 14px', fontSize: '12px' }} onClick={onBack}>
+          ← Back to Tournaments
+        </button>
+        {(isAdmin || (isOwner && !isRegClosed)) && (
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button type="button" style={{ ...s.darkBtn, width: 'auto', padding: '8px 14px', fontSize: '12px', background: '#1e3a8a', color: '#fff' }} onClick={handleEditClick}>
+              ✏️ Edit
+            </button>
+            <button type="button" style={{ width: 'auto', padding: '8px 14px', fontSize: '12px', fontWeight: 700, borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', cursor: 'pointer' }} onClick={handleDeleteClick}>
+              🗑️ Delete
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div style={{ ...s.card, borderTop: '5px solid #dc2626', background: 'linear-gradient(180deg, #fff5f5 0%, #ffffff 42%)', color: '#0f172a', marginBottom: '12px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', flexWrap: 'wrap', borderBottom: '1px solid #fecaca', paddingBottom: '8px' }}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 900, color: '#dc2626', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              {tournament.name}
+            </h2>
+            <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#065f46', marginTop: '3px' }}>
+              📜 Under Rules: {tournament.underRules || '-'}
+            </div>
+            <div style={{ fontSize: '12px', color: '#334155', marginTop: '2px' }}>
+              🏆 Organiser: <strong>{tournament.organiser || '-'}</strong>{tournament.phone ? ` • 📞 ${tournament.phone}` : ''}
+            </div>
+          </div>
+          <span style={{ padding: '4px 10px', borderRadius: '12px', fontSize: '10px', fontWeight: 800, background: isEnded ? '#1e293b' : '#16a34a', color: '#fff' }}>
+            {badge}
+          </span>
+        </div>
+
+        <div style={{ fontSize: '12px', marginTop: '8px', color: '#1e293b', lineHeight: 1.6 }}>
+          <div>
+            <strong>📅 Window:</strong> {windowStr} | <strong>🕊️ Lofts:</strong> {(tournament.lofts || []).length} |{' '}
+            <strong>🦅 Birds:</strong> {totalBirds} Total ({countedBirds === totalBirds ? `All ${totalBirds} Counted` : `Best ${countedBirds} Counted`})
+          </div>
+          <div>
+            <strong>⏰ Udaan:</strong> {formatTime12h(tournament.releaseTime)} | <strong>Border:</strong> {formatTime12h(tournament.borderLine)} | <strong>Cut-off:</strong> {formatTime12h(tournament.endTime)}
+          </div>
+          <div style={{ marginTop: '4px', padding: '6px 8px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+            <div><strong>💰 Prizes:</strong> 🥇 1st: <strong>{tournament.prize1 || '-'}</strong> | 🥈 2nd: <strong>{tournament.prize2 || '-'}</strong> | 🥉 3rd: <strong>{tournament.prize3 || '-'}</strong></div>
+            {(firstPrize || lastPrize) && (
+              <div style={{ color: '#b91c1c', marginTop: '2px' }}>
+                🥇 <strong>1st Bahadur Prize:</strong> <strong>{firstPrize || '-'}</strong> | 🦅 <strong>Last Bahadur Prize:</strong> <strong>{lastPrize || '-'}</strong>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gap: '10px', marginBottom: '12px' }}>
+        <TournamentControls tournament={tournament} isOwner={isOwner} />
+        {isOwner && <BatchMunsifAssign tournament={tournament} />}
+      </div>
+
+      {sorted.length === 0 ? (
+        <div style={{ ...s.card, textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+          No lofts added yet. Tap <strong>+ Add Loft</strong> above to register the first loft.
+        </div>
       ) : (
-        filtered.map((t) => <TournamentCard key={t.id} t={t} onSelect={(item) => { setMunsifMode(false); setActiveId(item.id); }} />)
+        sorted.map((loft, rank) => (
+          <LoftFlightCard
+            key={loft.id}
+            loft={loft}
+            rank={rank}
+            tournament={tournament}
+            isOwner={isOwner}
+            canEdit={isOwner && isMatchDay && !isEnded}
+            isRegClosed={isRegClosed}
+            onLogLanding={handleLogLanding}
+            onRemove={isOwner && !isRegClosed ? removeLoft : null}
+          />
+        ))
       )}
     </div>
   );
