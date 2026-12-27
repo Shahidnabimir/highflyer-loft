@@ -16,12 +16,8 @@ export default function HomeBirdRows({ loft, customTime, setCustomTime, pendingA
             <div style={{ ...s.row, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
               <span><strong>#{i + 1}</strong> {loft.pigeonList?.[i]?.breed} ({loft.pigeonList?.[i]?.ring})</span>
               <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', alignItems: 'center' }}>
-                {!firstTime && (
-                  <input type="time" style={{ ...s.input, width: 'auto', padding: '4px 6px', fontSize: '11px' }} value={customTime[`${loft.id}_${i}`] || ''} onChange={(e) => setCustomTime({ ...customTime, [`${loft.id}_${i}`]: e.target.value })} />
-                )}
-                <button type="button" style={btn(roofDone ? '#16a34a' : '#1e293b')} onClick={() => stageRoofTouch(i)}>
-                  {firstTime ? `🟢 Roof (${formatTime12h(firstTime)})` : '1. Roof Touch'}
-                </button>
+                {!firstTime && <input type="time" style={{ ...s.input, width: 'auto', padding: '4px 6px', fontSize: '11px' }} value={customTime[`${loft.id}_${i}`] || ''} onChange={(e) => setCustomTime({ ...customTime, [`${loft.id}_${i}`]: e.target.value })} />}
+                <button type="button" style={btn(roofDone ? '#16a34a' : '#1e293b')} onClick={() => stageRoofTouch(i)}>{firstTime ? `🟢 Roof (${formatTime12h(firstTime)})` : '1. Roof Touch'}</button>
                 {firstTime && (
                   <>
                     <button type="button" style={btn(st === 'IN_CAGE' ? '#16a34a' : '#0284c7')} onClick={() => stageOutcome(i, 'cage')}>✅ Cage</button>
