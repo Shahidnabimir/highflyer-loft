@@ -10,6 +10,7 @@ import MyLoftsPanel from './MyLoftsPanel.jsx';
 
 export default function TournamentBoard({ tournament, user, onBack, onEdit, onDelete }) {
   const [showLofts, setShowLofts] = useState(false);
+  const [showBatchMunsif, setShowBatchMunsif] = useState(false);
   if (!tournament) return <div style={{ ...s.card, textAlign: 'center', color: '#475569' }}>Loading tournament...</div>;
 
   const db = getFirestore();
@@ -69,22 +70,33 @@ export default function TournamentBoard({ tournament, user, onBack, onEdit, onDe
 
       <TournamentBoardHeader tournament={tournament} totalBirds={totalBirds} countedBirds={countedBirds} />
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-        <button
-          type="button"
-          onClick={() => setShowLofts((v) => !v)}
-          style={{ flex: 1, padding: '10px 12px', borderRadius: '10px', border: showLofts ? '2px solid #1e3a8a' : '1px solid #cbd5e1', background: showLofts ? '#1e3a8a' : '#fff', color: showLofts ? '#fff' : '#0f172a', fontWeight: 800, fontSize: '13px', cursor: 'pointer' }}
-        >
-          🕊️ My Lofts ({sorted.length}) {showLofts ? '▲' : '▼'}
-        </button>
-      </div>
+      {/* Upper Row: + Add Loft (Left) & + Add Munsif (Right) */}
+      {isOwner && (
+        <div style={{ marginBottom: '10px' }}>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <TournamentControls tournament={tournament} isOwner={isOwner} />
+            <button
+              type="button"
+              onClick={() => setShowBatchMunsif((v) => !v)}
+              style={{ flex: 1, minWidth: '145px', padding: '10px 12px', borderRadius: '10px', border: showBatchMunsif ? '2px solid #065f46' : '1px solid #cbd5e1', background: showBatchMunsif ? '#065f46' : '#f8fafc', color: showBatchMunsif ? '#fff' : '#0f172a', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }}
+            >
+              {showBatchMunsif ? '✕ Close Add Munsif' : '🛡️ Add Munsif'}
+            </button>
+          </div>
+          {showBatchMunsif && <div style={{ marginTop: '8px' }}><BatchMunsifAssign tournament={tournament} /></div>}
+        </div>
+      )}
+
+      {/* Lower Bar: My Lofts (Count) -> Opens Loft Grid & Selected Loft Details Below */}
+      <button
+        type="button"
+        onClick={() => setShowLofts((v) => !v)}
+        style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', border: showLofts ? '2px solid #1e3a8a' : '1px solid #cbd5e1', background: showLofts ? '#1e3a8a' : '#fff', color: showLofts ? '#fff' : '#0f172a', fontWeight: 800, fontSize: '13.5px', cursor: 'pointer', marginBottom: '6px' }}
+      >
+        🕊️ My Lofts ({sorted.length}) {showLofts ? '▲' : '▼'}
+      </button>
 
       <MyLoftsPanel sorted={sorted} tournament={tournament} showList={showLofts} setShowList={setShowLofts} isOwner={isOwner} canEdit={isOwner && isMatchDay && !isEnded} isRegClosed={isRegClosed} onLogLanding={handleLogLanding} onRemove={removeLoft} />
-
-      <div style={{ display: 'grid', gap: '10px', marginTop: '10px' }}>
-        <TournamentControls tournament={tournament} isOwner={isOwner} />
-        {isOwner && <BatchMunsifAssign tournament={tournament} />}
-      </div>
     </div>
   );
 }
