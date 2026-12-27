@@ -11,6 +11,8 @@ const addDays = (dateStr, days) => {
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
 };
 
+const toIstEndMs = (dateStr) => (dateStr ? new Date(`${dateStr}T23:59:59+05:30`).getTime() : 0);
+
 export default function TournamentForm({ user, initial, onSave, onCancel }) {
   const isEdit = Boolean(initial?.id);
   const authUser = user || getAuth().currentUser;
@@ -63,6 +65,7 @@ export default function TournamentForm({ user, initial, onSave, onCancel }) {
         organiser2: form.organiser2.trim(), phone2: form.phone2.trim(), partnerEmail: form.partnerEmail.trim().toLowerCase(),
         organiser3: form.organiser3.trim(), phone3: form.phone3.trim(),
         totalBirds: tot, countedBirds: cnt, birdsCount: tot,
+        regEndMs: toIstEndMs(form.regEndDate),
         organizerUid: initial?.organizerUid || authUser?.uid || '',
         matchEndDate: form.matchEndDate || form.matchDate, lofts: initial?.lofts || [],
       });
