@@ -1,91 +1,194 @@
 import React, { useState } from 'react';
+import { getFirestore, collection, addDoc, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { getAuth } from 'firebase/auth';
 import { s } from './styles.js';
 
-function addDays(dateStr, days) {
-  if (!dateStr) return '';
-  const d = new Date(`${dateStr}T00:00:00`);
-  d.setDate(d.getDate() + days);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
+export default function TournamentForm({ existingTournament, onSaved, onCancel }) {
+  const db = getFirestore();
+  const user = getAuth().currentUser;
+  const isEdit = Boolean(existingTournament?.id);
 
-export default function TournamentForm({ user, initial, onSave, onCancel }) {
-  const authUser = user || getAuth().currentUser;
-  const [f, setF] = useState(initial || {
-    name: '', organiser: authUser?.displayName || '', phone: '',
-    organiser2: '', phone2: '', partnerEmail: '',
-    organiser3: '', phone3: '',
-    feePerLoft: '', regEndDate: '', matchDate: '', matchEndDate: '',
-    releaseTime: '05:30', borderLine: '07:00', endTime: '18:00', birdsCount: 7,
-    firstBahadurPrize: '', lastBahadurPrize: '', prize1: '', prize2: '', prize3: ''
+  const [form, setForm] = useState({
+    name: existingTournament?.name || '',
+    organiser: existingTournament?.organiser || '',
+    underRules: existingTournament?.underRules || '',
+    phone: existingTournament?.phone || '',
+    totalBirds: existingTournament?.totalBirds || existingTournament?.birdsCount || 9,
+    countedBirds: existingTournament?.countedBirds || existingTournament?.birdsCount || 7,
+    feePerLoft: existingTournament?.feePerLoft || '',
+    regEndDate: existingTournament?.regEndDate || '',
+    matchDate: existingTournament?.matchDate || '',
+    matchEndDate: existingTournament?.matchEndDate || '',
+    releaseTime: existingTournament?.releaseTime || '06:00',
+    borderLine: existingTournament?.borderLine || '07:00',
+    endTime: existingTournament?.endTime || '19:00',
+    prize1: existingTournament?.prize1 || '',
+    prize2: existingTournament?.prize2 || '',
+    prize3: existingTournament?.prize3 || '',
+    firstBahadurPrize: existingTournament?.firstBahadurPrize || '',
+    lastBahadurPrize: existingTournament?.lastBahadurPrize || '',
   });
 
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const minStart = addDays(f.regEndDate, 10);
+  const [saving, setSaving] = useState(false);
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
-  const submit = (e) => {
-    e.preventDefault();
-    if (!f.name || !f.regEndDate || !f.matchDate) return alert('Fill required fields');
-    if (f.matchDate < minStart) return alert(`Tournament Start Date must be at least 10 days after Reg End Date (Earliest: ${minStart}).`);
-    const finalEnd = f.matchEndDate && f.matchEndDate >= f.matchDate ? f.matchEndDate : f.matchDate;
-    const regEndMs = new Date(`${f.regEndDate}T23:59:59`).getTime();
-    onSave({
-      ...f,
-      partnerEmail: (f.partnerEmail || '').trim().toLowerCase(),
-      matchEndDate: finalEnd,
-      birdsCount: Number(f.birdsCount) || 7,
-      organizerUid: initial?.organizerUid || authUser?.uid,
-      regEndMs,
-      lofts: initial?.lofts || [],
-      auditLogs: initial?.auditLogs || []
-    });
+  const handleTotalBirdsChange = (e) => {
+    const tot = Math.max(1, Math.min(25, Number(e.target.value) || 1));
+    setForm((prev) => ({
+      ...prev,
+      totalBirds: tot,
+      countedBirds: Math.min(Number(prev.countedBirds) || tot, tot),
+    }));
   };
 
+  const handleCountedBirdsChange = (e) => {
+    const tot = Number(form.totalBirds) || 1;
+    const cnt = Math.max(1, Math.min(tot, Number(e.target.value) || 1));
+    setForm((prev) => ({ ...prev, countedBirds: cnt }));
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    try {
+      const totalBirdsNum = Number(form.totalBirds) || 7;
+      const countedBirdsNum = Math.min(Number(form.countedBirds) || totalBirdsNum, totalBirdsNum);
+
+      const payload = {
+        ...form,
+        name: form.name.trim(),
+        organiser: form.organiser.trim(),
+        underRules: form.underRules.trim(),
+        phone: form.phone.trim(),
+        totalBirds: totalBirdsNum,
+        countedBirds: countedBirdsNum,
+        birdsCount: totalBirdsNum,
+        matchEndDate: form.matchEndDate || form.matchDate,
+      };
+
+      if (isEdit) {
+        await updateDoc(doc(db, 'tournaments', existingTournament.id), payload);
+      } else {
+        await addDoc(collection(db, 'tournaments'), {
+          ...payload,
+          organizerUid: user?.uid || '',
+          createdBy: user?.uid || '',
+          lofts: [],
+          createdAt: serverTimestamp(),
+        });
+      }
+      if (typeof onSaved === 'function') onSaved();
+    } catch (err) {
+      alert('Error saving tournament: ' + err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const skippedCount = Math.max(0, Number(form.totalBirds) - Number(form.countedBirds));
+
   return (
-    <form onSubmit={submit} style={s.card}>
-      <h3>{initial ? 'Edit Tournament' : 'New Tournament (10-Day Reg Lock)'}</h3>
+    <form onSubmit={handleSubmit} style={{ ...s.card, color: '#0f172a', borderTop: '5px solid #065f46' }}>
+      <h3 style={{ margin: '0 0 12px 0', fontSize: '18px', fontWeight: 900, color: '#065f46' }}>
+        {isEdit ? '✏️ Edit Tournament Details' : '🏆 Organise New Tournament'}
+      </h3>
+
       <div style={s.row}>
-        <input style={s.input} placeholder="Tournament Name *" value={f.name} onChange={set('name')} required />
-        <input style={s.input} placeholder="Entry Fee per Loft (e.g. ₹2,000) *" value={f.feePerLoft || ''} onChange={set('feePerLoft')} required />
+        <div>
+          <label style={s.label}>Tournament Name *</label>
+          <input style={s.input} placeholder="e.g. Kashmir Cup 2026" value={form.name} onChange={set('name')} required />
+        </div>
+        <div>
+          <label style={s.label}>Organiser Name *</label>
+          <input style={s.input} placeholder="e.g. Tariq Ahmad / Club Name" value={form.organiser} onChange={set('organiser')} required />
+        </div>
+      </div>
+
+      <div style={s.row}>
+        <div>
+          <label style={s.label}>Under Rules (Association / Federation Name) *</label>
+          <input style={s.input} placeholder="e.g. Kashmir Pigeon Federation" value={form.underRules} onChange={set('underRules')} required />
+        </div>
+        <div>
+          <label style={s.label}>Organiser Helpline Phone *</label>
+          <input style={s.input} placeholder="e.g. 94190XXXXX" value={form.phone} onChange={set('phone')} required />
+        </div>
+      </div>
+
+      <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: '8px', padding: '10px', marginBottom: '10px' }}>
+        <div style={s.row}>
+          <div>
+            <label style={s.label}>Total Birds Released (e.g. 9) *</label>
+            <input type="number" min="1" max="25" style={s.input} value={form.totalBirds} onChange={handleTotalBirdsChange} required />
+          </div>
+          <div>
+            <label style={s.label}>Counted Birds (Max Time, e.g. 7) *</label>
+            <input type="number" min="1" max={form.totalBirds || 25} style={s.input} value={form.countedBirds} onChange={handleCountedBirdsChange} required />
+          </div>
+        </div>
+        <div style={{ fontSize: '11.5px', color: '#166534', fontWeight: 700, marginTop: '4px' }}>
+          ℹ️ Out of <strong>{form.totalBirds}</strong> birds released, top <strong>{form.countedBirds}</strong> longest-flying birds are counted
+          {skippedCount > 0 ? ` (earliest ${skippedCount} bird${skippedCount > 1 ? 's' : ''} automatically skipped).` : ' (all birds counted).'}
+        </div>
+      </div>
+
+      <div style={s.row}>
+        <div>
+          <label style={s.label}>Entry Fee Per Loft (₹) *</label>
+          <input style={s.input} placeholder="e.g. 2000" value={form.feePerLoft} onChange={set('feePerLoft')} required />
+        </div>
+        <div>
+          <label style={s.label}>Registration Last Date *</label>
+          <input type="date" style={s.input} value={form.regEndDate} onChange={set('regEndDate')} required />
+        </div>
+      </div>
+
+      <div style={s.row}>
+        <div>
+          <label style={s.label}>Match Start Date *</label>
+          <input type="date" style={s.input} value={form.matchDate} onChange={set('matchDate')} required />
+        </div>
+        <div>
+          <label style={s.label}>Match End Date *</label>
+          <input type="date" min={form.matchDate} style={s.input} value={form.matchEndDate} onChange={set('matchEndDate')} required />
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginBottom: '10px' }}>
+        <div>
+          <label style={s.label}>Udaan Time *</label>
+          <input type="time" style={s.input} value={form.releaseTime} onChange={set('releaseTime')} required />
+        </div>
+        <div>
+          <label style={s.label}>Border Time *</label>
+          <input type="time" style={s.input} value={form.borderLine} onChange={set('borderLine')} required />
+        </div>
+        <div>
+          <label style={s.label}>Cut-off Time *</label>
+          <input type="time" style={s.input} value={form.endTime} onChange={set('endTime')} required />
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginBottom: '10px' }}>
+        <input style={s.input} placeholder="1st Prize *" value={form.prize1} onChange={set('prize1')} required />
+        <input style={s.input} placeholder="2nd Prize *" value={form.prize2} onChange={set('prize2')} required />
+        <input style={s.input} placeholder="3rd Prize *" value={form.prize3} onChange={set('prize3')} required />
       </div>
       <div style={s.row}>
-        <input style={s.input} placeholder="Organiser 1 Name (Visible) *" value={f.organiser} onChange={set('organiser')} required />
-        <input style={s.input} placeholder="Organiser 1 Phone (Visible) *" value={f.phone} onChange={set('phone')} required />
+        <input style={s.input} placeholder="1st Bahadur Prize (Optional)" value={form.firstBahadurPrize} onChange={set('firstBahadurPrize')} />
+        <input style={s.input} placeholder="Last Bahadur Prize (Optional)" value={form.lastBahadurPrize} onChange={set('lastBahadurPrize')} />
       </div>
-      <div style={s.row}>
-        <input style={s.input} placeholder="2nd Partner Name (Visible)" value={f.organiser2 || ''} onChange={set('organiser2')} />
-        <input style={s.input} placeholder="2nd Partner Phone (Visible)" value={f.phone2 || ''} onChange={set('phone2')} />
-      </div>
-      <div style={s.row}>
-        <input type="email" style={s.input} placeholder="2nd Partner Gmail (Grants Co-Organiser & Munsif Portal Access)" value={f.partnerEmail || ''} onChange={set('partnerEmail')} />
-      </div>
-      <div style={s.row}>
-        <input style={s.input} placeholder="Organiser 3 Name (Committee Record)" value={f.organiser3 || ''} onChange={set('organiser3')} />
-        <input style={s.input} placeholder="Organiser 3 Phone (Committee Record)" value={f.phone3 || ''} onChange={set('phone3')} />
-      </div>
-      <div style={s.row}>
-        <div style={s.col}><label style={s.label}>Reg End Date *</label><input type="date" style={s.input} value={f.regEndDate} onChange={set('regEndDate')} required /></div>
-        <div style={s.col}><label style={s.label}>Start Date (Min +10d) *</label><input type="date" min={minStart} style={s.input} value={f.matchDate} onChange={set('matchDate')} required /></div>
-        <div style={s.col}><label style={s.label}>End Date (Range) *</label><input type="date" min={f.matchDate || minStart} style={s.input} value={f.matchEndDate} onChange={set('matchEndDate')} required /></div>
-      </div>
-      <div style={s.row}>
-        <div style={s.col}><label style={s.label}>Udaan Time</label><input type="time" style={s.input} value={f.releaseTime} onChange={set('releaseTime')} /></div>
-        <div style={s.col}><label style={s.label}>Border Line</label><input type="time" style={s.input} value={f.borderLine} onChange={set('borderLine')} /></div>
-        <div style={s.col}><label style={s.label}>Cut-Off Time</label><input type="time" style={s.input} value={f.endTime} onChange={set('endTime')} /></div>
-        <div style={s.col}><label style={s.label}>Birds</label><input type="number" style={s.input} value={f.birdsCount} onChange={set('birdsCount')} /></div>
-      </div>
-      <div style={s.row}>
-        <input style={s.input} placeholder="1st Bahadur Pigeon Prize" value={f.firstBahadurPrize ?? f.bahadurPigeon ?? ''} onChange={set('firstBahadurPrize')} />
-        <input style={s.input} placeholder="Last Bahadur Pigeon Prize" value={f.lastBahadurPrize ?? ''} onChange={set('lastBahadurPrize')} />
-      </div>
-      <div style={s.row}>
-        <input style={s.input} placeholder="1st Prize" value={f.prize1} onChange={set('prize1')} />
-        <input style={s.input} placeholder="2nd Prize" value={f.prize2} onChange={set('prize2')} />
-        <input style={s.input} placeholder="3rd Prize" value={f.prize3} onChange={set('prize3')} />
-      </div>
-      <div style={s.row}>
-        <button type="submit" style={s.greenBtn}>{initial ? 'Save Changes' : 'Create Tournament'}</button>
-        <button type="button" style={s.logoutBtn} onClick={onCancel}>Cancel</button>
+
+      <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+        <button type="submit" disabled={saving} style={{ ...s.greenBtn, flex: 1 }}>
+          {saving ? 'Saving...' : isEdit ? '💾 Update Tournament' : '✅ Create Tournament'}
+        </button>
+        {typeof onCancel === 'function' && (
+          <button type="button" style={{ ...s.darkBtn, width: 'auto', padding: '10px 16px' }} onClick={onCancel}>
+            Cancel
+          </button>
+        )}
       </div>
     </form>
   );
