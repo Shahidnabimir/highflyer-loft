@@ -33,10 +33,9 @@ export function getTourneyStatus(t) {
   const maxDate = [rangeEnd, ...loftDates].filter(Boolean).sort().pop() || rangeStart;
 
   const isRegClosed = Boolean(t.regEndDate && todayStr > t.regEndDate);
-  const inRange = Boolean(rangeStart && todayStr >= rangeStart && todayStr <= maxDate);
-  const isMatchDay = inRange || loftDates.includes(todayStr);
+  const started = Boolean(rangeStart && todayStr >= rangeStart);
+  const isMatchDay = started && todayStr <= maxDate;
   let isEnded = Boolean(maxDate && todayStr > maxDate);
-
 
   if (!isEnded && todayStr === maxDate && t.endTime) {
     const [h, m] = t.endTime.split(':').map(Number);
@@ -44,6 +43,15 @@ export function getTourneyStatus(t) {
     endDt.setHours(h, m, 0, 0);
     if (now >= endDt) isEnded = true;
   }
+
+  const matchYear = Number((maxDate || rangeStart || '').slice(0, 4)) || new Date().getFullYear();
+
+  let badge = 'REGISTRATION OPEN';
+  if (isEnded) badge = 'COMPLETED';
+  else if (isMatchDay) badge = 'LIVE';
+  else if (isRegClosed) badge = 'LOCKED (10D GAP)';
+  return { badge, isRegClosed, isMatchDay, isEnded, matchYear };
+}
 
   const matchYear = Number((maxDate || rangeStart || '').slice(0, 4)) || new Date().getFullYear();
 
