@@ -80,8 +80,10 @@ export default function TournamentDashboard({ user, userProfile }) {
       : <LiveScoreboard tournament={active} user={user} userProfile={userProfile} munsifOnly={false} onBack={() => setActiveId(null)} />;
   }
 
-  const availableYears = Array.from(new Set([curYear, curYear - 1, curYear - 2, ...list.map((t) => getTourneyStatus(t).matchYear)])).sort((a, b) => b - a);
-  const qStr = searchQuery.trim().toLowerCase();
+  const availableYears = Array.from(
+    new Set([curYear, 2026, 2025, 2024, 2023, ...list.map((t) => getTourneyStatus(t).matchYear)])
+  ).sort((a, b) => b - a);
+
 
   const filtered = list.filter((t) => {
     if (view === 'mine') return isMyOrg(t);
