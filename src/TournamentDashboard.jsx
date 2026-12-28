@@ -81,7 +81,7 @@ export default function TournamentDashboard({ user, userProfile }) {
   }
 
   const availableYears = Array.from(
-    new Set([curYear, 2026, 2025, 2024, 2023, ...list.map((t) => getTourneyStatus(t).matchYear)])
+    new Set([curYear, 2029, 2028, 2027, 2026, ...list.map((t) => getTourneyStatus(t).matchYear)])
   ).sort((a, b) => b - a);
 
 
