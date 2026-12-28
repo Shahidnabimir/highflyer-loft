@@ -80,28 +80,27 @@ export default function TournamentDashboard({ user, userProfile }) {
       : <LiveScoreboard tournament={active} user={user} userProfile={userProfile} munsifOnly={false} onBack={() => setActiveId(null)} />;
   }
 
-  const availableYears = Array.from(
-    new Set([curYear, 2029, 2028, 2027, 2026, ...list.map((t) => getTourneyStatus(t).matchYear)])
-  ).sort((a, b) => b - a);
-
+  const qStr = searchQuery.trim().toLowerCase();
 
   const filtered = list.filter((t) => {
     if (view === 'mine') return isMyOrg(t);
     const { isMatchDay, isEnded, matchYear } = getTourneyStatus(t);
     if (view === 'live') return isMatchDay && !isEnded;
     if (view === 'upcoming') return !isMatchDay && !isEnded;
-    if (!isEnded || matchYear !== year) return false;
+    if (!isEnded) return false;
     if (!qStr) return true;
     const matchName = (t.name || '').toLowerCase().includes(qStr);
+    const matchYearStr = String(matchYear || '').includes(qStr);
+    const matchDateStr = String(t.matchDate || t.startDate || '').toLowerCase().includes(qStr);
     const matchLoft = (t.lofts || []).some((l) => (l.loftName || '').toLowerCase().includes(qStr) || (l.ustad || '').toLowerCase().includes(qStr));
-    return matchName || matchLoft;
+    return matchName || matchYearStr || matchDateStr || matchLoft;
   });
 
   return (
     <div>
       <TournamentMenuBox view={view} setView={(v) => { setCreating(false); setEditing(null); setMunsifMode(false); setSearchQuery(''); setView(v); }} year={year} setYear={setYear} onOrganise={() => setCreating((c) => !c)} myCount={mine.length} hasOrganiserRights={hasOrganiserRights} />
       {creating && (canOrganise ? <TournamentForm user={user} onSave={handleSaveTournament} onCancel={() => setCreating(false)} /> : <OrganiserRequestForm user={user} onClose={() => setCreating(false)} />)}
-      {view === 'completed' && <CompletedFilterBar year={year} setYear={setYear} searchQuery={searchQuery} setSearchQuery={setSearchQuery} years={availableYears} />}
+      {view === 'completed' && <CompletedFilterBar searchQuery={searchQuery} setSearchQuery={setSearchQuery} />}
       {view === 'home_entry' && hasOrganiserRights ? <HomeEntryPortal tournaments={list} isMyOrg={isMyOrg} />
         : view === 'munsif' ? <MunsifPortalView user={user} tournaments={list} canOrganise={hasOrganiserRights} onOpenTourney={(id) => { setMunsifMode(true); setActiveId(id); }} />
         : filtered.length === 0 ? <div style={{ padding: '20px', textAlign: 'center', color: '#64748b', background: '#fff', borderRadius: '10px' }}>No tournaments found in this tab.</div>
