@@ -3,8 +3,10 @@ function localTodayStr() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export function getTomorrowStr() {
-  const d = new Date();
+export function getTomorrowStr(baseDateStr = '') {
+  const d = baseDateStr && baseDateStr.includes('-')
+    ? new Date(Number(baseDateStr.split('-')[0]), Number(baseDateStr.split('-')[1]) - 1, Number(baseDateStr.split('-')[2]))
+    : new Date();
   d.setDate(d.getDate() + 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
@@ -53,15 +55,6 @@ export function getTourneyStatus(t) {
   return { badge, isRegClosed, isMatchDay, isEnded, matchYear };
 }
 
-  const matchYear = Number((maxDate || rangeStart || '').slice(0, 4)) || new Date().getFullYear();
-
-  let badge = 'REGISTRATION OPEN';
-  if (isEnded) badge = 'COMPLETED';
-  else if (isMatchDay) badge = 'LIVE';
-  else if (isRegClosed) badge = 'LOCKED (10D GAP)';
-  return { badge, isRegClosed, isMatchDay, isEnded, matchYear };
-}
-
 const toMins = (str) => { if (!str || !str.includes(':')) return 0; const [h, m] = str.split(':').map(Number); return h * 60 + m; };
 const fromMins = (mins) => `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
 
@@ -75,12 +68,7 @@ export function getLoftTimes(t, loft) {
 
 export function getReleaseStatus(t, loft) {
   if (loft?.isCancelled) {
-    return {
-      deadlineStr: '',
-      isCancelled: true,
-      cancelReason: loft.cancelReason || 'Cancelled',
-      isToday: false,
-    };
+    return { deadlineStr: '', isCancelled: true, cancelReason: loft.cancelReason || 'Cancelled', isToday: false };
   }
   const activeDate = getLoftDate(t, loft);
   if (!t.releaseTime || !activeDate) return { deadlineStr: '', isCancelled: false, cancelReason: '', isToday: false };
@@ -97,7 +85,6 @@ export function getReleaseStatus(t, loft) {
   }
   return { deadlineStr, isCancelled: false, cancelReason: '', isToday };
 }
-
 
 export function calcBirdMinutes(releaseTime, borderLine, endTime, landTime) {
   if (!landTime || landTime === 'VOID' || !landTime.includes(':')) return 0;
@@ -122,18 +109,9 @@ export function calcBestBirdsTotal(birds = [], releaseTime, borderLine, endTime,
     .sort((a, b) => b.minutes - a.minutes);
 
   const countedSet = new Set(sortedValid.slice(0, maxCounted).map((b) => b.index));
-  const totalMinutes = perBird.reduce(
-    (sum, b) => (countedSet.has(b.index) ? sum + b.minutes : sum),
-    0
-  );
+  const totalMinutes = perBird.reduce((sum, b) => (countedSet.has(b.index) ? sum + b.minutes : sum), 0);
 
-  return {
-    totalMinutes,
-    countedSet,
-    validCount: sortedValid.length,
-    maxCounted,
-    totalCount,
-  };
+  return { totalMinutes, countedSet, validCount: sortedValid.length, maxCounted, totalCount };
 }
 
 export function formatHrsMins(mins) {
@@ -173,8 +151,6 @@ export function getBahadurPigeon(t) {
     const slotCount = Math.max((l.birds || []).length, (l.firstRoofTimes || []).length);
     for (let idx = 0; idx < slotCount; idx++) {
       const p = l.pigeonList?.[idx] || {};
-
-      // 1. Check Last Bahadur (valid cage landing across all days)
       const finalTime = l.birds?.[idx];
       const validMins = calcBirdMinutes(releaseTime, borderLine, t.endTime, finalTime);
       if (validMins > 0 && (!lastBahadur || validMins > lastBahadur.mins)) {
@@ -189,7 +165,6 @@ export function getBahadurPigeon(t) {
         };
       }
 
-      // 2. Check 1st Bahadur (Day 1 lofts only — uses 1st Roof Touch even if pre-border or flew again)
       if (isDayOneLoft) {
         const roofTime = l.firstRoofTimes?.[idx] || (finalTime !== 'VOID' ? finalTime : '');
         if (roofTime && roofTime.includes(':')) {
