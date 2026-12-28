@@ -48,8 +48,12 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
   });
 
   const activeLeaders = sorted.filter((l) => !getReleaseStatus(tournament, l).isCancelled && l.liveTotal > 0).slice(0, 3);
-  const rawRules = tournament.rules || tournament.federation || tournament.underRules || '';
-  const cleanRules = rawRules.replace(/Piegon/gi, 'Pigeon').replace(/Federarion/gi, 'Federation');
+  const cleanRules = (tournament.underRules || '').replace(/Piegon/gi, 'Pigeon').replace(/Federarion/gi, 'Federation');
+  const windowStr = tournament.matchEndDate && tournament.matchEndDate !== tournament.matchDate
+    ? `${tournament.matchDate} → ${tournament.matchEndDate}` : tournament.matchDate;
+  const fallbackPrize = tournament.bahadurPigeon || tournament.bahadurPigeonPrize;
+  const firstBahadur = tournament.firstBahadurPrize || fallbackPrize;
+  const lastBahadur = tournament.lastBahadurPrize || fallbackPrize;
 
   const handleShareLive = () => {
     const liveUrl = `${window.location.origin}/?live=${tournament.id}`;
@@ -134,17 +138,17 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
           </div>
         )}
 
-        {/* Organizers Pills */}
-        {(tournament.organizerName || tournament.partnerName) && (
+        {/* Organizers Pills (Mapped to tournament.organiser / phone / organiser2 / phone2) */}
+        {(tournament.organiser || tournament.organiser2) && (
           <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
-            {tournament.organizerName && (
-              <span style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(251,191,36,0.4)', borderRadius: '999px', padding: '4px 12px', fontSize: '11.5px', fontWeight: 700, color: '#fef3c7' }}>
-                👤 Org 1: {tournament.organizerName} {tournament.organizerPhone ? `(📞 ${tournament.organizerPhone})` : ''}
+            {tournament.organiser && (
+              <span style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(251,191,36,0.45)', borderRadius: '999px', padding: '4px 12px', fontSize: '11.5px', fontWeight: 700, color: '#fef3c7' }}>
+                🏆 Org 1: {tournament.organiser}{tournament.phone ? ` (📞 ${tournament.phone})` : ''}
               </span>
             )}
-            {tournament.partnerName && (
-              <span style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(251,191,36,0.4)', borderRadius: '999px', padding: '4px 12px', fontSize: '11.5px', fontWeight: 700, color: '#fef3c7' }}>
-                🤝 Org 2: {tournament.partnerName} {tournament.partnerPhone ? `(📞 ${tournament.partnerPhone})` : ''}
+            {(tournament.organiser2 || tournament.phone2) && (
+              <span style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(251,191,36,0.45)', borderRadius: '999px', padding: '4px 12px', fontSize: '11.5px', fontWeight: 700, color: '#fef3c7' }}>
+                🤝 Org 2: {tournament.organiser2 || '-'}{tournament.phone2 ? ` (📞 ${tournament.phone2})` : ''}
               </span>
             )}
           </div>
@@ -158,41 +162,42 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
           padding: '8px 10px',
           fontSize: '11.5px',
           color: '#e2e8f0',
-          display: 'flex',
-          justifyContent: 'center',
-          flexWrap: 'wrap',
-          gap: '8px',
-          marginBottom: (tournament.firstPrize || tournament.prize1 || activeLeaders.length > 0) ? '10px' : '0'
+          lineHeight: 1.65,
+          marginBottom: '10px'
         }}>
-          {(tournament.startDate || tournament.matchDate) && <span>📅 <strong>{tournament.startDate || tournament.matchDate}</strong></span>}
-          {tournament.entryFee && <span>• 💰 Fee/Loft: <strong style={{ color: '#fbbf24' }}>₹{tournament.entryFee}</strong></span>}
-          {tournament.releaseTime && <span>• 🕊️ Udaan: <strong style={{ color: '#6ee7b7' }}>{formatTime12h(tournament.releaseTime)}</strong></span>}
-          {tournament.borderLine && <span>• ⏱️ Border: <strong>{formatTime12h(tournament.borderLine)}</strong></span>}
-          {tournament.endTime && <span>• 🌇 Cut-off: <strong>{formatTime12h(tournament.endTime)}</strong></span>}
+          <div>
+            {windowStr && <span>📅 Window: <strong>{windowStr}</strong> • </span>}
+            <span>🕊️ Lofts: <strong>{sorted.length}</strong> • </span>
+            <span>💰 Fee/Loft: <strong style={{ color: '#fbbf24' }}>₹{tournament.feePerLoft || '0'}</strong></span>
+          </div>
+          <div>
+            <span>🦅 Birds: <strong>{totalBirds} Total ({countedBirds === totalBirds ? `All ${totalBirds} Counted` : `Best ${countedBirds} Counted`})</strong></span>
+            {tournament.releaseTime && <span> • ⏰ Udaan: <strong style={{ color: '#6ee7b7' }}>{formatTime12h(tournament.releaseTime)}</strong></span>}
+            {tournament.borderLine && <span> • Border: <strong>{formatTime12h(tournament.borderLine)}</strong></span>}
+            {tournament.endTime && <span> • Cut-off: <strong>{formatTime12h(tournament.endTime)}</strong></span>}
+          </div>
         </div>
 
-        {/* Prize Money Showcase Strip */}
-        {(tournament.firstPrize || tournament.secondPrize || tournament.thirdPrize || tournament.firstBahadur || tournament.lastBahadur) && (
-          <div style={{
-            background: 'linear-gradient(90deg, rgba(245,158,11,0.18) 0%, rgba(251,191,36,0.28) 50%, rgba(245,158,11,0.18) 100%)',
-            border: '1px solid rgba(251, 191, 36, 0.5)',
-            borderRadius: '10px',
-            padding: '7px 10px',
-            fontSize: '11.5px',
-            fontWeight: 800,
-            color: '#fef3c7',
-            display: 'flex',
-            justifyContent: 'center',
-            flexWrap: 'wrap',
-            gap: '10px'
-          }}>
-            {tournament.firstPrize && <span>🥇 1st: <strong style={{ color: '#fbbf24' }}>₹{tournament.firstPrize}</strong></span>}
-            {tournament.secondPrize && <span>🥈 2nd: <strong style={{ color: '#fff' }}>₹{tournament.secondPrize}</strong></span>}
-            {tournament.thirdPrize && <span>🥉 3rd: <strong style={{ color: '#fcd34d' }}>₹{tournament.thirdPrize}</strong></span>}
-            {tournament.firstBahadur && <span>🎖️ 1st Bahadur: <strong style={{ color: '#6ee7b7' }}>{tournament.firstBahadur}</strong></span>}
-            {tournament.lastBahadur && <span>🏅 Last Bahadur: <strong style={{ color: '#6ee7b7' }}>{tournament.lastBahadur}</strong></span>}
+        {/* Prize Money Showcase Strip (Mapped to prize1, prize2, prize3, firstBahadurPrize, lastBahadurPrize) */}
+        <div style={{
+          background: 'linear-gradient(90deg, rgba(245,158,11,0.18) 0%, rgba(251,191,36,0.28) 50%, rgba(245,158,11,0.18) 100%)',
+          border: '1px solid rgba(251, 191, 36, 0.5)',
+          borderRadius: '10px',
+          padding: '8px 10px',
+          fontSize: '11.5px',
+          fontWeight: 800,
+          color: '#fef3c7',
+          lineHeight: 1.6
+        }}>
+          <div>
+            💰 Prizes: 🥇 1st: <strong style={{ color: '#fbbf24' }}>{tournament.prize1 || '-'}</strong> | 🥈 2nd: <strong style={{ color: '#fff' }}>{tournament.prize2 || '-'}</strong> | 🥉 3rd: <strong style={{ color: '#fcd34d' }}>{tournament.prize3 || '-'}</strong>
           </div>
-        )}
+          {(firstBahadur || lastBahadur) && (
+            <div style={{ color: '#6ee7b7', marginTop: '2px' }}>
+              🥇 1st Bahadur: <strong style={{ color: '#fff' }}>{firstBahadur || '-'}</strong> | 🦅 Last Bahadur: <strong style={{ color: '#fbbf24' }}>{lastBahadur || '-'}</strong>
+            </div>
+          )}
+        </div>
 
         {/* Top 3 Live Leaders Mini Podium */}
         {activeLeaders.length > 0 && (
@@ -275,7 +280,7 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
                       </td>
                     );
                   })}
-                  <td style={{ padding: '6px 8px', borderLeft: '1px solid #cbd5e1', fontWeight: 900, fontSize: '12px', textAlign: 'center', whiteSpace: 'nowrap', color: out ? '#dc2626' : '#166534' }}>
+                  <td style={{ padding: '7px 10px', borderLeft: '1px solid #cbd5e1', fontWeight: 900, fontSize: '12px', textAlign: 'center', whiteSpace: 'nowrap', background: isTop3 ? '#dcfce7' : undefined, color: out ? '#dc2626' : '#065f46' }}>
                     {out ? '❌ OUT' : formatHrsMins(loft.liveTotal)}
                   </td>
                 </tr>
