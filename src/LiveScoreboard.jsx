@@ -48,13 +48,11 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
 
   return (
     <div>
+      <style>{`@keyframes roofBlink { 0%, 100% { background-color: #fee2e2; color: #b91c1c; } 50% { background-color: #dc2626; color: #ffffff; } }`}</style>
+
       <div style={{ ...s.row, justifyContent: 'space-between', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
         <button type="button" style={s.darkBtn} onClick={onBack}>← Back to Tournaments</button>
-        {isAdmin && (
-          <button type="button" style={{ ...s.darkBtn, background: '#b45309', color: '#fff' }} onClick={() => setAdminEditMode(true)}>
-            🛠️ Admin Edit Live Scores
-          </button>
-        )}
+        {isAdmin && <button type="button" style={{ ...s.darkBtn, background: '#b45309', color: '#fff' }} onClick={() => setAdminEditMode(true)}>🛠️ Admin Edit Live Scores</button>}
         {isViewer && (isEnded || hasCompletedLoft) && <button type="button" style={s.greenBtn} onClick={() => printFinalScorecard(tournament)}>📄 Download Final Scorecard (PDF)</button>}
       </div>
 
@@ -89,15 +87,16 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
                     const time = loft.birds?.[i], firstTime = loft.firstRoofTimes?.[i], st = loft.birdStatuses?.[i];
                     const mins = calcBirdMinutes(releaseTime, borderLine, tournament.endTime, time);
                     const isDropped = mins > 0 && !loft.countedSet.has(i);
+                    const isRoofBlinking = Boolean(!out && !time && firstTime && st !== 'FLEW_AGAIN' && st !== 'FALCON' && st !== 'WRONG_LANDING');
                     return (
-                      <td key={i} style={{ padding: '5px 6px', borderLeft: '1px solid #e2e8f0', textAlign: 'center', whiteSpace: 'nowrap', background: isDropped ? '#fffbeb' : undefined }}>
+                      <td key={i} style={{ padding: '5px 6px', borderLeft: '1px solid #e2e8f0', textAlign: 'center', whiteSpace: 'nowrap', background: isDropped ? '#fffbeb' : undefined, animation: isRoofBlinking ? 'roofBlink 1s infinite' : undefined }}>
                         {out ? <span style={{ color: '#dc2626', fontSize: '10px' }}>OUT</span>
                           : st === 'FALCON' ? <span style={{ color: '#dc2626', fontWeight: 700, fontSize: '10px' }}>🦅 FALCON</span>
                           : st === 'WRONG_LANDING' ? <span style={{ color: '#dc2626', fontWeight: 700, fontSize: '10px' }}>🚫 WRONG</span>
                           : st === 'FLEW_AGAIN' ? <span style={{ color: '#d97706', fontWeight: 700, fontSize: '10px' }}>🔄 FLEW</span>
                           : time === 'VOID' ? <span style={{ color: '#dc2626', fontWeight: 700, fontSize: '10px' }}>VOID</span>
                           : time ? <><strong style={{ fontSize: '11px' }}>{formatTime12h(time)}</strong> <span style={{ fontSize: '9.5px', color: isDropped ? '#b45309' : '#15803d', fontWeight: 700 }}>({mins > 0 ? `${formatHrsMins(mins)}${isDropped ? ' SKIP' : ''}` : 'CUT'})</span></>
-                          : firstTime ? <span style={{ fontSize: '10px', fontWeight: 700, color: '#0369a1' }}>⏳ {formatTime12h(firstTime)}</span>
+                          : isRoofBlinking ? <span style={{ fontSize: '10px', fontWeight: 900 }}>🔴 ROOF {formatTime12h(firstTime)}</span>
                           : <span style={{ color: '#94a3b8' }}>-</span>}
                       </td>
                     );
