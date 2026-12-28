@@ -97,8 +97,15 @@ export default function App() {
 
   const myEmail = (user.email || "").toLowerCase().trim();
   const isAdmin = userProfile?.role === "admin" || myEmail === "zoho5780@gmail.com";
+  const isVip = dynamicVips.map((e) => String(e).toLowerCase().trim()).includes(myEmail);
+  const status = userProfile?.paymentStatus || "unpaid";
   const expiryMs = Number(userProfile?.subscriptionExpiryMs || 0);
-  const hasActivePlan = isAdmin || dynamicVips.includes(myEmail) || expiryMs > Date.now() || ((userProfile?.paymentStatus === "free_admin_gift" || userProfile?.paymentStatus === "paid") && !expiryMs);
+
+  const isPendingOrRejected = status === "pending" || status === "rejected" || status === "unpaid";
+  const isValidTrial = status === "trial" && expiryMs > Date.now();
+  const isValidPaid = (status === "paid" || status === "free_admin_gift") && (!expiryMs || expiryMs > Date.now());
+
+  const hasActivePlan = isAdmin || isVip || (!isPendingOrRejected && (isValidTrial || isValidPaid));
   if (!hasActivePlan) return <Suspense fallback={fallback}><SubscriptionGate user={user} userProfile={userProfile} onLogout={() => signOut(auth)} /></Suspense>;
 
   const isTrialUser = !isAdmin && userProfile?.paymentStatus === "trial" && expiryMs > Date.now();
