@@ -47,7 +47,7 @@ export default function PublicScoreboard({ initialId, db }) {
       <header style={{ background: '#064e3b', color: '#fff', padding: '12px 16px' }}>
         <div style={{ maxWidth: 960, margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
           <strong style={{ fontSize: 15 }}>🕊️ High-Flyer Loft — Live Scoreboard</strong>
-          <button type="button" onClick={goApp} style={{ ...s.greenBtn, width: 'auto', padding: '6px 12px', fontSize: 12 }}>Loft Login</button>
+          <button type="button" onClick={goApp} style={{ ...s.greenBtn, width: 'auto', padding: '6px 12px', fontSize: '12px' }}>Loft Login</button>
         </div>
       </header>
 
@@ -56,11 +56,6 @@ export default function PublicScoreboard({ initialId, db }) {
           <LiveScoreboard tournament={active} user={null} onBack={() => setActiveId(null)} />
         ) : (
           <>
-            <div style={{ ...s.card, background: '#f0fdf4', borderLeft: '4px solid #16a34a', fontSize: '12px', color: '#14532d', marginBottom: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <span>🕊️ <strong>Want to manage your Breeding Loft, Flying Records, or Organise Tournaments?</strong></span>
-              <button type="button" onClick={goApp} style={{ ...s.greenBtn, width: 'auto', padding: '6px 12px', fontSize: '11.5px' }}>Open Full Loft App →</button>
-            </div>
-
             <div style={{ ...s.card, display: 'flex', gap: 6, marginBottom: 12 }}>
               <button type="button" style={tabBtn('live')} onClick={() => { setSearchQuery(''); setView('live'); }}>🔴 Live Tournament</button>
               <button type="button" style={tabBtn('upcoming')} onClick={() => { setSearchQuery(''); setView('upcoming'); }}>📅 Upcoming</button>
