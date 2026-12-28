@@ -11,9 +11,9 @@ export default function TournamentCard({ t, onSelect }) {
   const cleanRules = (t.underRules || '').replace(/Piegon/gi, 'Pigeon').replace(/Federarion/gi, 'Federation');
 
   const orgs = [
-    t.organiser ? `${t.organiser}${t.phone ? ` (📞 ${t.phone})` : ''}` : '',
-    t.organiser2 ? `${t.organiser2}${t.phone2 ? ` (📞 ${t.phone2})` : ''}` : ''
-  ].filter(Boolean).join('  •  ');
+    t.organiser ? `${t.organiser}${t.phone ? ` (${t.phone})` : ''}` : '',
+    t.organiser2 ? `${t.organiser2}${t.phone2 ? ` (${t.phone2})` : ''}` : ''
+  ].filter(Boolean).join(' • ');
 
   const ranked = (t.lofts || [])
     .filter((l) => !getReleaseStatus(t, l).isCancelled)
@@ -44,73 +44,68 @@ export default function TournamentCard({ t, onSelect }) {
         fontVariantNumeric: 'tabular-nums'
       }}
     >
-      <style>{`@import url('https://googleapis.com');`}</style>
+      {/* Top Row: Bold Red Tournament Name at Top Left + Status Pill at Top Right */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+        <strong style={{
+          fontFamily: "'Oswald', 'Segoe UI', sans-serif",
+          fontSize: '21px',
+          fontWeight: 900,
+          letterSpacing: '0.7px',
+          color: '#ff4d4d',
+          textTransform: 'uppercase',
+          textShadow: '0 2px 6px rgba(0,0,0,0.6)',
+          lineHeight: 1.15
+        }}>
+          {t.name}
+        </strong>
 
-      {/* Top Status Pill & Tap Prompt */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
         <span style={{
-          padding: '3px 10px',
+          padding: '4px 10px',
           borderRadius: '999px',
           fontSize: '10px',
           fontWeight: 900,
           letterSpacing: '0.5px',
           background: isEnded ? '#fbbf24' : isMatchDay ? '#ef4444' : '#10b981',
           color: isEnded || !isMatchDay ? '#022c22' : '#ffffff',
-          whiteSpace: 'nowrap'
+          whiteSpace: 'nowrap',
+          flexShrink: 0
         }}>
           {isMatchDay && !isEnded ? `🔴 ${badge}` : badge}
         </span>
-
-        <span style={{ fontSize: '11px', fontWeight: 800, color: '#6ee7b7' }}>
-          Tap for Live Scoreboard →
-        </span>
       </div>
 
-      {/* Gold Championship Title */}
-      <div style={{
-        fontFamily: "'Oswald', 'Segoe UI', sans-serif",
-        fontSize: '21px',
-        fontWeight: 700,
-        letterSpacing: '0.8px',
-        color: '#fbbf24',
-        textTransform: 'uppercase',
-        textShadow: '0 2px 6px rgba(0,0,0,0.45)',
-        lineHeight: 1.15
-      }}>
-        🏆 {t.name}
-      </div>
-
-      {/* Under Rules */}
+      {/* Under Rules Directly Beneath Tournament Name */}
       {cleanRules && (
-        <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#a7f3d0', marginTop: '3px' }}>
+        <div style={{ fontSize: '12px', fontWeight: 700, color: '#6ee7b7', marginTop: '5px', textAlign: 'center' }}>
           📜 Under Rules: <span style={{ color: '#ffffff' }}>{cleanRules}</span>
         </div>
       )}
 
-      {/* Organizers */}
+      {/* Organisers */}
       {orgs && (
-        <div style={{ fontSize: '11.5px', color: '#fef3c7', marginTop: '6px', fontWeight: 600 }}>
-          👤 <strong>{orgs}</strong>
+        <div style={{ fontSize: '12px', color: '#fef3c7', marginTop: '5px', fontWeight: 700, textAlign: 'center' }}>
+          👤 {orgs}
         </div>
       )}
 
       {/* Date, Lofts, Birds, Fee & Timings Box */}
       <div style={{
         marginTop: '8px',
-        padding: '7px 10px',
+        padding: '8px 10px',
         borderRadius: '8px',
-        background: 'rgba(0, 0, 0, 0.26)',
-        border: '1px solid rgba(255, 255, 255, 0.12)',
+        background: 'rgba(0, 0, 0, 0.28)',
+        border: '1px solid rgba(255, 255, 255, 0.14)',
         fontSize: '11.5px',
         color: '#e2e8f0',
-        lineHeight: 1.55
+        lineHeight: 1.6,
+        textAlign: 'center'
       }}>
         <div>
-          📅 <strong>{windowStr}</strong> • 🕊️ <strong>{loftCount} {loftCount === 1 ? 'Loft' : 'Lofts'}</strong> • 🦅 <strong>{totalBirds} Birds (Best {countedBirds})</strong>
-          {t.feePerLoft && <span> • 💰 Fee: <strong style={{ color: '#fbbf24' }}>₹{t.feePerLoft}</strong></span>}
+          📅 <strong>{windowStr}</strong> | 🕊️ <strong>{loftCount} {loftCount === 1 ? 'Loft' : 'Lofts'}</strong> | 🦅 <strong>{totalBirds} Birds (Best {countedBirds})</strong>
+          {t.feePerLoft && <span> | 💰 Total Fee / Loft: <strong style={{ color: '#fbbf24' }}>₹{t.feePerLoft}</strong></span>}
         </div>
-        <div style={{ fontSize: '11px', color: '#cbd5e1' }}>
-          ⏰ Udaan: <strong style={{ color: '#6ee7b7' }}>{formatTime12h(t.releaseTime)}</strong> • Border: <strong>{formatTime12h(t.borderLine)}</strong> • Cut-off: <strong>{formatTime12h(t.endTime)}</strong>
+        <div style={{ fontSize: '11px', color: '#cbd5e1', marginTop: '2px' }}>
+          Udaan: <strong style={{ color: '#6ee7b7' }}>{formatTime12h(t.releaseTime)}</strong> | Border: <strong>{formatTime12h(t.borderLine)}</strong> | Cut-off: <strong>{formatTime12h(t.endTime)}</strong>
         </div>
       </div>
 
