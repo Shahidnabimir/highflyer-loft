@@ -1,9 +1,7 @@
 import React from 'react';
 import { s } from './styles.js';
 
-export default function TournamentMenuBox({ view, setView, year, setYear, onOrganise, myCount, hasOrganiserRights = false }) {
-  const years = Array.from({ length: 5 }, (_, i) => 2024 + i);
-  const currentIdx = Math.max(0, years.indexOf(year));
+export default function TournamentMenuBox({ view, setView, onOrganise, myCount, hasOrganiserRights = false }) {
   const tabs = [
     { id: 'mine', label: `📋 My Tournaments (${myCount})` },
     { id: 'live', label: '🔴 Live' },
@@ -18,7 +16,7 @@ export default function TournamentMenuBox({ view, setView, year, setYear, onOrga
   });
 
   return (
-    <div style={{ ...s.card, padding: '14px', marginBottom: '14px' }}>
+    <div style={{ ...s.card, padding: '14px', marginBottom: '12px' }}>
       <div style={{ ...s.row, justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '6px' }}>
         <strong style={{ fontSize: '16px', color: '#0f172a' }}>🏆 Tournament Hub</strong>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
@@ -49,13 +47,6 @@ export default function TournamentMenuBox({ view, setView, year, setYear, onOrga
           <button key={t.id} type="button" style={pill(view === t.id)} onClick={() => setView(t.id)}>{t.label}</button>
         ))}
       </div>
-
-      {view === 'completed' && (
-        <div style={{ ...s.row, alignItems: 'center', gap: '10px', marginTop: '12px', paddingTop: '10px', borderTop: '1px solid #e2e8f0' }}>
-          <span style={{ fontSize: '12px', fontWeight: 'bold', minWidth: '75px' }}>Year: {year}</span>
-          <input type="range" min={0} max={years.length - 1} value={currentIdx} onChange={(e) => setYear(years[Number(e.target.value)])} style={{ flex: 1, accentColor: '#16a34a', cursor: 'pointer' }} />
-        </div>
-      )}
     </div>
   );
 }
