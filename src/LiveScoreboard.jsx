@@ -6,6 +6,15 @@ import MunsifGate from './MunsifGate.jsx';
 import LoftDetailModal from './LoftDetailModal.jsx';
 import { printFinalScorecard } from './printFinalScorecard.js';
 
+const getOrdinal = (n) => {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+  if (n % 10 === 1) return `${n}st`;
+  if (n % 10 === 2) return `${n}nd`;
+  if (n % 10 === 3) return `${n}rd`;
+  return `${n}th`;
+};
+
 export default function LiveScoreboard({ tournament, user, munsifOnly = false, onBack }) {
   const [selectedLoft, setSelectedLoft] = useState(null);
   const [adminEditMode, setAdminEditMode] = useState(false);
@@ -47,6 +56,8 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
     return aOut !== bOut ? aOut - bOut : b.liveTotal - a.liveTotal;
   });
 
+  const extraPrizes = (tournament.extraPrizes || []).map((p) => String(p || '').trim()).filter(Boolean);
+  const totalPrizePositions = 3 + extraPrizes.length;
   const activeLeaders = sorted.filter((l) => !getReleaseStatus(tournament, l).isCancelled && l.liveTotal > 0).slice(0, 3);
   const cleanRules = (tournament.underRules || '').replace(/Piegon/gi, 'Pigeon').replace(/Federarion/gi, 'Federation');
   const windowStr = tournament.matchEndDate && tournament.matchEndDate !== tournament.matchDate
@@ -116,7 +127,7 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
           </span>
         </div>
 
-        {/* Bold Red Tournament Name Matching TournamentCard */}
+        {/* Bold Red Tournament Name */}
         <h1 style={{
           margin: '4px 0 4px',
           fontFamily: "'Oswald', 'Segoe UI', sans-serif",
@@ -178,7 +189,7 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
           </div>
         </div>
 
-        {/* Prize Money Showcase Strip */}
+        {/* Prize Money Showcase Strip (1st, 2nd, 3rd + All Extra Positions) */}
         <div style={{
           background: 'linear-gradient(90deg, rgba(245,158,11,0.18) 0%, rgba(251,191,36,0.28) 50%, rgba(245,158,11,0.18) 100%)',
           border: '1px solid rgba(251, 191, 36, 0.5)',
@@ -187,10 +198,13 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
           fontSize: '11.5px',
           fontWeight: 800,
           color: '#fef3c7',
-          lineHeight: 1.6
+          lineHeight: 1.65
         }}>
           <div>
             💰 Prizes: 🥇 1st: <strong style={{ color: '#fbbf24' }}>{tournament.prize1 || '-'}</strong> | 🥈 2nd: <strong style={{ color: '#fff' }}>{tournament.prize2 || '-'}</strong> | 🥉 3rd: <strong style={{ color: '#fcd34d' }}>{tournament.prize3 || '-'}</strong>
+            {extraPrizes.map((p, idx) => (
+              <span key={idx}> | 🏅 {getOrdinal(idx + 4)}: <strong style={{ color: '#ffffff' }}>{p}</strong></span>
+            ))}
           </div>
           {(firstBahadur || lastBahadur) && (
             <div style={{ color: '#6ee7b7', marginTop: '2px' }}>
@@ -249,15 +263,15 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
               const relStatus = getReleaseStatus(tournament, loft);
               const out = relStatus.isCancelled;
               const isPostponed = Boolean(!out && loft.rescheduledDate && !loft.birdsLocked);
-              const isTop3 = !out && !isPostponed && rank < 3 && loft.liveTotal > 0;
+              const isPrizeWinner = !out && !isPostponed && rank < totalPrizePositions && loft.liveTotal > 0;
               const { releaseTime, borderLine } = getLoftTimes(tournament, loft);
-              const badge = out ? '❌' : isPostponed ? '🌧️' : rank === 0 && isTop3 ? '🥇' : rank === 1 && isTop3 ? '🥈' : rank === 2 && isTop3 ? '🥉' : `#${rank + 1}`;
-              const rowBg = out ? '#fef2f2' : isPostponed ? '#eff6ff' : rank === 0 && isTop3 ? '#fefce8' : isTop3 ? '#f0fdf4' : rank % 2 === 1 ? '#f8fafc' : '#ffffff';
+              const badge = out ? '❌' : isPostponed ? '🌧️' : rank === 0 && isPrizeWinner ? '🥇' : rank === 1 && isPrizeWinner ? '🥈' : rank === 2 && isPrizeWinner ? '🥉' : isPrizeWinner ? `🏅#${rank + 1}` : `#${rank + 1}`;
+              const rowBg = out ? '#fef2f2' : isPostponed ? '#eff6ff' : rank === 0 && isPrizeWinner ? '#fefce8' : isPrizeWinner ? '#f0fdf4' : rank % 2 === 1 ? '#f8fafc' : '#ffffff';
 
               return (
                 <tr key={loft.id} style={{ borderBottom: '1px solid #e2e8f0', background: rowBg, color: '#0f172a' }}>
                   <td onClick={() => setSelectedLoft({ ...loft, rank: rank + 1, out })} style={{ padding: '8px 10px', cursor: 'pointer', whiteSpace: 'nowrap', lineHeight: 1.3 }}>
-                    <strong style={{ fontSize: '12.5px', color: isTop3 ? '#064e3b' : '#0f172a' }}>{badge} {loft.loftName}</strong>
+                    <strong style={{ fontSize: '12.5px', color: isPrizeWinner ? '#064e3b' : '#0f172a' }}>{badge} {loft.loftName}</strong>
                     {loft.district && <span style={{ fontSize: '10px', color: '#64748b', marginLeft: '4px' }}>({loft.district})</span>}
                     {out && <div style={{ fontSize: '10px', fontWeight: 800, color: '#dc2626' }}>🚫 {relStatus.cancelReason || 'Cancelled'}</div>}
                     {isPostponed && <div style={{ fontSize: '10px', fontWeight: 800, color: '#1d4ed8' }}>🌧️ Rain Postponed → {loft.rescheduledDate}</div>}
@@ -280,7 +294,7 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
                       </td>
                     );
                   })}
-                  <td style={{ padding: '7px 10px', borderLeft: '1px solid #cbd5e1', fontWeight: 900, fontSize: '12px', textAlign: 'center', whiteSpace: 'nowrap', background: isTop3 ? '#dcfce7' : undefined, color: out ? '#dc2626' : '#065f46' }}>
+                  <td style={{ padding: '7px 10px', borderLeft: '1px solid #cbd5e1', fontWeight: 900, fontSize: '12px', textAlign: 'center', whiteSpace: 'nowrap', background: isPrizeWinner ? '#dcfce7' : undefined, color: out ? '#dc2626' : '#065f46' }}>
                     {out ? '❌ OUT' : formatHrsMins(loft.liveTotal)}
                   </td>
                 </tr>
