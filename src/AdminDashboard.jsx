@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { getFirestore, doc, updateDoc, deleteDoc, collection, onSnapshot, query, where, getDocs } from "firebase/firestore";
+import { getFirestore, doc, setDoc, updateDoc, deleteDoc, collection, onSnapshot, query, where, getDocs } from "firebase/firestore";
 import { getAuth, signOut } from "firebase/auth";
 import { s } from "./styles.js";
 import AdminVipBox from "./AdminVipBox.jsx";
@@ -15,6 +15,8 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
   const [pendingUtrs, setPendingUtrs] = useState([]);
   const [freeEmail, setFreeEmail] = useState("");
   const [granting, setGranting] = useState(false);
+  const [freeTrialEnabled, setFreeTrialEnabled] = useState(true);
+  const [togglingTrial, setTogglingTrial] = useState(false);
 
   const isAdmin = userProfile?.role === "admin" || (user?.email || "").toLowerCase() === "zoho5780@gmail.com";
   const isProfileLocked = Boolean(userProfile?.profileLocked);
@@ -29,6 +31,17 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
 
   useEffect(() => {
     if (!isAdmin) return;
+    return onSnapshot(doc(db, "settings", "app_config"), (snap) => {
+      if (snap.exists() && typeof snap.data().freeTrialEnabled === "boolean") {
+        setFreeTrialEnabled(snap.data().freeTrialEnabled);
+      } else {
+        setFreeTrialEnabled(true);
+      }
+    });
+  }, [db, isAdmin]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
     return onSnapshot(collection(db, "users"), (snap) => {
       setAllUsers(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     });
@@ -40,6 +53,21 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
       setPendingUtrs(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     });
   }, [db, isAdmin]);
+
+  const handleToggleFreeTrial = async () => {
+    const nextState = !freeTrialEnabled;
+    const confirmMsg = nextState
+      ? "Turn ON 5-Day Free Trial for all new signups?"
+      : "Cancel 5-Day Free Trial? New users will be required to pay ₹45 before entering the app.";
+    if (!window.confirm(confirmMsg)) return;
+    setTogglingTrial(true);
+    try {
+      await setDoc(doc(db, "settings", "app_config"), { freeTrialEnabled: nextState }, { merge: true });
+    } catch (err) {
+      alert(err.message);
+    }
+    setTogglingTrial(false);
+  };
 
   const handleGrantFreeAccess = async (e) => {
     e.preventDefault();
@@ -70,7 +98,7 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
       await updateDoc(doc(db, "users", item.id), { paymentStatus: "paid", subscriptionExpiry: new Date(expiryMs).toISOString(), subscriptionExpiryMs: expiryMs });
       if (item.lastUtr) await updateDoc(doc(db, "used_utrs", String(item.lastUtr)), { status: "approved", subscriptionExpiryMs: expiryMs }).catch(() => {});
     }
-    alert(`Approved 180-day plan for ${item.email}! They can now tap Sign In to receive their OTP.`);
+    alert(`Approved 180-day plan for ${item.email}! Their account is now unlocked.`);
   };
 
   const handleRejectFakeUtr = async (item) => {
@@ -85,7 +113,7 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
   };
 
 
-  const handleSaveProfile = async (e) => {
+    const handleSaveProfile = async (e) => {
     e.preventDefault();
     if (!user?.uid || isProfileLocked) return;
     if (!ownerName.trim() || !loftName.trim() || !clubCity.trim()) {
@@ -111,7 +139,6 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
       else signOut(getAuth());
     }
   };
-
   const cleanInput = { ...s.input, background: "#fff", color: "#0f172a" };
   const waitingApprovals = [
     ...pendingUtrs.map((p) => ({ id: p.id, email: p.email, ownerName: p.loftName, lastUtr: p.utr || p.id, isPreSignup: true })),
@@ -120,6 +147,38 @@ export default function AdminDashboard({ user, userProfile, onLogout, appVersion
 
   return (
     <div>
+      {isAdmin && (
+        <section style={{ ...s.card, marginBottom: 14, borderLeft: freeTrialEnabled ? "4px solid #059669" : "4px solid #dc2626", background: freeTrialEnabled ? "#ecfdf5" : "#fef2f2" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+            <div>
+              <strong style={{ fontSize: 14, color: freeTrialEnabled ? "#064e3b" : "#991b1b" }}>
+                {freeTrialEnabled ? "🎁 5-Day Free Trial is ACTIVE" : "🔒 5-Day Free Trial is OFF (Paid Only)"}
+              </strong>
+              <div style={{ fontSize: 11.5, color: "#475569", marginTop: 2 }}>
+                {freeTrialEnabled ? "New users get 5 days free to explore the app." : "New users must pay ₹45 immediately upon signup."}
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={togglingTrial}
+              onClick={handleToggleFreeTrial}
+              style={{
+                padding: "8px 14px",
+                borderRadius: 8,
+                border: "none",
+                fontWeight: 800,
+                fontSize: 12,
+                cursor: "pointer",
+                background: freeTrialEnabled ? "#dc2626" : "#059669",
+                color: "#fff"
+              }}
+            >
+              {togglingTrial ? "Updating..." : freeTrialEnabled ? "Cancel Free Trial" : "Enable 5-Day Trial"}
+            </button>
+          </div>
+        </section>
+      )}
+
       {isAdmin && (
         <section style={{ ...s.card, marginBottom: 14, borderLeft: "4px solid #f59e0b", background: "#fffbeb" }}>
           <h3 style={{ margin: "0 0 8px", fontSize: 15, color: "#92400e" }}>
