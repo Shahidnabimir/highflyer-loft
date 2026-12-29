@@ -116,16 +116,16 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
           </span>
         </div>
 
-        {/* Single Gold Tournament Name */}
+        {/* Bold Red Tournament Name Matching TournamentCard */}
         <h1 style={{
           margin: '4px 0 4px',
           fontFamily: "'Oswald', 'Segoe UI', sans-serif",
           fontSize: '26px',
-          fontWeight: 700,
+          fontWeight: 900,
           letterSpacing: '1px',
           textTransform: 'uppercase',
-          color: '#fbbf24',
-          textShadow: '0 3px 10px rgba(0,0,0,0.55)',
+          color: '#ff4d4d',
+          textShadow: '0 3px 10px rgba(0,0,0,0.65)',
           lineHeight: 1.15
         }}>
           🏆 {tournament.name || 'High-Flyer Tournament'}
@@ -138,7 +138,7 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
           </div>
         )}
 
-        {/* Organizers Pills (Mapped to tournament.organiser / phone / organiser2 / phone2) */}
+        {/* Organizers Pills */}
         {(tournament.organiser || tournament.organiser2) && (
           <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
             {tournament.organiser && (
@@ -178,7 +178,7 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
           </div>
         </div>
 
-        {/* Prize Money Showcase Strip (Mapped to prize1, prize2, prize3, firstBahadurPrize, lastBahadurPrize) */}
+        {/* Prize Money Showcase Strip */}
         <div style={{
           background: 'linear-gradient(90deg, rgba(245,158,11,0.18) 0%, rgba(251,191,36,0.28) 50%, rgba(245,158,11,0.18) 100%)',
           border: '1px solid rgba(251, 191, 36, 0.5)',
