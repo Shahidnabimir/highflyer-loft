@@ -55,7 +55,7 @@ export function printEntrySheet(loft, tournament) {
       <tbody>${rowsHtml}<tr class="agg-row"><td colspan="4" style="text-align:right;">Aggregate Official Flight Duration (Best ${countedBirds} of ${totalBirds}):</td><td style="text-align:center;">${totalText}</td></tr></tbody></table>
       <div class="rules"><h4>3. Official Tournament Rules &amp; Referee Guidelines</h4><ol>
         <li>Out of ${totalBirds} stamped birds released at Udaan (${udaan12}), the top ${countedBirds} longest-flying birds before Cut-off (${cutoff12}) are counted toward the official aggregate duration.</li>
-        <li>Loft GPS coordinates (${loft.lat || '-'}° N, ${loft.lng || '-'}° E) are verified by the Munsif within 100m prior to morning release.</li>
+        <li>Loft GPS coordinates (${loft.lat || '-'}° N, ${loft.lng || '-'}° E) are verified by the Munsif within 100 ft prior to morning release.</li>
         <li>Baithak time is recorded on the bird's first roof touch and counted only after verified cage entry without outside assistance.</li>
         <li>Any bird landing before Border Time (${border12}) or tampering with wing stamps results in immediate disqualification.</li>
         <li>By signing this official document, the participant accepts all recorded timings and referee decisions as final.</li>
