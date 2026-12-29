@@ -13,6 +13,15 @@ const addDays = (dateStr, days) => {
 
 const toIstEndMs = (dateStr) => (dateStr ? new Date(`${dateStr}T23:59:59+05:30`).getTime() : 0);
 
+const getOrdinal = (n) => {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+  if (n % 10 === 1) return `${n}st`;
+  if (n % 10 === 2) return `${n}nd`;
+  if (n % 10 === 3) return `${n}rd`;
+  return `${n}th`;
+};
+
 export default function TournamentForm({ user, initial, onSave, onCancel }) {
   const isEdit = Boolean(initial?.id);
   const authUser = user || getAuth().currentUser;
@@ -30,12 +39,28 @@ export default function TournamentForm({ user, initial, onSave, onCancel }) {
     regEndDate: initial?.regEndDate || '', matchDate: initial?.matchDate || '', matchEndDate: initial?.matchEndDate || '',
     releaseTime: initial?.releaseTime || '06:00', borderLine: initial?.borderLine || '07:00', endTime: initial?.endTime || '19:00',
     prize1: initial?.prize1 || '', prize2: initial?.prize2 || '', prize3: initial?.prize3 || '',
+    extraPrizes: Array.isArray(initial?.extraPrizes) ? initial.extraPrizes : [],
     firstBahadurPrize: initial?.firstBahadurPrize || '', lastBahadurPrize: initial?.lastBahadurPrize || '',
   });
 
   const [saving, setSaving] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const minMatchDate = form.regEndDate && !isAdmin ? addDays(form.regEndDate, 10) : '';
+
+  const handleAddExtraPrize = () => {
+    if (form.extraPrizes.length >= 12) return;
+    setForm({ ...form, extraPrizes: [...form.extraPrizes, ''] });
+  };
+
+  const handleExtraPrizeChange = (idx, val) => {
+    const updated = [...form.extraPrizes];
+    updated[idx] = val;
+    setForm({ ...form, extraPrizes: updated });
+  };
+
+  const handleRemoveExtraPrize = (idx) => {
+    setForm({ ...form, extraPrizes: form.extraPrizes.filter((_, i) => i !== idx) });
+  };
 
   const handleRegDateChange = (e) => {
     const reg = e.target.value;
@@ -59,11 +84,15 @@ export default function TournamentForm({ user, initial, onSave, onCancel }) {
     try {
       const tot = Math.max(1, Number(form.totalBirds) || 7);
       const cnt = Math.min(Math.max(1, Number(form.countedBirds) || tot), tot);
+      const cleanedExtras = (form.extraPrizes || []).map((p) => String(p || '').trim()).filter(Boolean);
+
       await onSave({
         ...form, name: form.name.trim(), underRules: form.underRules.trim(),
         organiser: form.organiser.trim(), phone: form.phone.trim(),
         organiser2: form.organiser2.trim(), phone2: form.phone2.trim(), partnerEmail: form.partnerEmail.trim().toLowerCase(),
         organiser3: form.organiser3.trim(), phone3: form.phone3.trim(),
+        prize1: form.prize1.trim(), prize2: form.prize2.trim(), prize3: form.prize3.trim(),
+        extraPrizes: cleanedExtras,
         totalBirds: tot, countedBirds: cnt, birdsCount: tot,
         regEndMs: toIstEndMs(form.regEndDate),
         organizerUid: initial?.organizerUid || authUser?.uid || '',
@@ -72,7 +101,8 @@ export default function TournamentForm({ user, initial, onSave, onCancel }) {
     } finally { setSaving(false); }
   };
 
-  if (isClosedEdit) {
+
+    if (isClosedEdit) {
     return (
       <div style={{ ...s.card, borderLeft: '5px solid #dc2626', color: '#991b1b', textAlign: 'center' }}>
         <strong>🔒 Tournament Locked:</strong> Registration ended on {initial.regEndDate}. Only Admin can edit or delete this tournament.
@@ -109,11 +139,50 @@ export default function TournamentForm({ user, initial, onSave, onCancel }) {
         <div><label style={s.label}>Border Time *</label><input type="time" style={s.input} value={form.borderLine} onChange={set('borderLine')} required /></div>
         <div><label style={s.label}>Cut-off Time *</label><input type="time" style={s.input} value={form.endTime} onChange={set('endTime')} required /></div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginBottom: '10px' }}>
+
+      {/* Top 3 Prizes */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginBottom: '8px' }}>
         <input style={s.input} placeholder="1st Prize *" value={form.prize1} onChange={set('prize1')} required />
         <input style={s.input} placeholder="2nd Prize *" value={form.prize2} onChange={set('prize2')} required />
         <input style={s.input} placeholder="3rd Prize *" value={form.prize3} onChange={set('prize3')} required />
       </div>
+
+      {/* Extra Positions (4th, 5th, 6th...) */}
+      {form.extraPrizes.length > 0 && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '8px', marginBottom: '8px' }}>
+          {form.extraPrizes.map((val, idx) => (
+            <div key={idx} style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+              <input
+                style={s.input}
+                placeholder={`${getOrdinal(idx + 4)} Prize`}
+                value={val}
+                onChange={(e) => handleExtraPrizeChange(idx, e.target.value)}
+              />
+              <button
+                type="button"
+                onClick={() => handleRemoveExtraPrize(idx)}
+                style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', fontWeight: 900, cursor: 'pointer' }}
+                title="Remove position"
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {form.extraPrizes.length < 12 && (
+        <div style={{ marginBottom: '10px' }}>
+          <button
+            type="button"
+            onClick={handleAddExtraPrize}
+            style={{ padding: '6px 12px', borderRadius: '8px', border: '1.5px dashed #059669', background: '#ecfdf5', color: '#065f46', fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}
+          >
+            + Add {getOrdinal(form.extraPrizes.length + 4)} Position Prize
+          </button>
+        </div>
+      )}
+
       <div style={s.row}>
         <input style={s.input} placeholder="1st Bahadur Prize (Optional)" value={form.firstBahadurPrize} onChange={set('firstBahadurPrize')} />
         <input style={s.input} placeholder="Last Bahadur Prize (Optional)" value={form.lastBahadurPrize} onChange={set('lastBahadurPrize')} />
