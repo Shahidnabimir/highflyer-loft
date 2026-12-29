@@ -29,6 +29,7 @@ export default function AuthScreen({ auth }) {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [vipList, setVipList] = useState([]);
+  const [freeTrialEnabled, setFreeTrialEnabled] = useState(true);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -39,7 +40,17 @@ export default function AuthScreen({ auth }) {
           : []
       );
     });
-    return () => unsubVip();
+    const unsubConfig = onSnapshot(doc(db, "settings", "app_config"), (snap) => {
+      if (snap.exists() && typeof snap.data().freeTrialEnabled === "boolean") {
+        setFreeTrialEnabled(snap.data().freeTrialEnabled);
+      } else {
+        setFreeTrialEnabled(true);
+      }
+    });
+    return () => {
+      unsubVip();
+      unsubConfig();
+    };
   }, [db]);
 
   const cleanEmail = email.trim().toLowerCase();
@@ -94,10 +105,12 @@ export default function AuthScreen({ auth }) {
         email: cleanEmail,
         loftName: cleanLoft,
         ownerName: cleanLoft,
-        paymentStatus: isVipEmail ? "paid" : "trial",
+        paymentStatus: isVipEmail ? "paid" : freeTrialEnabled ? "trial" : "unpaid",
         subscriptionExpiryMs: isVipEmail
           ? Date.now() + 3650 * 24 * 60 * 60 * 1000
-          : fiveDaysExpiryMs,
+          : freeTrialEnabled
+          ? fiveDaysExpiryMs
+          : 0,
         createdAt: serverTimestamp()
       });
     } else {
@@ -106,10 +119,15 @@ export default function AuthScreen({ auth }) {
     }
   };
 
-  const handleRegister = async (e) => {
+
+    const handleRegister = async (e) => {
     e.preventDefault();
     if (!loftName.trim() || !cleanEmail.includes("@")) {
       return alert("Enter your Loft Name and a valid Gmail address.");
+    }
+    const [localPart, domainPart] = cleanEmail.split("@");
+    if (localPart.includes("+") || (domainPart === "gmail.com" && localPart.includes("."))) {
+      return alert("Please enter a standard Gmail address without '+' or extra dots.");
     }
     if (password.length < 6) {
       return alert("Password must be at least 6 characters long.");
@@ -144,8 +162,7 @@ export default function AuthScreen({ auth }) {
     setLoading(false);
   };
 
-
-    const handleLogin = async (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
     if (!cleanEmail.includes("@")) return alert("Enter a valid Gmail address.");
     if (!password) return alert("Enter your password.");
@@ -164,7 +181,7 @@ export default function AuthScreen({ auth }) {
         );
       } else if (err.code === "auth/user-not-found") {
         alert(
-          "Account not found! Tap 'Start 5-Day Free Trial' to create your loft."
+          "Account not found! Create a new loft account first."
         );
       } else {
         alert(err.message.replace("Firebase:", "").trim());
@@ -254,7 +271,7 @@ export default function AuthScreen({ auth }) {
         {screen === "welcome" && (
           <div style={{ display: "grid", gap: 10 }}>
             <button type="button" onClick={() => resetFields("register")} style={btn}>
-              ✨ Start 5-Day Free Trial (No Payment)
+              {freeTrialEnabled ? "✨ Start 5-Day Free Trial (No Payment)" : "✨ Create New Loft Account"}
             </button>
             <button
               type="button"
@@ -280,6 +297,7 @@ export default function AuthScreen({ auth }) {
           </div>
         )}
 
+
                 {screen === "register" && (
           <form
             onSubmit={handleRegister}
@@ -293,10 +311,12 @@ export default function AuthScreen({ auth }) {
             }}
           >
             <strong style={{ fontSize: 14, color: "#6ee7b7" }}>
-              Start Your 5-Day Free Trial
+              {freeTrialEnabled ? "Start Your 5-Day Free Trial" : "Create Your Loft Account"}
             </strong>
             <p style={{ margin: 0, fontSize: 12, color: "#d1fae5" }}>
-              Full access for 5 days. No UPI payment needed today.
+              {freeTrialEnabled
+                ? "Full access for 5 days. No UPI payment needed today."
+                : "Register your loft to manage birds and join live tournaments."}
             </p>
             <input
               style={inp}
@@ -347,7 +367,11 @@ export default function AuthScreen({ auth }) {
               Show Password
             </label>
             <button type="submit" disabled={loading} style={btn}>
-              {loading ? "Creating Loft..." : "✅ Create Account & Start Trial"}
+              {loading
+                ? "Creating Loft..."
+                : freeTrialEnabled
+                ? "✅ Create Account & Start Trial"
+                : "✅ Create Account"}
             </button>
             <button
               type="button"
@@ -503,7 +527,3 @@ export default function AuthScreen({ auth }) {
     </div>
   );
 }
-
-
-
-        
