@@ -38,27 +38,32 @@ export default function App() {
     let unsubVips = null;
 
     const unsubAuth = onAuthStateChanged(auth, async (u) => {
-      setUser(u);
-      setAuthLoading(false);
       if (unsubProfile) { unsubProfile(); unsubProfile = null; }
       if (unsubVips) { unsubVips(); unsubVips = null; }
 
       if (!u) {
+        setUser(null);
+        setAuthLoading(false);
         window.localStorage.removeItem("hflp_cached_user");
         window.localStorage.removeItem("hflp_cached_profile");
         return setUserProfile(null);
       }
 
-      // Ensure Firestore has the fresh auth token before querying
-      await u.getIdToken();
+      await u.getIdToken(true);
+      await new Promise((r) => setTimeout(r, 250));
 
+      setUser(u);
+      setAuthLoading(false);
       window.localStorage.setItem("hflp_cached_user", JSON.stringify({ uid: u.uid, email: u.email, displayName: u.displayName || "", phoneNumber: u.phoneNumber || "" }));
 
-      let deviceId = window.localStorage.getItem("hflp_device_id") || ("DEV_" + Math.random().toString(36).slice(2) + Date.now());
-      window.localStorage.setItem("hflp_device_id", deviceId);
-      const userRef = doc(db, "users", u.uid);
-      const isFreshLogin = window.localStorage.getItem("hflp_new_login") === "1";
+      let deviceId = window.localStorage.getItem("hflp_device_id");
+      if (!deviceId) {
+        deviceId = "DEV_" + Math.random().toString(36).slice(2) + Date.now();
+        window.localStorage.setItem("hflp_device_id", deviceId);
+      }
       window.localStorage.removeItem("hflp_new_login");
+
+      const userRef = doc(db, "users", u.uid);
 
       try {
         const snap = await getDoc(userRef);
@@ -83,17 +88,19 @@ export default function App() {
             activeSessionId: deviceId,
             createdAt: serverTimestamp()
           });
-        } else if (isFreshLogin || !snap.data().activeSessionId) {
+        } else {
           await updateDoc(userRef, { activeSessionId: deviceId });
         }
-      } catch (err) { console.error(err); }
+      } catch (err) {
+        console.warn("Session init:", err?.message);
+      }
 
-      unsubProfile = onSnapshot(
+            unsubProfile = onSnapshot(
         userRef,
         (docSnap) => {
           if (docSnap.exists()) {
             const data = docSnap.data();
-            if (data.activeSessionId && data.activeSessionId !== deviceId && !isFreshLogin) {
+            if (data.activeSessionId && data.activeSessionId !== deviceId) {
               alert("Logged out because this Gmail signed in on another device.");
               signOut(auth);
               return;
@@ -178,3 +185,7 @@ export default function App() {
     </div>
   );
 }
+
+
+
+      
