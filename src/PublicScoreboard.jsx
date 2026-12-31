@@ -16,7 +16,6 @@ const isTournamentDone = (t) => {
   return activeLofts.length > 0 && activeLofts.every((l) => Boolean(l.birdsLocked));
 };
 
-
 export default function PublicScoreboard({ initialId, db }) {
   const [list, setList] = useState([]);
   const [view, setView] = useState('live');
@@ -71,7 +70,7 @@ export default function PublicScoreboard({ initialId, db }) {
   });
 
   return (
-    <div style={{ ...s.pageBg, background: '#f1f5f9', minHeight: '100vh', fontFamily: "'Inter', 'Segoe UI', Roboto, sans-serif" }}>
+    <div style={{ ...s.pageBg, background: '#f1f5f9', minHeight: '100vh', width: '100%', overflowX: 'hidden', fontFamily: "'Inter', 'Segoe UI', Roboto, sans-serif" }}>
       <BroadcastHeader onLogin={goApp} />
 
       <main style={{ maxWidth: '1080px', margin: '0 auto', padding: '14px 12px' }}>
@@ -79,7 +78,6 @@ export default function PublicScoreboard({ initialId, db }) {
           <LiveScoreboard tournament={active} user={null} onBack={() => setActiveId(null)} />
         ) : (
           <>
-            {/* Segmented Tab Switcher + Global Search */}
             <div style={{ background: '#ffffff', borderRadius: '14px', padding: '10px', border: '1px solid #cbd5e1', boxShadow: '0 4px 12px rgba(15, 23, 42, 0.05)', marginBottom: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <div style={{ display: 'flex', gap: '6px', background: '#e2e8f0', padding: '4px', borderRadius: '11px' }}>
                 <button type="button" style={tabBtn('live')} onClick={() => setView('live')}>🔴 Live ({counts.live})</button>
