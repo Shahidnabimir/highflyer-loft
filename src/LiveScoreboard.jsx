@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { getAuth } from 'firebase/auth';
+import { getFirestore, doc, updateDoc } from 'firebase/firestore';
 import { s } from './styles.js';
 import { useLiveTelemetry } from './useLiveTelemetry.js';
 import ScoreboardHero from './ScoreboardHero.jsx';
@@ -47,7 +48,7 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
     );
   }
 
-  const { sorted, totalBirds, countedBirds, isMatchDay, isFinalCompleted, showLiveTelemetry, sky, birdsReleased, birdsInAir, recentArrivals } = telemetry;
+  const { sorted, totalBirds, countedBirds, isMatchDay, isFinalCompleted, isRainCancelled, showLiveTelemetry, sky, birdsReleased, birdsInAir, recentArrivals } = telemetry;
   const hasCompletedLoft = (tournament.lofts || []).some((l) => l.birdsLocked && (l.totalMinutes || 0) > 0);
 
   const handleShare = () => {
@@ -59,6 +60,18 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
       navigator.clipboard.writeText(liveUrl);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2500);
+    }
+  };
+
+  const handleToggleRain = async () => {
+    try {
+      const db = getFirestore();
+      await updateDoc(doc(db, 'tournaments', tournament.id), {
+        rainCancelled: !isRainCancelled,
+        rainReason: !isRainCancelled ? 'Match Halted / Cancelled Due to Rain' : '',
+      });
+    } catch (err) {
+      alert('Failed to update rain status: ' + err.message);
     }
   };
 
@@ -78,12 +91,35 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
           <button type="button" onClick={handleShare} style={{ ...s.greenBtn, background: 'linear-gradient(135deg, #059669 0%, #047857 100%)', color: '#fff', fontWeight: 800 }}>
             {copiedLink ? '✅ Link Copied!' : '📲 Share Live Link'}
           </button>
-          {isAdmin && <button type="button" style={{ ...s.darkBtn, background: '#b45309', color: '#fff' }} onClick={() => setAdminEditMode(true)}>🛠️ Admin Edit</button>}
-          {isViewer && (isFinalCompleted || hasCompletedLoft) && <button type="button" style={s.greenBtn} onClick={() => printFinalScorecard(tournament)}>📄 Final PDF</button>}
+          {isAdmin && (
+            <>
+              <button type="button" onClick={handleToggleRain} style={{ ...s.darkBtn, background: isRainCancelled ? '#059669' : '#1d4ed8', color: '#fff', fontWeight: 800 }}>
+                {isRainCancelled ? '☀️ Clear Rain Status' : '🌧️ Mark Rain / Cancel'}
+              </button>
+              <button type="button" style={{ ...s.darkBtn, background: '#b45309', color: '#fff' }} onClick={() => setAdminEditMode(true)}>
+                🛠️ Admin Edit
+              </button>
+            </>
+          )}
+          {isViewer && (isFinalCompleted || hasCompletedLoft) && (
+            <button type="button" style={s.greenBtn} onClick={() => printFinalScorecard(tournament)}>📄 Final PDF</button>
+          )}
         </div>
       </div>
 
-      <ScoreboardHero tournament={tournament} sorted={sorted} totalBirds={totalBirds} countedBirds={countedBirds} isMatchDay={isMatchDay} isFinalCompleted={isFinalCompleted} onSelectLoft={setSelectedLoft} />
+      <ScoreboardHero tournament={tournament} sorted={sorted} totalBirds={totalBirds} countedBirds={countedBirds} isMatchDay={isMatchDay} isFinalCompleted={isFinalCompleted} isRainCancelled={isRainCancelled} onSelectLoft={setSelectedLoft} />
+
+      {isRainCancelled && (
+        <div style={{ background: 'linear-gradient(90deg, #1e3a8a 0%, #1d4ed8 100%)', border: '2px solid #93c5fd', borderRadius: '12px', padding: '14px 16px', marginBottom: '12px', color: '#ffffff', textAlign: 'center', boxShadow: '0 6px 18px rgba(29, 78, 216, 0.25)' }}>
+          <div style={{ fontSize: '15px', fontWeight: 900, letterSpacing: '0.4px' }}>
+            🌧️ TOURNAMENT HALTED / CANCELLED DUE TO RAIN
+          </div>
+          <div style={{ fontSize: '12px', color: '#dbeafe', marginTop: '4px', fontWeight: 600 }}>
+            Official flight timings have been paused due to weather conditions. Check back for organizer reschedule updates.
+          </div>
+        </div>
+      )}
+
       <LiveTelemetryBar show={showLiveTelemetry} sky={sky} birdsReleased={birdsReleased} birdsInAir={birdsInAir} recentArrivals={recentArrivals} />
       <ScoreboardTable tournament={tournament} sorted={sorted} totalBirds={totalBirds} countedBirds={countedBirds} onSelectLoft={setSelectedLoft} />
 
