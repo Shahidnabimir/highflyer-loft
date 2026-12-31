@@ -1,3 +1,4 @@
+import RainShowerOverlay from './RainShowerOverlay.jsx';
 import React, { useState } from 'react';
 import { getAuth } from 'firebase/auth';
 import { getFirestore, doc, updateDoc } from 'firebase/firestore';
