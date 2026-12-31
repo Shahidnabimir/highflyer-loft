@@ -13,8 +13,18 @@ const toSortableMinutes = (t) => {
   return Number.isNaN(hh) || Number.isNaN(mm) ? -1 : hh * 60 + mm;
 };
 
+const describeSky = (code) => {
+  if (code === 0) return '☀️ Clear';
+  if ([1, 2, 3].includes(code)) return '⛅ Partly Cloudy';
+  if ([45, 48].includes(code)) return '🌫️ Fog';
+  if ([51, 53, 55, 61, 63, 65, 80, 81, 82].includes(code)) return '🌧️ Rain';
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return '❄️ Snow';
+  if ([95, 96, 99].includes(code)) return '⛈️ Storm';
+  return '🌤️ Fair';
+};
+
 export function useLiveTelemetry(tournament) {
-  const [sky, setSky] = useState(null);
+  const [loftWeather, setLoftWeather] = useState({});
 
   const safeT = tournament || {};
   const loftsList = Array.isArray(safeT.lofts) ? safeT.lofts : [];
@@ -53,22 +63,53 @@ export function useLiveTelemetry(tournament) {
   const isFinalCompleted = Boolean(isEnded || allLoftsCompleted);
   const showLiveTelemetry = Boolean(isMatchDay && !isFinalCompleted && !isRainCancelled);
 
+  // Build coordinate query list from each loft's saved GPS (fallback to Tral)
+  const coordEntries = sorted.map((l) => {
+    const lat = Number(l.lat ?? l.latitude ?? l.gpsLat ?? 33.9315);
+    const lng = Number(l.lng ?? l.longitude ?? l.gpsLng ?? 75.1118);
+    return {
+      id: l.id,
+      lat: Number.isFinite(lat) && lat !== 0 ? lat : 33.9315,
+      lng: Number.isFinite(lng) && lng !== 0 ? lng : 75.1118,
+    };
+  });
+  const coordKey = coordEntries.map((c) => `${c.lat},${c.lng}`).join('|');
+
   useEffect(() => {
-    if (!showLiveTelemetry) return undefined;
+    if (!showLiveTelemetry || coordEntries.length === 0) return undefined;
     let mounted = true;
-    const loadSky = async () => {
+
+    const loadAllLoftSkies = async () => {
       try {
-        const res = await fetch(
-          'https://open-meteo.com'
-        );
+        const lats = coordEntries.map((c) => c.lat).join(',');
+        const lngs = coordEntries.map((c) => c.lng).join(',');
+        const base = 'https://open-meteo.com';
+        const params = `?latitude=${lats}&longitude=${lngs}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&timezone=Asia%2FKolkata`;
+        const res = await fetch(base + params);
+        if (!res.ok) return;
         const json = await res.json();
-        if (mounted && json?.current) setSky(json.current);
+        const items = Array.isArray(json) ? json : [json];
+
+        const map = {};
+        coordEntries.forEach((c, idx) => {
+          const cur = items[idx]?.current;
+          if (cur) {
+            map[c.id] = {
+              temp: Math.round(cur.temperature_2m),
+              wind: Math.round(cur.wind_speed_10m),
+              humidity: cur.relative_humidity_2m,
+              condition: describeSky(cur.weather_code),
+            };
+          }
+        });
+        if (mounted) setLoftWeather(map);
       } catch (_) {}
     };
-    loadSky();
-    const timer = setInterval(loadSky, 15 * 60 * 1000);
+
+    loadAllLoftSkies();
+    const timer = setInterval(loadAllLoftSkies, 15 * 60 * 1000);
     return () => { mounted = false; clearInterval(timer); };
-  }, [showLiveTelemetry]);
+  }, [showLiveTelemetry, coordKey]);
 
   let birdsReleased = 0;
   let birdsInAir = 0;
@@ -104,6 +145,6 @@ export function useLiveTelemetry(tournament) {
 
   return {
     sorted, totalBirds, countedBirds, isMatchDay, isFinalCompleted,
-    isRainCancelled, showLiveTelemetry, sky, birdsReleased, birdsInAir, recentArrivals,
+    isRainCancelled, showLiveTelemetry, loftWeather, birdsReleased, birdsInAir, recentArrivals,
   };
 }
