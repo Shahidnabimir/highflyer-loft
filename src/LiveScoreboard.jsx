@@ -1,4 +1,3 @@
-import RainShowerOverlay from './RainShowerOverlay.jsx';
 import React, { useState } from 'react';
 import { getAuth } from 'firebase/auth';
 import { getFirestore, doc, updateDoc } from 'firebase/firestore';
@@ -7,6 +6,7 @@ import { useLiveTelemetry } from './useLiveTelemetry.js';
 import ScoreboardHero from './ScoreboardHero.jsx';
 import LiveTelemetryBar from './LiveTelemetryBar.jsx';
 import ScoreboardTable from './ScoreboardTable.jsx';
+import RainShowerOverlay from './RainShowerOverlay.jsx';
 import MunsifGate from './MunsifGate.jsx';
 import LoftDetailModal from './LoftDetailModal.jsx';
 import { printFinalScorecard } from './printFinalScorecard.js';
@@ -49,10 +49,11 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
     );
   }
 
-  const { sorted, totalBirds, countedBirds, isMatchDay, isFinalCompleted, isRainCancelled, showLiveTelemetry, loftWeather, birdsReleased, birdsInAir, recentArrivals } = telemetry;
+  const { sorted, totalBirds, countedBirds, isMatchDay, isFinalCompleted, isRainCancelled, showLiveTelemetry, birdsReleased, birdsInAir, recentArrivals } = telemetry;
   const hasCompletedLoft = (tournament.lofts || []).some((l) => l.birdsLocked && (l.totalMinutes || 0) > 0);
 
-  const handleShare = () => {
+
+    const handleShare = () => {
     const liveUrl = `${window.location.origin}/?live=${tournament.id}`;
     const msg = `🏆 *${(tournament.name || 'Live Tournament').toUpperCase()}* — Scoreboard\n🕊️ Watch real-time bird timings & standings:\n${liveUrl}`;
     if (navigator.share) {
@@ -111,22 +112,20 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
       <ScoreboardHero tournament={tournament} sorted={sorted} totalBirds={totalBirds} countedBirds={countedBirds} isMatchDay={isMatchDay} isFinalCompleted={isFinalCompleted} isRainCancelled={isRainCancelled} onSelectLoft={setSelectedLoft} />
 
       {isRainCancelled && (
-        <div style={{ background: 'linear-gradient(90deg, #1e3a8a 0%, #1d4ed8 100%)', border: '2px solid #93c5fd', borderRadius: '12px', padding: '14px 16px', marginBottom: '12px', color: '#ffffff', textAlign: 'center', boxShadow: '0 6px 18px rgba(29, 78, 216, 0.25)' }}>
-          <div style={{ fontSize: '15px', fontWeight: 900, letterSpacing: '0.4px' }}>
-            🌧️ TOURNAMENT HALTED / CANCELLED DUE TO RAIN
-          </div>
-          <div style={{ fontSize: '12px', color: '#dbeafe', marginTop: '4px', fontWeight: 600 }}>
-            Official flight timings have been paused due to weather conditions. Check back for organizer reschedule updates.
+        <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(90deg, #0f172a 0%, #1d4ed8 50%, #0f172a 100%)', border: '2px solid #93c5fd', borderRadius: '12px', padding: '16px', marginBottom: '12px', color: '#ffffff', textAlign: 'center', boxShadow: '0 6px 18px rgba(29, 78, 216, 0.3)' }}>
+          <RainShowerOverlay />
+          <div style={{ position: 'relative', zIndex: 2 }}>
+            <div style={{ fontSize: '15.5px', fontWeight: 900, letterSpacing: '0.4px' }}>
+              🌧️ TOURNAMENT HALTED / CANCELLED DUE TO RAIN
+            </div>
+            <div style={{ fontSize: '12px', color: '#dbeafe', marginTop: '4px', fontWeight: 600 }}>
+              Official flight timings are paused due to live rain conditions.
+            </div>
           </div>
         </div>
       )}
 
-      <LiveTelemetryBar
-        show={showLiveTelemetry}
-        birdsReleased={birdsReleased}
-        birdsInAir={birdsInAir}
-        recentArrivals={recentArrivals}
-      />
+      <LiveTelemetryBar show={showLiveTelemetry} birdsReleased={birdsReleased} birdsInAir={birdsInAir} recentArrivals={recentArrivals} />
       <ScoreboardTable tournament={tournament} sorted={sorted} totalBirds={totalBirds} countedBirds={countedBirds} onSelectLoft={setSelectedLoft} />
 
       <LoftDetailModal loft={selectedLoft} tournament={tournament} totalBirds={totalBirds} countedBirds={countedBirds} onClose={() => setSelectedLoft(null)} />
