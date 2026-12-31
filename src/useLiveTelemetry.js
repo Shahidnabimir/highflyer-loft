@@ -41,9 +41,17 @@ export function useLiveTelemetry(tournament) {
     return !st.isCancelled && !(l.rescheduledDate && !l.birdsLocked);
   });
 
-  const allLoftsCompleted = activeLofts.length > 0 && activeLofts.every((l) => Boolean(l.birdsLocked));
+  const endStr = safeT.matchEndDate || safeT.matchDate || '';
+  const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const isMultiDayOngoing = Boolean(endStr && todayStr < endStr);
+  const isRainCancelled = Boolean(safeT.rainCancelled);
+
+  const allLoftsCompleted =
+    !isMultiDayOngoing &&
+    activeLofts.length > 0 &&
+    activeLofts.every((l) => Boolean(l.birdsLocked));
   const isFinalCompleted = Boolean(isEnded || allLoftsCompleted);
-  const showLiveTelemetry = Boolean(isMatchDay && !isFinalCompleted);
+  const showLiveTelemetry = Boolean(isMatchDay && !isFinalCompleted && !isRainCancelled);
 
   useEffect(() => {
     if (!showLiveTelemetry) return undefined;
@@ -96,6 +104,6 @@ export function useLiveTelemetry(tournament) {
 
   return {
     sorted, totalBirds, countedBirds, isMatchDay, isFinalCompleted,
-    showLiveTelemetry, sky, birdsReleased, birdsInAir, recentArrivals,
+    isRainCancelled, showLiveTelemetry, sky, birdsReleased, birdsInAir, recentArrivals,
   };
 }
