@@ -120,7 +120,12 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
         </div>
       )}
 
-      <LiveTelemetryBar show={showLiveTelemetry} sorted={sorted} loftWeather={loftWeather} birdsReleased={birdsReleased} birdsInAir={birdsInAir} recentArrivals={recentArrivals} />
+      <LiveTelemetryBar
+        show={showLiveTelemetry}
+        birdsReleased={birdsReleased}
+        birdsInAir={birdsInAir}
+        recentArrivals={recentArrivals}
+      />
       <ScoreboardTable tournament={tournament} sorted={sorted} totalBirds={totalBirds} countedBirds={countedBirds} onSelectLoft={setSelectedLoft} />
 
       <LoftDetailModal loft={selectedLoft} tournament={tournament} totalBirds={totalBirds} countedBirds={countedBirds} onClose={() => setSelectedLoft(null)} />
