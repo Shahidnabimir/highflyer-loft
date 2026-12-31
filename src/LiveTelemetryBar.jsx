@@ -1,15 +1,14 @@
 import React from 'react';
 import { formatHrsMins, formatTime12h } from './tournamentUtils.js';
 
-export default function LiveTelemetryBar({ show, sorted, loftWeather, birdsReleased, birdsInAir, recentArrivals }) {
+export default function LiveTelemetryBar({ show, birdsReleased, birdsInAir, recentArrivals }) {
   if (!show) return null;
 
   const birdsLanded = Math.max(0, birdsReleased - birdsInAir);
 
   return (
     <>
-      {/* Released vs Came Down vs In Air */}
-      <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '10px 14px', marginBottom: '10px', display: 'flex', justifyContent: 'space-around', alignItems: 'center' }}>
+      <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '10px 12px', marginBottom: '10px', display: 'flex', justifyContent: 'space-around', alignItems: 'center' }}>
         <div style={{ textAlign: 'center' }}>
           <div style={{ fontSize: '10px', fontWeight: 800, color: '#1d4ed8', textTransform: 'uppercase' }}>🦅 Released</div>
           <div style={{ fontSize: '16px', fontWeight: 900, color: '#1e3a8a' }}>{birdsReleased}</div>
@@ -26,28 +25,6 @@ export default function LiveTelemetryBar({ show, sorted, loftWeather, birdsRelea
         </div>
       </div>
 
-      {/* Exact GPS Weather for Every Participating Loft */}
-      <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '10px', padding: '8px 12px', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px', overflowX: 'auto', whiteSpace: 'nowrap', fontSize: '11.5px' }}>
-        <span style={{ background: '#047857', color: '#fff', fontSize: '10px', fontWeight: 900, padding: '3px 8px', borderRadius: '6px', flexShrink: 0 }}>
-          🌡️ LOFT LIVE SKY
-        </span>
-        {sorted.map((loft) => {
-          const w = loftWeather?.[loft.id];
-          return (
-            <span key={loft.id} style={{ background: '#ffffff', border: '1px solid #a7f3d0', padding: '4px 10px', borderRadius: '8px', color: '#064e3b' }}>
-              <strong>{loft.loftName}</strong>
-              {loft.district ? <span style={{ color: '#059669' }}> ({loft.district})</span> : ''}:{' '}
-              {w ? (
-                <strong>{w.temp}°C • {w.condition} • 💨 {w.wind} km/h</strong>
-              ) : (
-                <span style={{ color: '#64748b' }}>Syncing GPS...</span>
-              )}
-            </span>
-          );
-        })}
-      </div>
-
-      {/* Real-Time Latest Arrivals Feed */}
       <div style={{ background: '#0f172a', color: '#f8fafc', borderRadius: '10px', padding: '9px 12px', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px', overflowX: 'auto', whiteSpace: 'nowrap', fontSize: '11.5px' }}>
         <span style={{ background: '#dc2626', color: '#fff', fontSize: '10px', fontWeight: 900, padding: '3px 8px', borderRadius: '6px', letterSpacing: '0.4px' }}>
           🔔 LATEST ARRIVALS
