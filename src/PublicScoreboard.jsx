@@ -70,7 +70,7 @@ export default function PublicScoreboard({ initialId, db }) {
   });
 
   return (
-    <div style={{ ...s.pageBg, background: '#f1f5f9', minHeight: '100vh', width: '100%', overflowX: 'hidden', fontFamily: "'Inter', 'Segoe UI', Roboto, sans-serif" }}>
+    <div style={{ ...s.pageBg, background: '#f1f5f9', minHeight: '100vh', minWidth: '1080px', fontFamily: "'Inter', 'Segoe UI', Roboto, sans-serif" }}>
       <BroadcastHeader onLogin={goApp} />
 
       <main style={{ maxWidth: '1080px', margin: '0 auto', padding: '14px 12px' }}>
