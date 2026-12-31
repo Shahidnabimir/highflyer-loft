@@ -1,109 +1,69 @@
-import { useState, useEffect } from 'react';
-import {
-  getTourneyStatus,
-  getReleaseStatus,
-  getLoftTimes,
-  calcBirdMinutes,
-  calcBestBirdsTotal,
-} from './tournamentUtils.js';
+import React from 'react';
+import { formatHrsMins, formatTime12h } from './tournamentUtils.js';
 
-const toSortableMinutes = (t) => {
-  if (!t || typeof t !== 'string' || !t.includes(':')) return -1;
-  const [hh, mm] = t.split(':').map(Number);
-  return Number.isNaN(hh) || Number.isNaN(mm) ? -1 : hh * 60 + mm;
-};
+export default function LiveTelemetryBar({ show, sky, birdsReleased, birdsInAir, recentArrivals }) {
+  if (!show) return null;
 
-export function useLiveTelemetry(tournament) {
-  const [sky, setSky] = useState(null);
+  const birdsLanded = Math.max(0, birdsReleased - birdsInAir);
 
-  const safeT = tournament || {};
-  const loftsList = Array.isArray(safeT.lofts) ? safeT.lofts : [];
-  const totalBirds = Number(safeT.totalBirds || safeT.birdsCount) || 7;
-  const countedBirds = Math.min(Number(safeT.countedBirds) || totalBirds, totalBirds);
-  const { isEnded, isMatchDay } = getTourneyStatus(safeT);
+  return (
+    <>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '8px', marginBottom: '10px' }}>
+        <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '10px', padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ fontSize: '10px', fontWeight: 800, color: '#047857', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+              🌡️ Tral / Kashmir Live Sky
+            </div>
+            <div style={{ fontSize: '14.5px', fontWeight: 900, color: '#064e3b', marginTop: '2px' }}>
+              {sky ? `${Math.round(sky.temperature_2m)}°C • Wind ${Math.round(sky.wind_speed_10m)} km/h` : 'Loading live sky...'}
+            </div>
+          </div>
+          {sky && (
+            <span style={{ fontSize: '11px', fontWeight: 800, color: '#059669', background: '#d1fae5', padding: '3px 8px', borderRadius: '999px' }}>
+              💧 {sky.relative_humidity_2m}%
+            </span>
+          )}
+        </div>
 
-  const sorted = loftsList
-    .map((l) => {
-      const { releaseTime, borderLine } = getLoftTimes(safeT, l);
-      const { totalMinutes, countedSet } = calcBestBirdsTotal(
-        l.birds || [], releaseTime, borderLine, safeT.endTime, countedBirds
-      );
-      return { ...l, liveTotal: totalMinutes, countedSet };
-    })
-    .sort((a, b) => {
-      const aOut = getReleaseStatus(safeT, a).isCancelled ? 1 : 0;
-      const bOut = getReleaseStatus(safeT, b).isCancelled ? 1 : 0;
-      return aOut !== bOut ? aOut - bOut : b.liveTotal - a.liveTotal;
-    });
+        <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '10px 12px', display: 'flex', justifyContent: 'space-around', alignItems: 'center' }}>
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontSize: '10px', fontWeight: 800, color: '#1d4ed8', textTransform: 'uppercase' }}>🦅 Released</div>
+            <div style={{ fontSize: '16px', fontWeight: 900, color: '#1e3a8a' }}>{birdsReleased}</div>
+          </div>
+          <div style={{ width: '1px', height: '26px', background: '#bfdbfe' }} />
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontSize: '10px', fontWeight: 800, color: '#b45309', textTransform: 'uppercase' }}>⬇️ Came Down</div>
+            <div style={{ fontSize: '16px', fontWeight: 900, color: '#92400e' }}>{birdsLanded}</div>
+          </div>
+          <div style={{ width: '1px', height: '26px', background: '#bfdbfe' }} />
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontSize: '10px', fontWeight: 800, color: '#047857', textTransform: 'uppercase' }}>🕊️ In Air</div>
+            <div style={{ fontSize: '16px', fontWeight: 900, color: '#065f46' }}>{birdsInAir}</div>
+          </div>
+        </div>
+      </div>
 
-  const activeLofts = sorted.filter((l) => {
-    const st = getReleaseStatus(safeT, l);
-    return !st.isCancelled && !(l.rescheduledDate && !l.birdsLocked);
-  });
-
-  const endStr = safeT.matchEndDate || safeT.matchDate || '';
-  const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-  const isMultiDayOngoing = Boolean(endStr && todayStr < endStr);
-  const isRainCancelled = Boolean(safeT.rainCancelled);
-
-  const allLoftsCompleted =
-    !isMultiDayOngoing &&
-    activeLofts.length > 0 &&
-    activeLofts.every((l) => Boolean(l.birdsLocked));
-  const isFinalCompleted = Boolean(isEnded || allLoftsCompleted);
-  const showLiveTelemetry = Boolean(isMatchDay && !isFinalCompleted && !isRainCancelled);
-
-  useEffect(() => {
-    if (!showLiveTelemetry) return undefined;
-    let mounted = true;
-    const loadSky = async () => {
-      try {
-        const res = await fetch(
-          'https://open-meteo.com'
-        );
-        const json = await res.json();
-        if (mounted && json?.current) setSky(json.current);
-      } catch (_) {}
-    };
-    loadSky();
-    const timer = setInterval(loadSky, 15 * 60 * 1000);
-    return () => { mounted = false; clearInterval(timer); };
-  }, [showLiveTelemetry]);
-
-  let birdsReleased = 0;
-  let birdsInAir = 0;
-  const recentArrivals = [];
-
-  if (showLiveTelemetry) {
-    activeLofts.forEach((loft) => {
-      const { releaseTime, borderLine } = getLoftTimes(safeT, loft);
-      for (let i = 0; i < totalBirds; i += 1) {
-        birdsReleased += 1;
-        const landTime = loft.birds?.[i];
-        const roofTime = loft.firstRoofTimes?.[i];
-        const status = loft.birdStatuses?.[i];
-        if (!landTime && !['FALCON', 'WRONG_LANDING'].includes(status)) birdsInAir += 1;
-
-        const ts = landTime && landTime !== 'VOID' ? landTime : roofTime;
-        if (ts && !['FALCON', 'WRONG_LANDING'].includes(status)) {
-          recentArrivals.push({
-            id: `${loft.id}-${i}`,
-            loftName: loft.loftName,
-            birdNo: i + 1,
-            rawTime: ts,
-            sortMins: toSortableMinutes(ts),
-            isConfirmed: Boolean(landTime && landTime !== 'VOID'),
-            isFlewAgain: status === 'FLEW_AGAIN',
-            mins: calcBirdMinutes(releaseTime, borderLine, safeT.endTime, ts),
-          });
-        }
-      }
-    });
-    recentArrivals.sort((a, b) => b.sortMins - a.sortMins);
-  }
-
-  return {
-    sorted, totalBirds, countedBirds, isMatchDay, isFinalCompleted,
-    isRainCancelled, showLiveTelemetry, sky, birdsReleased, birdsInAir, recentArrivals,
-  };
+      <div style={{ background: '#0f172a', color: '#f8fafc', borderRadius: '10px', padding: '9px 12px', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px', overflowX: 'auto', whiteSpace: 'nowrap', fontSize: '11.5px' }}>
+        <span style={{ background: '#dc2626', color: '#fff', fontSize: '10px', fontWeight: 900, padding: '3px 8px', borderRadius: '6px', letterSpacing: '0.4px' }}>
+          🔔 LATEST ARRIVALS
+        </span>
+        {recentArrivals.length === 0 ? (
+          <span style={{ color: '#94a3b8', fontWeight: 600 }}>All released birds are currently flying in the air...</span>
+        ) : (
+          recentArrivals.slice(0, 10).map((item) => (
+            <span key={item.id} style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.14)', padding: '4px 10px', borderRadius: '8px' }}>
+              <strong style={{ color: '#fbbf24' }}>{formatTime12h(item.rawTime)}</strong> — <strong>{item.loftName}</strong> (B{item.birdNo}){' '}
+              {item.isFlewAgain ? (
+                <span style={{ color: '#fcd34d', fontWeight: 700 }}>🔄 Flew Again</span>
+              ) : item.isConfirmed ? (
+                <span style={{ color: '#6ee7b7', fontWeight: 700 }}>✅ {formatHrsMins(item.mins)}</span>
+              ) : (
+                <span style={{ color: '#fca5a5', fontWeight: 800 }}>🔴 On Roof</span>
+              )}
+            </span>
+          ))
+        )}
+      </div>
+    </>
+  );
 }
