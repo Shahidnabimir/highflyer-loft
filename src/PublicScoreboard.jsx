@@ -9,9 +9,13 @@ import LiveScoreboard from './LiveScoreboard.jsx';
 const isTournamentDone = (t) => {
   const { isEnded } = getTourneyStatus(t);
   if (isEnded) return true;
+  const endStr = t.matchEndDate || t.matchDate || '';
+  const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  if (endStr && todayStr < endStr) return false;
   const activeLofts = (t.lofts || []).filter((l) => !getReleaseStatus(t, l).isCancelled && !(l.rescheduledDate && !l.birdsLocked));
   return activeLofts.length > 0 && activeLofts.every((l) => Boolean(l.birdsLocked));
 };
+
 
 export default function PublicScoreboard({ initialId, db }) {
   const [list, setList] = useState([]);
