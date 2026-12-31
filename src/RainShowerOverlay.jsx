@@ -1,6 +1,6 @@
 import React from 'react';
 
-const DROPS =;
+const DROPS = Array.from({ length: 18 }, (_, i) => (i * 5.5 + 3) % 98);
 
 export default function RainShowerOverlay() {
   return (
