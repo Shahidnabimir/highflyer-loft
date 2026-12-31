@@ -10,7 +10,7 @@ const getOrdinal = (n) => {
   return `${n}th`;
 };
 
-export default function ScoreboardHero({ tournament, sorted, totalBirds, countedBirds, isMatchDay, isFinalCompleted, onSelectLoft }) {
+export default function ScoreboardHero({ tournament, sorted, totalBirds, countedBirds, isMatchDay, isFinalCompleted, isRainCancelled, onSelectLoft }) {
   const extraPrizes = (tournament.extraPrizes || []).map((p) => String(p || '').trim()).filter(Boolean);
   const activeLeaders = sorted.filter((l) => !getReleaseStatus(tournament, l).isCancelled && l.liveTotal > 0).slice(0, 3);
   const cleanRules = (tournament.underRules || '').replace(/Piegon/gi, 'Pigeon').replace(/Federarion/gi, 'Federation');
@@ -23,7 +23,11 @@ export default function ScoreboardHero({ tournament, sorted, totalBirds, counted
   return (
     <div style={{ background: 'linear-gradient(145deg, #022c22 0%, #064e3b 55%, #0f172a 100%)', border: '2px solid #f59e0b', borderRadius: '16px', padding: '18px', marginBottom: '12px', color: '#ffffff', boxShadow: '0 10px 26px rgba(2, 44, 34, 0.25)', textAlign: 'center' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '6px' }}>
-        {isFinalCompleted ? (
+        {isRainCancelled ? (
+          <span style={{ background: '#2563eb', color: '#ffffff', fontSize: '11px', fontWeight: 900, padding: '4px 12px', borderRadius: '999px', letterSpacing: '0.6px' }}>
+            🌧️ RAIN HALTED / CANCELLED
+          </span>
+        ) : isFinalCompleted ? (
           <span style={{ background: '#fbbf24', color: '#022c22', fontSize: '11px', fontWeight: 900, padding: '4px 12px', borderRadius: '999px', letterSpacing: '0.6px' }}>
             🏁 FINAL OFFICIAL RESULTS
           </span>
