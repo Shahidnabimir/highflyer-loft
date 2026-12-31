@@ -21,9 +21,10 @@ export default function TournamentCard({ t, onSelect }) {
   const endStr = t.matchEndDate || t.matchDate || '';
   const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
   const isMultiDayOngoing = Boolean(endStr && todayStr < endStr);
+  const isRainCancelled = Boolean(t.rainCancelled);
   const allLocked = !isMultiDayOngoing && activeLofts.length > 0 && activeLofts.every((l) => Boolean(l.birdsLocked));
   const isDone = Boolean(isEnded || allLocked);
-  const isLiveNow = Boolean(isMatchDay && !isDone);
+  const isLiveNow = Boolean(isMatchDay && !isDone && !isRainCancelled);
 
   let released = 0;
   let inAir = 0;
@@ -75,7 +76,7 @@ export default function TournamentCard({ t, onSelect }) {
       style={{
         cursor: 'pointer',
         background: 'linear-gradient(145deg, #022c22 0%, #064e3b 55%, #0f172a 100%)',
-        border: '1.5px solid #f59e0b',
+        border: isRainCancelled ? '1.5px solid #60a5fa' : '1.5px solid #f59e0b',
         borderRadius: '14px',
         padding: '15px',
         marginBottom: '12px',
@@ -94,10 +95,16 @@ export default function TournamentCard({ t, onSelect }) {
             {t.name}
           </strong>
         </div>
-        <span style={{ padding: '4px 10px', borderRadius: '999px', fontSize: '10px', fontWeight: 900, letterSpacing: '0.5px', background: isDone ? '#fbbf24' : isLiveNow ? '#ef4444' : '#10b981', color: isDone || !isLiveNow ? '#022c22' : '#ffffff', whiteSpace: 'nowrap', flexShrink: 0 }}>
-          {isDone ? '🏁 COMPLETED' : isLiveNow ? '🔴 LIVE IN FLIGHT' : badge}
+        <span style={{ padding: '4px 10px', borderRadius: '999px', fontSize: '10px', fontWeight: 900, letterSpacing: '0.5px', background: isRainCancelled ? '#2563eb' : isDone ? '#fbbf24' : isLiveNow ? '#ef4444' : '#10b981', color: isRainCancelled || isLiveNow ? '#ffffff' : '#022c22', whiteSpace: 'nowrap', flexShrink: 0 }}>
+          {isRainCancelled ? '🌧️ RAIN CANCELLED' : isDone ? '🏁 COMPLETED' : isLiveNow ? '🔴 LIVE IN FLIGHT' : badge}
         </span>
       </div>
+
+      {isRainCancelled && (
+        <div style={{ marginTop: '8px', padding: '7px 10px', borderRadius: '8px', background: 'rgba(37, 99, 235, 0.28)', border: '1px solid #60a5fa', fontSize: '11.5px', fontWeight: 800, color: '#dbeafe' }}>
+          🌧️ Match Halted / Cancelled Due to Rain
+        </div>
+      )}
 
       {(t.organiser || t.organiser2) && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}>
