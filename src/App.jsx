@@ -35,10 +35,23 @@ export default function App() {
 
   useEffect(() => {
     let unsubProfile = null;
+    let unsubVips = null;
+
     const unsubAuth = onAuthStateChanged(auth, async (u) => {
-      setUser(u); setAuthLoading(false);
-      if (unsubProfile) unsubProfile();
-      if (!u) { window.localStorage.removeItem("hflp_cached_user"); window.localStorage.removeItem("hflp_cached_profile"); return setUserProfile(null); }
+      setUser(u);
+      setAuthLoading(false);
+      if (unsubProfile) { unsubProfile(); unsubProfile = null; }
+      if (unsubVips) { unsubVips(); unsubVips = null; }
+
+      if (!u) {
+        window.localStorage.removeItem("hflp_cached_user");
+        window.localStorage.removeItem("hflp_cached_profile");
+        return setUserProfile(null);
+      }
+
+      // Ensure Firestore has the fresh auth token before querying
+      await u.getIdToken();
+
       window.localStorage.setItem("hflp_cached_user", JSON.stringify({ uid: u.uid, email: u.email, displayName: u.displayName || "", phoneNumber: u.phoneNumber || "" }));
 
       let deviceId = window.localStorage.getItem("hflp_device_id") || ("DEV_" + Math.random().toString(36).slice(2) + Date.now());
@@ -75,16 +88,37 @@ export default function App() {
         }
       } catch (err) { console.error(err); }
 
-      unsubProfile = onSnapshot(userRef, (docSnap) => {
-        if (docSnap.exists()) {
-          const data = docSnap.data();
-          if (data.activeSessionId && data.activeSessionId !== deviceId && !isFreshLogin) { alert("Logged out because this Gmail signed in on another device."); signOut(auth); return; }
-          setUserProfile(data); window.localStorage.setItem("hflp_cached_profile", JSON.stringify(data));
-        } else setUserProfile({ email: u.email, role: "user", status: "active", paymentStatus: "unpaid" });
-      });
+      unsubProfile = onSnapshot(
+        userRef,
+        (docSnap) => {
+          if (docSnap.exists()) {
+            const data = docSnap.data();
+            if (data.activeSessionId && data.activeSessionId !== deviceId && !isFreshLogin) {
+              alert("Logged out because this Gmail signed in on another device.");
+              signOut(auth);
+              return;
+            }
+            setUserProfile(data);
+            window.localStorage.setItem("hflp_cached_profile", JSON.stringify(data));
+          } else {
+            setUserProfile({ email: u.email, role: "user", status: "active", paymentStatus: "unpaid" });
+          }
+        },
+        () => {}
+      );
+
+      unsubVips = onSnapshot(
+        doc(db, "settings", "vip_access"),
+        (snap) => { if (snap.exists()) setDynamicVips(snap.data().emails || []); },
+        () => {}
+      );
     });
-    const unsubVips = onSnapshot(doc(db, "settings", "vip_access"), (snap) => { if (snap.exists()) setDynamicVips(snap.data().emails || []); });
-    return () => { unsubAuth(); unsubVips(); if (unsubProfile) unsubProfile(); };
+
+    return () => {
+      unsubAuth();
+      if (unsubProfile) unsubProfile();
+      if (unsubVips) unsubVips();
+    };
   }, []);
 
   const fallback = <div style={{ padding: 40, textAlign: "center", fontWeight: "bold", color: "#064e3b" }}>🕊️ Loading High-Flyer Loft...</div>;
