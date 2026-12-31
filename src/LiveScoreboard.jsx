@@ -48,7 +48,7 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
     );
   }
 
-  const { sorted, totalBirds, countedBirds, isMatchDay, isFinalCompleted, isRainCancelled, showLiveTelemetry, sky, birdsReleased, birdsInAir, recentArrivals } = telemetry;
+  const { sorted, totalBirds, countedBirds, isMatchDay, isFinalCompleted, isRainCancelled, showLiveTelemetry, loftWeather, birdsReleased, birdsInAir, recentArrivals } = telemetry;
   const hasCompletedLoft = (tournament.lofts || []).some((l) => l.birdsLocked && (l.totalMinutes || 0) > 0);
 
   const handleShare = () => {
@@ -120,7 +120,7 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
         </div>
       )}
 
-      <LiveTelemetryBar show={showLiveTelemetry} sky={sky} birdsReleased={birdsReleased} birdsInAir={birdsInAir} recentArrivals={recentArrivals} />
+      <LiveTelemetryBar show={showLiveTelemetry} sorted={sorted} loftWeather={loftWeather} birdsReleased={birdsReleased} birdsInAir={birdsInAir} recentArrivals={recentArrivals} />
       <ScoreboardTable tournament={tournament} sorted={sorted} totalBirds={totalBirds} countedBirds={countedBirds} onSelectLoft={setSelectedLoft} />
 
       <LoftDetailModal loft={selectedLoft} tournament={tournament} totalBirds={totalBirds} countedBirds={countedBirds} onClose={() => setSelectedLoft(null)} />
