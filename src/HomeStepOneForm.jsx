@@ -5,6 +5,11 @@ export default function HomeStepOneForm({ loft, count, hasAllBirds, onSaveStepOn
   const [munsif1, setMunsif1] = useState(loft.munsif || '');
   const [munsif2, setMunsif2] = useState(loft.munsif2 || '');
   const [birdDraft, setBirdDraft] = useState([]);
+  const [doubleStampIdx, setDoubleStampIdx] = useState(
+    loft.doubleStampIdx !== undefined && loft.doubleStampIdx !== null && loft.doubleStampIdx !== ''
+      ? Number(loft.doubleStampIdx)
+      : null
+  );
 
   useEffect(() => {
     setMunsif1(loft.munsif || '');
@@ -13,6 +18,11 @@ export default function HomeStepOneForm({ loft, count, hasAllBirds, onSaveStepOn
       breed: loft.pigeonList?.[i]?.breed || '',
       ring: loft.pigeonList?.[i]?.ring || '',
     })));
+    setDoubleStampIdx(
+      loft.doubleStampIdx !== undefined && loft.doubleStampIdx !== null && loft.doubleStampIdx !== ''
+        ? Number(loft.doubleStampIdx)
+        : null
+    );
   }, [loft.id, count]);
 
   const handleSubmit = (e) => {
@@ -25,6 +35,7 @@ export default function HomeStepOneForm({ loft, count, hasAllBirds, onSaveStepOn
       munsif: munsif1.trim(),
       munsif2: munsif2.trim(),
       pigeonList: birdDraft,
+      doubleStampIdx,
     });
   };
 
@@ -52,13 +63,38 @@ export default function HomeStepOneForm({ loft, count, hasAllBirds, onSaveStepOn
         </div>
       </div>
 
-      {birdDraft.map((b, i) => (
-        <div key={i} style={{ ...s.row, marginBottom: '5px', alignItems: 'center' }}>
-          <span style={{ fontWeight: 700, fontSize: '12px', minWidth: '24px' }}>#{i + 1}</span>
-          <input style={s.input} placeholder="Breed / Color *" value={b.breed} onChange={(e) => { const n = [...birdDraft]; n[i] = { ...n[i], breed: e.target.value }; setBirdDraft(n); }} required />
-          <input style={s.input} placeholder="Ring / Mohar *" value={b.ring} onChange={(e) => { const n = [...birdDraft]; n[i] = { ...n[i], ring: e.target.value }; setBirdDraft(n); }} required />
-        </div>
-      ))}
+      {/* Double Stamp Selection Info */}
+      <div style={{ background: '#fffbeb', border: '1px solid #fcd34d', borderRadius: '8px', padding: '7px 10px', marginBottom: '8px', fontSize: '11.5px', color: '#92400e', fontWeight: 700 }}>
+        🏅 Double Stamp Pool (Optional): {doubleStampIdx !== null ? `Bird #${doubleStampIdx + 1} selected as Double Stamp` : 'Tap "+ Double Stamp" on 1 personal bird to enter the separate Double Stamp prize pool.'}
+      </div>
+
+      {birdDraft.map((b, i) => {
+        const isDS = doubleStampIdx === i;
+        return (
+          <div key={i} style={{ ...s.row, marginBottom: '5px', alignItems: 'center' }}>
+            <span style={{ fontWeight: 700, fontSize: '12px', minWidth: '24px' }}>#{i + 1}</span>
+            <input style={s.input} placeholder="Breed / Color *" value={b.breed} onChange={(e) => { const n = [...birdDraft]; n[i] = { ...n[i], breed: e.target.value }; setBirdDraft(n); }} required />
+            <input style={s.input} placeholder="Ring / Mohar *" value={b.ring} onChange={(e) => { const n = [...birdDraft]; n[i] = { ...n[i], ring: e.target.value }; setBirdDraft(n); }} required />
+            <button
+              type="button"
+              onClick={() => setDoubleStampIdx(isDS ? null : i)}
+              style={{
+                padding: '6px 9px',
+                borderRadius: '6px',
+                border: isDS ? '1.5px solid #d97706' : '1px solid #cbd5e1',
+                background: isDS ? '#fef3c7' : '#f8fafc',
+                color: isDS ? '#b45309' : '#64748b',
+                fontWeight: 800,
+                fontSize: '11px',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {isDS ? '🏅 Double Stamp' : '+ Double Stamp'}
+            </button>
+          </div>
+        );
+      })}
 
       <button type="submit" style={{ ...s.greenBtn, marginTop: '8px' }}>
         💾 Save Munsifs &amp; Birds → Open Landing Entry
