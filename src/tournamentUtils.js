@@ -132,6 +132,7 @@ export function getChampion(lofts = []) {
   return [...active].sort((a, b) => b.totalMinutes - a.totalMinutes)[0];
 }
 
+
 export function getBahadurPigeon(t) {
   const lofts = t?.lofts || [];
   if (!lofts.length) return null;
@@ -193,4 +194,51 @@ export function getBahadurPigeon(t) {
   });
 
   return firstBahadur || lastBahadur ? { firstBahadur, lastBahadur } : null;
+}
+
+export function getDoubleStampWinner(t) {
+  const lofts = t?.lofts || [];
+  const feePerLoft = Number(t?.doubleStampFee) || 0;
+  const entries = [];
+
+  lofts.forEach((l) => {
+    if (getReleaseStatus(t, l).isCancelled) return;
+    if (l.doubleStampIdx === null || l.doubleStampIdx === undefined || l.doubleStampIdx === '') return;
+
+    const idx = Number(l.doubleStampIdx);
+    const p = l.pigeonList?.[idx] || {};
+    const finalTime = l.birds?.[idx] || '';
+    const { releaseTime, borderLine } = getLoftTimes(t, l);
+    const validMins = calcBirdMinutes(releaseTime, borderLine, t.endTime, finalTime);
+
+    entries.push({
+      loftId: l.id,
+      serialNo: l.serialNo || '',
+      loftName: l.loftName,
+      district: l.district || '',
+      birdNo: idx + 1,
+      birdName: p.breed || `Bird #${idx + 1}`,
+      ring: p.ring || '',
+      landTime: finalTime,
+      mins: validMins,
+      isFlying: Boolean(l.birdsLocked && !finalTime),
+    });
+  });
+
+  const validLanded = entries
+    .filter((e) => e.mins > 0)
+    .sort((a, b) => b.mins - a.mins);
+
+  const stillFlying = entries.filter((e) => e.isFlying);
+  const prizePool = Number(t?.doubleStampPrize) || entries.length * feePerLoft;
+
+  if (!entries.length && prizePool <= 0) return null;
+
+  return {
+    entries,
+    validLanded,
+    stillFlying,
+    winner: validLanded[0] || null,
+    prizePool,
+  };
 }
