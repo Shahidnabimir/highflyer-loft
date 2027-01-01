@@ -7,6 +7,7 @@ export default function LoftDetailModal({ loft, tournament, totalBirds, countedB
   const { releaseTime: selRel, borderLine: selBorder } = getLoftTimes(tournament, loft);
   const { totalMinutes, countedSet } = calcBestBirdsTotal(loft.birds || [], selRel, selBorder, tournament.endTime, countedBirds);
   const munsifDisplay = loft.munsif ? `${loft.munsif}${loft.munsif2 ? ` & ${loft.munsif2}` : ''}` : 'Not Assigned';
+  const dsIdx = loft.doubleStampIdx !== null && loft.doubleStampIdx !== undefined && loft.doubleStampIdx !== '' ? Number(loft.doubleStampIdx) : null;
 
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.65)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '14px' }}>
@@ -25,6 +26,11 @@ export default function LoftDetailModal({ loft, tournament, totalBirds, countedB
           <div><strong>Flight Date:</strong><br />{getLoftDate(tournament, loft) || 'TBD'}</div>
           <div><strong>Munsif:</strong><br />{munsifDisplay}</div>
           <div><strong>Best {countedBirds} Flight:</strong><br /><span style={{ color: '#166534', fontWeight: 800 }}>{formatHrsMins(totalMinutes)}</span></div>
+          {dsIdx !== null && (
+            <div style={{ gridColumn: '1 / -1', background: '#fffbeb', border: '1px solid #fcd34d', borderRadius: '6px', padding: '5px 8px', color: '#92400e', fontWeight: 800 }}>
+              🏅 Double Stamp Bird: #{dsIdx + 1} {loft.pigeonList?.[dsIdx]?.breed || ''} ({loft.pigeonList?.[dsIdx]?.ring || '-'})
+            </div>
+          )}
         </div>
 
         <div style={{ marginTop: '12px', border: '1px solid #cbd5e1', borderRadius: '8px', overflow: 'hidden' }}>
@@ -38,11 +44,19 @@ export default function LoftDetailModal({ loft, tournament, totalBirds, countedB
             const p = loft.pigeonList?.[idx] || {}, t = loft.birds?.[idx], fTime = loft.firstRoofTimes?.[idx], st = loft.birdStatuses?.[idx];
             const m = calcBirdMinutes(selRel, selBorder, tournament.endTime, t);
             const isDropped = m > 0 && !countedSet.has(idx);
+            const isDS = dsIdx === idx;
             const baithak = st === 'FALCON' ? '🦅 FALCON' : st === 'WRONG_LANDING' ? '🚫 WRONG' : st === 'FLEW_AGAIN' ? '🔄 FLEW AGAIN' : t === 'VOID' ? 'VOID' : t ? `✅ ${formatTime12h(t)}` : fTime ? `⏳ ${formatTime12h(fTime)}` : '-';
             return (
-              <div key={idx} style={{ padding: '6px 8px', fontSize: '11.5px', display: 'grid', gridTemplateColumns: '28px 1.2fr 1fr 78px', borderTop: '1px solid #e2e8f0', alignItems: 'center', background: isDropped ? '#fffbeb' : '#fff' }}>
+              <div key={idx} style={{ padding: '6px 8px', fontSize: '11.5px', display: 'grid', gridTemplateColumns: '28px 1.2fr 1fr 78px', borderTop: '1px solid #e2e8f0', alignItems: 'center', background: isDS ? '#fef3c7' : isDropped ? '#fffbeb' : '#fff' }}>
                 <strong>{idx + 1}</strong>
-                <span><strong>{p.breed || '-'}</strong> <span style={{ color: '#64748b' }}>({p.ring || '-'})</span></span>
+                <span>
+                  <strong>{p.breed || '-'}</strong> <span style={{ color: '#64748b' }}>({p.ring || '-'})</span>
+                  {isDS && (
+                    <span style={{ marginLeft: '5px', padding: '1px 5px', borderRadius: '4px', background: '#d97706', color: '#fff', fontSize: '9.5px', fontWeight: 800 }}>
+                      🏅 DS
+                    </span>
+                  )}
+                </span>
                 <strong>{baithak}</strong>
                 <strong style={{ textAlign: 'right', color: isDropped ? '#b45309' : m > 0 ? '#166534' : '#64748b' }}>
                   {isDropped ? `${formatHrsMins(m)} (SKIP)` : m > 0 ? formatHrsMins(m) : '-'}
