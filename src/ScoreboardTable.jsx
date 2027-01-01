@@ -12,6 +12,7 @@ export default function ScoreboardTable({ tournament, sorted, totalBirds, counte
     const mins = calcBirdMinutes(releaseTime, borderLine, tournament.endTime, time);
     const isDropped = mins > 0 && !loft.countedSet.has(i);
     const isRoofBlinking = Boolean(!out && !time && firstTime && st !== 'FLEW_AGAIN' && st !== 'FALCON' && st !== 'WRONG_LANDING');
+    const isDS = loft.doubleStampIdx !== null && loft.doubleStampIdx !== undefined && loft.doubleStampIdx !== '' && Number(loft.doubleStampIdx) === i;
 
     let content = <span style={{ color: '#94a3b8' }}>-</span>;
     if (out) content = <span style={{ color: '#dc2626', fontSize: '10px', fontWeight: 700 }}>OUT</span>;
@@ -33,13 +34,30 @@ export default function ScoreboardTable({ tournament, sorted, totalBirds, counte
     }
 
     return (
-      <td key={i} style={{ padding: '7px 8px', borderLeft: '1px solid #e2e8f0', textAlign: 'center', whiteSpace: 'nowrap', background: isDropped ? '#fffbeb' : undefined, animation: isRoofBlinking ? 'roofBlink 1s infinite' : undefined }}>
+      <td
+        key={i}
+        style={{
+          padding: '7px 8px',
+          borderLeft: isDS ? '1.5px solid #f59e0b' : '1px solid #e2e8f0',
+          borderRight: isDS ? '1.5px solid #f59e0b' : undefined,
+          textAlign: 'center',
+          whiteSpace: 'nowrap',
+          background: isDS ? '#fef3c7' : isDropped ? '#fffbeb' : undefined,
+          animation: isRoofBlinking ? 'roofBlink 1s infinite' : undefined,
+        }}
+      >
+        {isDS && (
+          <div style={{ fontSize: '8.5px', fontWeight: 900, color: '#b45309', letterSpacing: '0.3px', marginBottom: '1px' }}>
+            🏅 DS
+          </div>
+        )}
         {content}
       </td>
     );
   };
 
-  return (
+
+    return (
     <div style={{ background: '#ffffff', borderRadius: '12px', border: '1.5px solid #cbd5e1', boxShadow: '0 6px 18px rgba(15, 23, 42, 0.08)', overflowX: 'auto' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11.5px', textAlign: 'left' }}>
         <thead>
@@ -60,12 +78,18 @@ export default function ScoreboardTable({ tournament, sorted, totalBirds, counte
             const { releaseTime, borderLine } = getLoftTimes(tournament, loft);
             const badge = out ? '❌' : isPostponed ? '🌧️' : rank === 0 && isPrizeWinner ? '🥇' : rank === 1 && isPrizeWinner ? '🥈' : rank === 2 && isPrizeWinner ? '🥉' : isPrizeWinner ? `🏅#${rank + 1}` : `#${rank + 1}`;
             const rowBg = out ? '#fef2f2' : isPostponed ? '#eff6ff' : rank === 0 && isPrizeWinner ? '#fefce8' : isPrizeWinner ? '#f0fdf4' : rank % 2 === 1 ? '#f8fafc' : '#ffffff';
+            const hasDS = loft.doubleStampIdx !== null && loft.doubleStampIdx !== undefined && loft.doubleStampIdx !== '' && !out;
 
             return (
               <tr key={loft.id} style={{ borderBottom: '1px solid #e2e8f0', background: rowBg, color: '#0f172a' }}>
                 <td className="sticky-loft" onClick={() => onSelectLoft({ ...loft, rank: rank + 1, out })} style={{ padding: '9px 12px', cursor: 'pointer', whiteSpace: 'nowrap', lineHeight: 1.35, background: rowBg, borderRight: '1px solid #e2e8f0' }}>
                   <strong style={{ fontSize: '12.5px', color: isPrizeWinner ? '#064e3b' : '#0f172a' }}>{badge} {loft.loftName}</strong>
                   {loft.district && <span style={{ fontSize: '10px', color: '#64748b', marginLeft: '4px' }}>({loft.district})</span>}
+                  {hasDS && (
+                    <span style={{ marginLeft: '5px', padding: '1px 5px', borderRadius: '4px', background: '#fef3c7', border: '1px solid #f59e0b', color: '#b45309', fontSize: '9px', fontWeight: 900 }}>
+                      🏅 DS: B{Number(loft.doubleStampIdx) + 1}
+                    </span>
+                  )}
                   {out && <div style={{ fontSize: '10px', fontWeight: 800, color: '#dc2626' }}>🚫 {relStatus.cancelReason || 'Cancelled'}</div>}
                   {isPostponed && <div style={{ fontSize: '10px', fontWeight: 800, color: '#1d4ed8' }}>🌧️ Rain Postponed → {loft.rescheduledDate}</div>}
                 </td>
