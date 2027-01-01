@@ -41,6 +41,8 @@ export default function TournamentForm({ user, initial, onSave, onCancel }) {
     prize1: initial?.prize1 || '', prize2: initial?.prize2 || '', prize3: initial?.prize3 || '',
     extraPrizes: Array.isArray(initial?.extraPrizes) ? initial.extraPrizes : [],
     firstBahadurPrize: initial?.firstBahadurPrize || '', lastBahadurPrize: initial?.lastBahadurPrize || '',
+    doubleStampFee: initial?.doubleStampFee || '',
+    doubleStampPrize: initial?.doubleStampPrize || '',
   });
 
   const [saving, setSaving] = useState(false);
@@ -93,6 +95,8 @@ export default function TournamentForm({ user, initial, onSave, onCancel }) {
         organiser3: form.organiser3.trim(), phone3: form.phone3.trim(),
         prize1: form.prize1.trim(), prize2: form.prize2.trim(), prize3: form.prize3.trim(),
         extraPrizes: cleanedExtras,
+        doubleStampFee: String(form.doubleStampFee || '').trim(),
+        doubleStampPrize: String(form.doubleStampPrize || '').trim(),
         totalBirds: tot, countedBirds: cnt, birdsCount: tot,
         regEndMs: toIstEndMs(form.regEndDate),
         organizerUid: initial?.organizerUid || authUser?.uid || '',
@@ -100,6 +104,7 @@ export default function TournamentForm({ user, initial, onSave, onCancel }) {
       });
     } finally { setSaving(false); }
   };
+
 
 
     if (isClosedEdit) {
@@ -183,10 +188,28 @@ export default function TournamentForm({ user, initial, onSave, onCancel }) {
         </div>
       )}
 
-      <div style={s.row}>
+      <div style={{ ...s.row, marginBottom: '8px' }}>
         <input style={s.input} placeholder="1st Bahadur Prize (Optional)" value={form.firstBahadurPrize} onChange={set('firstBahadurPrize')} />
         <input style={s.input} placeholder="Last Bahadur Prize (Optional)" value={form.lastBahadurPrize} onChange={set('lastBahadurPrize')} />
       </div>
+
+      {/* Separate Double Stamp (Do-Mohra) Prize Pool */}
+      <div style={{ background: '#fffbeb', border: '1px solid #fcd34d', borderRadius: '10px', padding: '10px', marginBottom: '10px' }}>
+        <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#b45309', marginBottom: '6px' }}>
+          🏅 Double Stamp (Do-Mohra) Separate Prize Pool — Last Bird to Land Wins
+        </div>
+        <div style={s.row}>
+          <div>
+            <label style={s.label}>Double Stamp Fee / Loft (₹)</label>
+            <input type="number" min="0" style={s.input} placeholder="e.g. 500 (Optional)" value={form.doubleStampFee} onChange={set('doubleStampFee')} />
+          </div>
+          <div>
+            <label style={s.label}>Double Stamp Total Prize (₹)</label>
+            <input type="number" min="0" style={s.input} placeholder="Auto-calculated if blank" value={form.doubleStampPrize} onChange={set('doubleStampPrize')} />
+          </div>
+        </div>
+      </div>
+
       <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
         <button type="submit" disabled={saving} style={{ ...s.greenBtn, flex: 1 }}>{saving ? 'Saving...' : isEdit ? '💾 Update Tournament' : '✅ Create Tournament'}</button>
         {typeof onCancel === 'function' && <button type="button" style={{ ...s.darkBtn, width: 'auto', padding: '10px 16px' }} onClick={onCancel}>Cancel</button>}
@@ -194,3 +217,4 @@ export default function TournamentForm({ user, initial, onSave, onCancel }) {
     </form>
   );
 }
+
