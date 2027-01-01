@@ -1,5 +1,5 @@
 import React from 'react';
-import { getTourneyStatus, getReleaseStatus, getLoftTimes, calcBirdMinutes, calcBestBirdsTotal, getBahadurPigeon, formatHrsMins, formatTime12h } from './tournamentUtils.js';
+import { getTourneyStatus, getReleaseStatus, getLoftTimes, calcBirdMinutes, calcBestBirdsTotal, getBahadurPigeon, getDoubleStampWinner, formatHrsMins, formatTime12h } from './tournamentUtils.js';
 import CardLiveStrip from './CardLiveStrip.jsx';
 import RainShowerOverlay from './RainShowerOverlay.jsx';
 
@@ -12,6 +12,7 @@ const toMins = (str) => {
 export default function TournamentCard({ t, onSelect }) {
   const { badge, isEnded, isMatchDay } = getTourneyStatus(t);
   const bahadur = getBahadurPigeon(t);
+  const dsStats = getDoubleStampWinner(t);
   const totalBirds = Number(t.totalBirds || t.birdsCount) || 7;
   const countedBirds = Math.min(Number(t.countedBirds) || totalBirds, totalBirds);
   const lofts = Array.isArray(t.lofts) ? t.lofts : [];
@@ -71,7 +72,9 @@ export default function TournamentCard({ t, onSelect }) {
   const winner = ranked[0] || null;
   const runnerUp = ranked[1] || null;
 
-  return (
+
+
+    return (
     <div
       onClick={() => onSelect(t)}
       style={{
@@ -140,6 +143,7 @@ export default function TournamentCard({ t, onSelect }) {
           <div>
             📅 <strong>{windowStr}</strong> • 🕊️ <strong>{lofts.length} {lofts.length === 1 ? 'Loft' : 'Lofts'}</strong> • 🦅 <strong>{totalBirds} Birds (Best {countedBirds})</strong>
             {t.feePerLoft && <span> • 💰 Fee: <strong style={{ color: '#fbbf24' }}>₹{t.feePerLoft}</strong></span>}
+            {dsStats && dsStats.prizePool > 0 && <span> • 🏅 DS Pool: <strong style={{ color: '#fde047' }}>₹{dsStats.prizePool}</strong></span>}
           </div>
           <div style={{ fontSize: '11px', color: '#cbd5e1', marginTop: '2px' }}>
             ⏰ Udaan: <strong style={{ color: '#6ee7b7' }}>{formatTime12h(t.releaseTime)}</strong> • Border: <strong>{formatTime12h(t.borderLine)}</strong> • Cut-off: <strong>{formatTime12h(t.endTime)}</strong>
@@ -153,13 +157,24 @@ export default function TournamentCard({ t, onSelect }) {
           </div>
         )}
 
-        {bahadur && (
-          <div style={{ marginTop: '6px', padding: '7px 10px', borderRadius: '8px', background: 'rgba(245, 158, 11, 0.16)', border: '1px solid rgba(251, 191, 36, 0.55)', fontSize: '11px', color: '#fef3c7', lineHeight: 1.5 }}>
-            {bahadur.firstBahadur && <div>🥇 <strong>1ST BAHADUR (Day 1):</strong> <strong>{bahadur.firstBahadur.birdName}</strong>{bahadur.firstBahadur.ring ? ` (${bahadur.firstBahadur.ring})` : ''} — <strong>{bahadur.firstBahadur.loftName}</strong> ({formatHrsMins(bahadur.firstBahadur.mins)})</div>}
-            {bahadur.lastBahadur && <div>🦅 <strong>LAST BAHADUR:</strong> <strong>{bahadur.lastBahadur.birdName}</strong>{bahadur.lastBahadur.ring ? ` (${bahadur.lastBahadur.ring})` : ''} — <strong>{bahadur.lastBahadur.loftName}</strong> ({formatHrsMins(bahadur.lastBahadur.mins)})</div>}
+        {(bahadur || dsStats) && (
+          <div style={{ marginTop: '6px', padding: '7px 10px', borderRadius: '8px', background: 'rgba(245, 158, 11, 0.16)', border: '1px solid rgba(251, 191, 36, 0.55)', fontSize: '11px', color: '#fef3c7', lineHeight: 1.55 }}>
+            {bahadur?.firstBahadur && <div>🥇 <strong>1ST BAHADUR (Day 1):</strong> <strong>{bahadur.firstBahadur.birdName}</strong>{bahadur.firstBahadur.ring ? ` (${bahadur.firstBahadur.ring})` : ''} — <strong>{bahadur.firstBahadur.loftName}</strong> ({formatHrsMins(bahadur.firstBahadur.mins)})</div>}
+            {bahadur?.lastBahadur && <div>🦅 <strong>LAST BAHADUR:</strong> <strong>{bahadur.lastBahadur.birdName}</strong>{bahadur.lastBahadur.ring ? ` (${bahadur.lastBahadur.ring})` : ''} — <strong>{bahadur.lastBahadur.loftName}</strong> ({formatHrsMins(bahadur.lastBahadur.mins)})</div>}
+            {dsStats && (
+              <div style={{ color: '#fde047', marginTop: '1px' }}>
+                🏅 <strong>{isDone ? 'DOUBLE STAMP WINNER' : 'DOUBLE STAMP LEADER'}{dsStats.prizePool > 0 ? ` (₹${dsStats.prizePool})` : ''}:</strong>{' '}
+                {dsStats.winner ? (
+                  <><strong>{dsStats.winner.birdName}</strong>{dsStats.winner.ring ? ` (${dsStats.winner.ring})` : ''} — <strong>{dsStats.winner.loftName}</strong> ({formatHrsMins(dsStats.winner.mins)})</>
+                ) : (
+                  <span>{dsStats.entries.length} Nominated • {dsStats.stillFlying.length} In Air</span>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>
     </div>
   );
 }
+
