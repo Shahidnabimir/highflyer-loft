@@ -1,5 +1,5 @@
 import React from 'react';
-import { getReleaseStatus, formatHrsMins, formatTime12h } from './tournamentUtils.js';
+import { getReleaseStatus, getDoubleStampWinner, formatHrsMins, formatTime12h } from './tournamentUtils.js';
 
 const getOrdinal = (n) => {
   const mod100 = n % 100;
@@ -19,6 +19,7 @@ export default function ScoreboardHero({ tournament, sorted, totalBirds, counted
   const fallbackPrize = tournament.bahadurPigeon || tournament.bahadurPigeonPrize;
   const firstBahadur = tournament.firstBahadurPrize || fallbackPrize;
   const lastBahadur = tournament.lastBahadurPrize || fallbackPrize;
+  const dsStats = getDoubleStampWinner(tournament);
 
   return (
     <div style={{ background: 'linear-gradient(145deg, #022c22 0%, #064e3b 55%, #0f172a 100%)', border: '2px solid #f59e0b', borderRadius: '16px', padding: '18px', marginBottom: '12px', color: '#ffffff', boxShadow: '0 10px 26px rgba(2, 44, 34, 0.25)', textAlign: 'center' }}>
@@ -67,11 +68,17 @@ export default function ScoreboardHero({ tournament, sorted, totalBirds, counted
         </div>
       )}
 
-      <div style={{ background: 'rgba(0, 0, 0, 0.28)', border: '1px solid rgba(255, 255, 255, 0.14)', borderRadius: '10px', padding: '9px 12px', fontSize: '11.5px', color: '#e2e8f0', lineHeight: 1.7, marginBottom: '10px' }}>
+
+
+
+            <div style={{ background: 'rgba(0, 0, 0, 0.28)', border: '1px solid rgba(255, 255, 255, 0.14)', borderRadius: '10px', padding: '9px 12px', fontSize: '11.5px', color: '#e2e8f0', lineHeight: 1.7, marginBottom: '10px' }}>
         <div>
           {windowStr && <span>📅 Window: <strong>{windowStr}</strong> • </span>}
           <span>🕊️ Lofts: <strong>{sorted.length}</strong> • </span>
           <span>💰 Fee/Loft: <strong style={{ color: '#fbbf24' }}>₹{tournament.feePerLoft || '0'}</strong></span>
+          {Number(tournament.doubleStampFee) > 0 && (
+            <span> • 🏅 Double Stamp Fee: <strong style={{ color: '#fcd34d' }}>₹{tournament.doubleStampFee}</strong></span>
+          )}
         </div>
         <div>
           <span>🦅 Birds: <strong>{totalBirds} Total ({countedBirds === totalBirds ? `All ${totalBirds} Counted` : `Best ${countedBirds} Counted`})</strong></span>
@@ -86,12 +93,40 @@ export default function ScoreboardHero({ tournament, sorted, totalBirds, counted
           💰 Prizes: 🥇 1st: <strong style={{ color: '#fbbf24' }}>{tournament.prize1 || '-'}</strong> | 🥈 2nd: <strong style={{ color: '#fff' }}>{tournament.prize2 || '-'}</strong> | 🥉 3rd: <strong style={{ color: '#fcd34d' }}>{tournament.prize3 || '-'}</strong>
           {extraPrizes.map((p, idx) => <span key={idx}> | 🏅 {getOrdinal(idx + 4)}: <strong style={{ color: '#ffffff' }}>{p}</strong></span>)}
         </div>
-        {(firstBahadur || lastBahadur) && (
+        {(firstBahadur || lastBahadur || (dsStats && dsStats.prizePool > 0)) && (
           <div style={{ color: '#6ee7b7', marginTop: '2px' }}>
-            🥇 1st Bahadur: <strong style={{ color: '#fff' }}>{firstBahadur || '-'}</strong> | 🦅 Last Bahadur: <strong style={{ color: '#fbbf24' }}>{lastBahadur || '-'}</strong>
+            {firstBahadur && <span>🥇 1st Bahadur: <strong style={{ color: '#fff' }}>{firstBahadur}</strong></span>}
+            {firstBahadur && lastBahadur && <span> | </span>}
+            {lastBahadur && <span>🦅 Last Bahadur: <strong style={{ color: '#fbbf24' }}>{lastBahadur}</strong></span>}
+            {dsStats && dsStats.prizePool > 0 && (
+              <span>{(firstBahadur || lastBahadur) ? ' | ' : ''}🏅 Double Stamp Pool: <strong style={{ color: '#fde047' }}>₹{dsStats.prizePool}</strong></span>
+            )}
           </div>
         )}
       </div>
+
+      {dsStats && (
+        <div style={{ marginTop: '10px', background: 'rgba(245, 158, 11, 0.16)', border: '1.5px solid #fbbf24', borderRadius: '10px', padding: '9px 12px', textAlign: 'left', fontSize: '12px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+            <span style={{ fontWeight: 900, color: '#fde047', letterSpacing: '0.3px' }}>
+              🏅 {isFinalCompleted ? 'DOUBLE STAMP WINNER (LAST TO LAND)' : 'DOUBLE STAMP POOL LEADER'}
+              {dsStats.prizePool > 0 ? ` • ₹${dsStats.prizePool} PRIZE` : ''}
+            </span>
+            <span style={{ fontSize: '11px', fontWeight: 800, color: '#fef3c7' }}>
+              🕊️ {dsStats.entries.length} Nominated • {dsStats.stillFlying.length} In Air
+            </span>
+          </div>
+          {dsStats.winner ? (
+            <div style={{ marginTop: '4px', color: '#ffffff', fontWeight: 800 }}>
+              👑 {dsStats.winner.loftName} — #{dsStats.winner.birdNo} {dsStats.winner.birdName} ({dsStats.winner.ring || 'No Ring'}) • <span style={{ color: '#6ee7b7' }}>⏱ {formatHrsMins(dsStats.winner.mins)}</span> <span style={{ color: '#fde68a', fontSize: '11px' }}>(Landed {formatTime12h(dsStats.winner.landTime)})</span>
+            </div>
+          ) : (
+            <div style={{ marginTop: '4px', color: '#fef3c7', fontSize: '11.5px', fontWeight: 700 }}>
+              ⏳ Waiting for first Double Stamp bird to land validly before cut-off...
+            </div>
+          )}
+        </div>
+      )}
 
       {activeLeaders.length > 0 && (
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(${activeLeaders.length}, 1fr)`, gap: '8px', marginTop: '12px', textAlign: 'left' }}>
@@ -111,3 +146,5 @@ export default function ScoreboardHero({ tournament, sorted, totalBirds, counted
     </div>
   );
 }
+
+
