@@ -31,21 +31,28 @@ export function printFinalScorecard(tournament) {
     const dsIdx = loft.doubleStampIdx !== null && loft.doubleStampIdx !== undefined && loft.doubleStampIdx !== '' ? Number(loft.doubleStampIdx) : null;
     const cells = Array.from({ length: totalBirds }, (_, i) => {
       const t = loft.birds?.[i];
+      const fTime = loft.firstRoofTimes?.[i];
+      const st = loft.birdStatuses?.[i];
+      const roofStr = fTime ? `<br/><span style="font-size:8.5px;color:#475569;font-weight:700;">${formatTime12h(fTime)}</span>` : '';
       const isDS = dsIdx === i;
       const dsTag = isDS ? `<div style="font-size:8px;font-weight:900;color:#b45309;">🏅 DS</div>` : '';
-      const cellBg = isDS ? '#fef3c7' : 'transparent';
+      const cellBg = isDS ? '#fde68a' : 'transparent';
+
       if (out) return `<td style="text-align:center;color:#dc2626;background:${cellBg};">${dsTag}OUT</td>`;
-      if (t === 'VOID') return `<td style="text-align:center;color:#dc2626;font-weight:700;background:${cellBg};">${dsTag}VOID</td>`;
-      if (!t) return `<td style="text-align:center;color:#94a3b8;background:${cellBg};">${dsTag}-</td>`;
+      if (st === 'FALCON') return `<td style="text-align:center;color:#dc2626;font-weight:700;background:${cellBg};">${dsTag}🦅 FALCON${roofStr}</td>`;
+      if (st === 'WRONG_LANDING') return `<td style="text-align:center;color:#dc2626;font-weight:700;background:${cellBg};">${dsTag}🚫 WRONG${roofStr}</td>`;
+      if (st === 'FLEW_AGAIN') return `<td style="text-align:center;color:#b45309;font-weight:700;background:${cellBg};">${dsTag}🔄 FLEW${roofStr}</td>`;
+      if (t === 'VOID') return `<td style="text-align:center;color:#dc2626;font-weight:700;background:${cellBg};">${dsTag}VOID${roofStr}</td>`;
+      if (!t) return `<td style="text-align:center;color:#94a3b8;background:${cellBg};">${dsTag}${fTime ? `⏳ ${formatTime12h(fTime)}` : '-'}</td>`;
+
       const mins = calcBirdMinutes(loft.releaseTime, loft.borderLine, tournament.endTime, t);
       const isDropped = mins > 0 && !loft.countedSet.has(i);
       const durText = mins > 0 ? `${formatHrsMins(mins)}${isDropped ? ' (SKIP)' : ''}` : 'CUT';
-      return `<td style="text-align:center;background:${isDS ? '#fef3c7' : isDropped ? '#fffbeb' : 'transparent'};">${dsTag}<strong>${formatTime12h(t)}</strong><br/><span style="font-size:9px;color:${isDropped ? '#b45309' : mins > 0 ? '#065f46' : '#dc2626'};">${durText}</span></td>`;
+      return `<td style="text-align:center;background:${isDS ? '#fde68a' : isDropped ? '#f1f5f9' : 'transparent'};">${dsTag}<strong>${formatTime12h(t)}</strong><br/><span style="font-size:9px;color:${isDropped ? '#475569' : mins > 0 ? '#065f46' : '#dc2626'};">${durText}</span></td>`;
     }).join('');
     const dsLoftTag = dsIdx !== null && !out ? ` • <strong style="color:#b45309;">🏅 DS: B${dsIdx + 1}</strong>` : '';
     return `<tr style="background:${out ? '#fef2f2' : rank === 0 && loft.finalTotal > 0 ? '#fefce8' : '#fff'};"><td style="text-align:center;font-weight:800;">${out ? 'OUT' : `#${rank + 1}`}</td><td><strong>${loft.loftName}</strong><br/><span style="font-size:9.5px;color:#475569;">(${loft.district || '-'}) • Form #${loft.serialNo || '01'}${dsLoftTag}</span></td>${cells}<td style="text-align:center;font-weight:900;color:${out ? '#dc2626' : '#065f46'};">${out ? 'OUT' : formatHrsMins(loft.finalTotal)}</td></tr>`;
   }).join('');
-
 
 
     const dsPrizeCardHtml = dsStats && dsStats.prizePool > 0
@@ -89,4 +96,3 @@ export function printFinalScorecard(tournament) {
   if (!w) return alert('Please allow pop-ups in your browser to download the Final Scorecard PDF.');
   w.document.open(); w.document.write(html); w.document.close();
 }
-
