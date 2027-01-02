@@ -45,9 +45,10 @@ export default function LoftDetailModal({ loft, tournament, totalBirds, countedB
             const m = calcBirdMinutes(selRel, selBorder, tournament.endTime, t);
             const isDropped = m > 0 && !countedSet.has(idx);
             const isDS = dsIdx === idx;
-            const baithak = st === 'FALCON' ? '🦅 FALCON' : st === 'WRONG_LANDING' ? '🚫 WRONG' : st === 'FLEW_AGAIN' ? '🔄 FLEW AGAIN' : t === 'VOID' ? 'VOID' : t ? `✅ ${formatTime12h(t)}` : fTime ? `⏳ ${formatTime12h(fTime)}` : '-';
+            const roofStr = fTime ? ` (${formatTime12h(fTime)})` : '';
+            const baithak = st === 'FALCON' ? `🦅 FALCON${roofStr}` : st === 'WRONG_LANDING' ? `🚫 WRONG${roofStr}` : st === 'FLEW_AGAIN' ? `🔄 FLEW${roofStr}` : t === 'VOID' ? `VOID${roofStr}` : t ? `✅ ${formatTime12h(t)}` : fTime ? `⏳ ${formatTime12h(fTime)}` : '-';
             return (
-              <div key={idx} style={{ padding: '6px 8px', fontSize: '11.5px', display: 'grid', gridTemplateColumns: '28px 1.2fr 1fr 78px', borderTop: '1px solid #e2e8f0', alignItems: 'center', background: isDS ? '#fef3c7' : isDropped ? '#fffbeb' : '#fff' }}>
+              <div key={idx} style={{ padding: '6px 8px', fontSize: '11.5px', display: 'grid', gridTemplateColumns: '28px 1.2fr 1fr 78px', borderTop: '1px solid #e2e8f0', alignItems: 'center', background: isDS ? '#fde68a' : isDropped ? '#f1f5f9' : '#fff' }}>
                 <strong>{idx + 1}</strong>
                 <span>
                   <strong>{p.breed || '-'}</strong> <span style={{ color: '#64748b' }}>({p.ring || '-'})</span>
@@ -58,7 +59,7 @@ export default function LoftDetailModal({ loft, tournament, totalBirds, countedB
                   )}
                 </span>
                 <strong>{baithak}</strong>
-                <strong style={{ textAlign: 'right', color: isDropped ? '#b45309' : m > 0 ? '#166534' : '#64748b' }}>
+                <strong style={{ textAlign: 'right', color: isDropped ? '#475569' : m > 0 ? '#166534' : '#64748b' }}>
                   {isDropped ? `${formatHrsMins(m)} (SKIP)` : m > 0 ? formatHrsMins(m) : '-'}
                 </strong>
               </div>
