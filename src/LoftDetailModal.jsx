@@ -1,6 +1,7 @@
 import React from 'react';
 import { s } from './styles.js';
 import { getLoftDate, getLoftTimes, calcBirdMinutes, calcBestBirdsTotal, formatHrsMins, formatTime12h } from './tournamentUtils.js';
+import { printLoftScorecard } from './printLoftScorecard.js';
 
 export default function LoftDetailModal({ loft, tournament, totalBirds, countedBirds, onClose }) {
   if (!loft) return null;
@@ -12,13 +13,24 @@ export default function LoftDetailModal({ loft, tournament, totalBirds, countedB
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.65)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '14px' }}>
       <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: '14px', width: '100%', maxWidth: '480px', maxHeight: '85vh', overflowY: 'auto', padding: '16px', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.25)', borderTop: '5px solid #dc2626', color: '#0f172a' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid #e2e8f0', paddingBottom: '10px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid #e2e8f0', paddingBottom: '10px', gap: '8px' }}>
           <div>
             <span style={{ fontSize: '11px', fontWeight: 800, color: '#dc2626', textTransform: 'uppercase' }}>Form #{loft.serialNo || '01'} • Rank #{loft.rank}</span>
             <h3 style={{ margin: '2px 0 0 0', fontSize: '18px', fontWeight: 900, color: '#0f172a' }}>{loft.loftName}</h3>
             {loft.district && <div style={{ fontSize: '12px', color: '#475569' }}>({loft.district})</div>}
           </div>
-          <button type="button" onClick={onClose} style={{ ...s.logoutBtn, padding: '5px 10px', fontSize: '12px' }}>✕ Close</button>
+          <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={() => printLoftScorecard(tournament, loft, totalBirds, countedBirds)}
+              style={{ ...s.greenBtn, width: 'auto', padding: '5px 10px', fontSize: '11.5px' }}
+            >
+              🖨️ Print Loft PDF
+            </button>
+            <button type="button" onClick={onClose} style={{ ...s.logoutBtn, padding: '5px 10px', fontSize: '12px' }}>
+              ✕ Close
+            </button>
+          </div>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', background: '#f8fafc', padding: '10px', borderRadius: '8px', marginTop: '10px', fontSize: '12px', color: '#1e293b' }}>
