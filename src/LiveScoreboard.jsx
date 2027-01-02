@@ -52,8 +52,7 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
   const { sorted, totalBirds, countedBirds, isMatchDay, isFinalCompleted, isRainCancelled, showLiveTelemetry, birdsReleased, birdsInAir, recentArrivals } = telemetry;
   const hasCompletedLoft = (tournament.lofts || []).some((l) => l.birdsLocked && (l.totalMinutes || 0) > 0);
 
-
-    const handleShare = () => {
+  const handleShare = () => {
     const liveUrl = `${window.location.origin}/?live=${tournament.id}`;
     const msg = `🏆 *${(tournament.name || 'Live Tournament').toUpperCase()}* — Scoreboard\n🕊️ Watch real-time bird timings & standings:\n${liveUrl}`;
     if (navigator.share) {
@@ -77,7 +76,8 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
     }
   };
 
-  return (
+
+    return (
     <div style={{ fontFamily: "'Inter', 'Segoe UI', Roboto, sans-serif", fontVariantNumeric: 'tabular-nums', maxWidth: '1080px', margin: '0 auto' }}>
       <style>{`
         @import url('https://googleapis.com');
@@ -103,7 +103,7 @@ export default function LiveScoreboard({ tournament, user, munsifOnly = false, o
               </button>
             </>
           )}
-          {isViewer && (isFinalCompleted || hasCompletedLoft) && (
+          {(isFinalCompleted || hasCompletedLoft) && (
             <button type="button" style={s.greenBtn} onClick={() => printFinalScorecard(tournament)}>📄 Final PDF</button>
           )}
         </div>
