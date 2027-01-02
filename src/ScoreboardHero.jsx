@@ -1,5 +1,5 @@
 import React from 'react';
-import { getReleaseStatus, getDoubleStampWinner, formatHrsMins, formatTime12h } from './tournamentUtils.js';
+import { getReleaseStatus, getBahadurPigeon, getDoubleStampWinner, formatHrsMins, formatTime12h } from './tournamentUtils.js';
 
 const getOrdinal = (n) => {
   const mod100 = n % 100;
@@ -19,10 +19,11 @@ export default function ScoreboardHero({ tournament, sorted, totalBirds, counted
   const fallbackPrize = tournament.bahadurPigeon || tournament.bahadurPigeonPrize;
   const firstBahadur = tournament.firstBahadurPrize || fallbackPrize;
   const lastBahadur = tournament.lastBahadurPrize || fallbackPrize;
+  const bahadurWinners = getBahadurPigeon(tournament);
   const dsStats = getDoubleStampWinner(tournament);
 
   return (
-    <div style={{ background: 'linear-gradient(145deg, #022c22 0%, #064e3b 55%, #0f172a 100%)', border: '2px solid #f59e0b', borderRadius: '16px', padding: '18px', marginBottom: '12px', color: '#ffffff', boxShadow: '0 10px 26px rgba(2, 44, 34, 0.25)', textAlign: 'center' }}>
+    <div style={{ background: 'linear-gradient(145deg, #022c22 0%, #064e3b 55%, #0f172a 100%)', border: '2px solid #f59e0b', borderRadius: '16px', padding: '16px', marginBottom: '12px', color: '#ffffff', boxShadow: '0 10px 26px rgba(2, 44, 34, 0.25)', textAlign: 'center' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '6px' }}>
         {isRainCancelled ? (
           <span style={{ background: '#2563eb', color: '#ffffff', fontSize: '11px', fontWeight: 900, padding: '4px 12px', borderRadius: '999px', letterSpacing: '0.6px' }}>
@@ -43,32 +44,30 @@ export default function ScoreboardHero({ tournament, sorted, totalBirds, counted
         </span>
       </div>
 
-      <h1 style={{ margin: '4px 0 6px', fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif", fontSize: 'clamp(21px, 4vw, 28px)', fontWeight: 800, letterSpacing: '0.5px', textTransform: 'uppercase', color: '#ffffff', textShadow: '0 2px 10px rgba(0,0,0,0.45)', lineHeight: 1.2 }}>
+      <h1 style={{ margin: '4px 0 6px', fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif", fontSize: 'clamp(20px, 4vw, 28px)', fontWeight: 800, letterSpacing: '0.5px', textTransform: 'uppercase', color: '#ffffff', textShadow: '0 2px 10px rgba(0,0,0,0.45)', lineHeight: 1.2 }}>
         🏆 {tournament.name || 'High-Flyer Tournament'}
       </h1>
 
       {cleanRules && (
-        <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#6ee7b7', marginBottom: '12px' }}>
+        <div style={{ fontSize: '12px', fontWeight: 700, color: '#6ee7b7', marginBottom: '10px' }}>
           📜 Under Rules: <span style={{ color: '#f8fafc' }}>{cleanRules}</span>
         </div>
       )}
 
       {(tournament.organiser || tournament.organiser2) && (
-        <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
           {tournament.organiser && (
-            <a href={tournament.phone ? `tel:${tournament.phone}` : undefined} style={{ textDecoration: 'none', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(251,191,36,0.45)', borderRadius: '999px', padding: '5px 13px', fontSize: '11.5px', fontWeight: 700, color: '#fef3c7' }}>
+            <a href={tournament.phone ? `tel:${tournament.phone}` : undefined} style={{ textDecoration: 'none', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(251,191,36,0.45)', borderRadius: '999px', padding: '5px 12px', fontSize: '11.5px', fontWeight: 700, color: '#fef3c7' }}>
               🏆 Org 1: {tournament.organiser}{tournament.phone ? ` (📞 ${tournament.phone})` : ''}
             </a>
           )}
           {(tournament.organiser2 || tournament.phone2) && (
-            <a href={tournament.phone2 ? `tel:${tournament.phone2}` : undefined} style={{ textDecoration: 'none', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(251,191,36,0.45)', borderRadius: '999px', padding: '5px 13px', fontSize: '11.5px', fontWeight: 700, color: '#fef3c7' }}>
+            <a href={tournament.phone2 ? `tel:${tournament.phone2}` : undefined} style={{ textDecoration: 'none', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(251,191,36,0.45)', borderRadius: '999px', padding: '5px 12px', fontSize: '11.5px', fontWeight: 700, color: '#fef3c7' }}>
               🤝 Org 2: {tournament.organiser2 || '-'}{tournament.phone2 ? ` (📞 ${tournament.phone2})` : ''}
             </a>
           )}
         </div>
       )}
-
-
 
 
             <div style={{ background: 'rgba(0, 0, 0, 0.28)', border: '1px solid rgba(255, 255, 255, 0.14)', borderRadius: '10px', padding: '9px 12px', fontSize: '11.5px', color: '#e2e8f0', lineHeight: 1.7, marginBottom: '10px' }}>
@@ -105,8 +104,29 @@ export default function ScoreboardHero({ tournament, sorted, totalBirds, counted
         )}
       </div>
 
+      {bahadurWinners && (bahadurWinners.firstBahadur || bahadurWinners.lastBahadur) && (
+        <div style={{ marginTop: '8px', background: 'rgba(16, 185, 129, 0.14)', border: '1px solid rgba(52, 211, 153, 0.5)', borderRadius: '10px', padding: '8px 12px', textAlign: 'left', fontSize: '11.5px', color: '#ecfdf5', lineHeight: 1.55 }}>
+          {bahadurWinners.firstBahadur && (
+            <div>
+              🥇 <strong style={{ color: '#6ee7b7' }}>1ST BAHADUR (Day 1):</strong>{' '}
+              <strong>{bahadurWinners.firstBahadur.birdName}</strong>
+              {bahadurWinners.firstBahadur.ring ? ` (${bahadurWinners.firstBahadur.ring})` : ''} —{' '}
+              <strong>{bahadurWinners.firstBahadur.loftName}</strong> ({formatHrsMins(bahadurWinners.firstBahadur.mins)})
+            </div>
+          )}
+          {bahadurWinners.lastBahadur && (
+            <div>
+              🦅 <strong style={{ color: '#fbbf24' }}>LAST BAHADUR:</strong>{' '}
+              <strong>{bahadurWinners.lastBahadur.birdName}</strong>
+              {bahadurWinners.lastBahadur.ring ? ` (${bahadurWinners.lastBahadur.ring})` : ''} —{' '}
+              <strong>{bahadurWinners.lastBahadur.loftName}</strong> ({formatHrsMins(bahadurWinners.lastBahadur.mins)})
+            </div>
+          )}
+        </div>
+      )}
+
       {dsStats && (
-        <div style={{ marginTop: '10px', background: 'rgba(245, 158, 11, 0.16)', border: '1.5px solid #fbbf24', borderRadius: '10px', padding: '9px 12px', textAlign: 'left', fontSize: '12px' }}>
+        <div style={{ marginTop: '8px', background: 'rgba(245, 158, 11, 0.16)', border: '1.5px solid #fbbf24', borderRadius: '10px', padding: '9px 12px', textAlign: 'left', fontSize: '12px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
             <span style={{ fontWeight: 900, color: '#fde047', letterSpacing: '0.3px' }}>
               🏅 {isFinalCompleted ? 'DOUBLE STAMP WINNER (LAST TO LAND)' : 'DOUBLE STAMP POOL LEADER'}
@@ -129,15 +149,15 @@ export default function ScoreboardHero({ tournament, sorted, totalBirds, counted
       )}
 
       {activeLeaders.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${activeLeaders.length}, 1fr)`, gap: '8px', marginTop: '12px', textAlign: 'left' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${activeLeaders.length}, 1fr)`, gap: '8px', marginTop: '10px', textAlign: 'left' }}>
           {activeLeaders.map((leader, idx) => {
             const medals = ['🥇 1ST LEADER', '🥈 2ND PLACE', '🥉 3RD PLACE'];
             const borders = ['#fbbf24', '#cbd5e1', '#d97706'];
             return (
-              <div key={leader.id} onClick={() => onSelectLoft({ ...leader, rank: idx + 1, out: false })} style={{ background: 'rgba(255, 255, 255, 0.1)', border: `1.5px solid ${borders[idx]}`, borderRadius: '10px', padding: '9px 10px', cursor: 'pointer' }}>
+              <div key={leader.id} onClick={() => onSelectLoft({ ...leader, rank: idx + 1, out: false })} style={{ background: 'rgba(255, 255, 255, 0.1)', border: `1.5px solid ${borders[idx]}`, borderRadius: '10px', padding: '8px 10px', cursor: 'pointer' }}>
                 <div style={{ fontSize: '9.5px', fontWeight: 900, color: borders[idx] }}>{medals[idx]}</div>
-                <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', margin: '2px 0' }}>{leader.loftName}</div>
-                <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#6ee7b7' }}>⏱ {formatHrsMins(leader.liveTotal)}</div>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', margin: '2px 0' }}>{leader.loftName}</div>
+                <div style={{ fontSize: '13px', fontWeight: 900, color: '#6ee7b7' }}>⏱ {formatHrsMins(leader.liveTotal)}</div>
               </div>
             );
           })}
@@ -146,5 +166,3 @@ export default function ScoreboardHero({ tournament, sorted, totalBirds, counted
     </div>
   );
 }
-
-
